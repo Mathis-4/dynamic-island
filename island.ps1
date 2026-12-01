@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '4.62'
+$Version = '4.63'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -932,8 +932,8 @@ namespace Island {
     string noxMsgId = null; bool noxSeen = false; string noxState = "";
     int noxEchecs = 0; DateTime noxEchecUntil = DateTime.MinValue;   // 4.58 : ordres que Nox n'a pas reçus
     double wheelAcc = 0; int tickN = 0;
-    string[] pageNames = { "PgMusic", "PgTimer", "PgNox", "PgToday", "PgAgenda", "PgHouse", "PgTools", "PgNotifs" };
-    string[] tabNames = { "TabMusic", "TabTimer", "TabNox", "TabToday", "TabAgenda", "TabHouse", "TabTools", "TabNotifs" };
+    string[] pageNames = { "PgMusic", "PgTimer", "PgNox", "PgToday", "PgAgenda", "PgHouse", "PgTools", "PgNotifs", "PgNow" };
+    string[] tabNames = { "TabMusic", "TabTimer", "TabNox", "TabToday", "TabAgenda", "TabHouse", "TabTools", "TabNotifs", "TabNow" };
     System.Globalization.CultureInfo fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
 
     public App(Window w, Hashtable s, Hashtable c) {
@@ -1027,6 +1027,13 @@ namespace Island {
       Click("BSend", delegate { SendNox(); });
       Click("BConfOk", delegate { Confirm(true); });
       Click("BConfNo", delegate { Confirm(false); });
+      // 4.63 : vue « Maintenant »
+      Click("BBack", delegate { GoPage("PgNow"); });
+      Click("BWOk", delegate { StarAction(true); });
+      Click("BWNo", delegate { StarAction(false); });
+      E<FrameworkElement>("WStar").MouseLeftButtonUp += delegate { GoPage(starMode == "music" ? "PgMusic" : (starMode == "agenda" ? "PgAgenda" : "PgNox")); };
+      RowClick("WRMusic", "PgMusic"); RowClick("WRAgenda", "PgAgenda"); RowClick("WRHouse", "PgHouse"); RowClick("WRNotifs", "PgNotifs");
+      E<FrameworkElement>("WAsk").MouseLeftButtonUp += delegate { GoPage("PgNox"); win.Dispatcher.BeginInvoke(new Action(delegate { StartTyping(); }), DispatcherPriority.Background); };
       // micro : maintenir pour parler à Nox, relâcher pour qu'il réponde (directement dans la pilule)
       Button mic = E<Button>("BMic");
       mic.PreviewMouseLeftButtonDown += delegate(object o, MouseButtonEventArgs ev) { ev.Handled = true; TalkStart(); };
@@ -1323,17 +1330,17 @@ namespace Island {
       if (on) {
         bool playing = Playing();
         if (DateTime.Now < peekUntil && (peekIsConfirm || E<TextBlock>("PApp").Text == "Nox" || peekIsSms)) { peekUntil = DateTime.MinValue; ShowPage("PgNox", 0); }
-        else ShowPage(Playing() ? "PgMusic" : "PgNox", 0);   // musique en cours -> Musique, sinon Nox (au milieu)
+        else ShowPage("PgNow", 0);   // 4.63 : on ouvre toujours sur « Maintenant »
       }
-      bool fly = on && page == "PgMusic" && Playing() && layer == "Compact";
+      bool fly = on && (page == "PgMusic" || page == "PgNow") && Playing() && layer == "Compact";
       Refresh();
       if (fly) Safe("pochette", FlyArt);
     }
 
     // la petite pochette glisse et grandit jusqu'à sa place dans la vue ouverte
     void FlyArt() {
-      Border from = E<Border>("CArtBox"), to = E<Border>("EArtBox"), fl = E<Border>("Flyer");
-      if (from.Visibility != Visibility.Visible || !(from.Background is ImageBrush)) return;
+      Border from = E<Border>("CArtBox"), to = E<Border>(page == "PgNow" ? "WArt" : "EArtBox"), fl = E<Border>("Flyer");
+      if (from.Visibility != Visibility.Visible || !(from.Background is ImageBrush) || to.Visibility != Visibility.Visible) return;
       expanded.UpdateLayout();
       Point a = from.TranslatePoint(new Point(0, 0), compact), b = to.TranslatePoint(new Point(0, 0), expanded);
       double ax = Canvas.GetLeft(compact) + a.X, ay = a.Y, bx = Canvas.GetLeft(expanded) + b.X, by = b.Y;
@@ -1393,10 +1400,92 @@ namespace Island {
     // ---------------- pages ----------------
     List<string> PageList() {
       List<string> l = new List<string>();
-      // ordre fixe, Nox au milieu (demande de Mathis) : un geste à gauche ou à droite suffit
-      l.Add("PgAgenda"); l.Add("PgMusic"); l.Add("PgNox"); l.Add("PgHouse"); l.Add("PgTools"); l.Add("PgNotifs");
+      // 4.63 : « Maintenant » d'abord (plus d'onglets) ; Raccourcis et état du PC retirés, Notifs gardé (choix de Mathis)
+      l.Add("PgNow"); l.Add("PgAgenda"); l.Add("PgMusic"); l.Add("PgNox"); l.Add("PgHouse"); l.Add("PgNotifs");
       return l;
     }
+    // ---------------- 4.63 : vue « Maintenant » (une vedette, quelques lignes, comme l'accueil de Nox) ----------------
+    string starMode = "", vueKey = "", wConfDone = "";
+    void RowClick(string row, string target) {
+      Border b = E<Border>(row);
+      b.MouseEnter += delegate { b.Background = Br("#0DFFFFFF"); };
+      b.MouseLeave += delegate { b.Background = Br("#00000000"); };
+      b.MouseLeftButtonUp += delegate { GoPage(target); };
+    }
+    void StarAction(bool yes) {
+      if (starMode == "conf") {
+        Hashtable n = G(sync, "nox") as Hashtable;
+        Hashtable conf = n == null ? null : G(n, "confirm") as Hashtable;
+        if (conf != null) wConfDone = Str(G(conf, "jeton"));   // la vedette passe à autre chose sans attendre Nox
+        Confirm(yes);
+      } else if (starMode == "sms") {
+        if (yes) StartSmsReply();
+        else { smsNom = ""; replyOn = false; UpdateSmsReply(); }
+      }
+      vueKey = "";
+      Refresh();
+    }
+    // rendez-vous d'aujourd'hui (« 14:30 · Dentiste ») dans les « within » minutes, sans notification
+    bool SoonEvent(DateTime now, double within, out string title, out double minutes) {
+      title = ""; minutes = 0;
+      foreach (string it in agendaItems) {
+        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(it, @"^(\d{1,2}):(\d{2}) · (.+)$");
+        if (!m.Success) continue;
+        DateTime t = now.Date.AddHours(int.Parse(m.Groups[1].Value)).AddMinutes(int.Parse(m.Groups[2].Value));
+        double mins = (t - now).TotalMinutes;
+        if (mins > within || mins < -5) continue;
+        title = m.Groups[3].Value; minutes = Math.Max(0, mins);
+        return true;
+      }
+      return false;
+    }
+    void UpdateVue() {
+      DateTime now = DateTime.Now;
+      Hashtable n = G(sync, "nox") as Hashtable;
+      Hashtable conf = n == null ? null : G(n, "confirm") as Hashtable;
+      string mode, kicker, title, sub = "", ok = "Confirmer", no = "Annuler";
+      bool art = false, btns = false;
+      string evTitle; double evMin;
+      bool sms = E<UIElement>("NSms").Visibility == Visibility.Visible && !replyOn;
+      // la vedette, par ordre de priorité : accord demandé, SMS, rendez-vous proche, musique, réponse de Nox, rien
+      if (conf != null && Str(G(conf, "jeton")) != wConfDone) {
+        mode = "conf"; kicker = "Nox attend ton accord"; title = Str(G(conf, "description")); btns = true;
+      } else if (sms) {
+        mode = "sms"; kicker = E<TextBlock>("NSmsWho").Text; title = E<TextBlock>("NSmsText").Text; btns = true; ok = "Répondre"; no = "Ignorer";
+      } else if (SoonEvent(now, 120, out evTitle, out evMin)) {
+        mode = "agenda"; kicker = "Prochain rendez-vous"; title = evTitle;
+        sub = evMin < 1 ? "C'est maintenant" : (evMin < 60 ? "Dans " + (int)Math.Ceiling(evMin) + " min" : "Dans " + (int)(evMin / 60) + " h " + ((int)evMin % 60).ToString("00"));
+      } else if (HasMedia()) {
+        mode = "music"; kicker = Playing() ? "En cours" : "En pause"; title = E<TextBlock>("ETitle").Text; sub = E<TextBlock>("EArtist").Text; art = true;
+      } else if (noxUnread && E<TextBlock>("NLast").Text.Length > 0) {
+        mode = "nox"; kicker = "Nox t'a répondu"; title = E<TextBlock>("NLast").Text.Replace("\r", " ").Replace("\n", " ").Replace("**", "");
+      } else {
+        mode = "idle"; kicker = "Nox"; title = "Rien à signaler."; sub = "Je garde un œil ouvert.";
+      }
+      // les lignes
+      string music = HasMedia() ? (Playing() ? "" : "En pause · ") + E<TextBlock>("ETitle").Text : "Rien en cours";
+      string agenda = agendaItems.Count > 0 ? agendaItems[0] : "Rien d'autre aujourd'hui";
+      string hs = E<TextBlock>("HSummary").Text;
+      bool lit = hs.Length > 0 && !hs.StartsWith("0 ");
+      string house = hs.Length == 0 ? "En attente de Nox" : (lit ? hs : "Tout est éteint");
+      string notifs = notifHist.Count == 0 ? "Aucune" : notifHist.Count + (notifHist.Count > 1 ? " récentes" : " récente");
+      string key = mode + "|" + kicker + "|" + title + "|" + sub + "|" + ok + "|" + music + "|" + agenda + "|" + house + "|" + notifs;
+      if (key == vueKey) return;
+      vueKey = key; starMode = mode;
+      E<TextBlock>("WKicker").Text = kicker;
+      E<TextBlock>("WKicker").Foreground = mode == "conf" || mode == "agenda" ? Br("#E89A8B") : Br("#ADA69C");
+      E<TextBlock>("WTitle").Text = title;
+      E<TextBlock>("WSub").Text = sub; Vis("WSub", sub.Length > 0);
+      Vis("WBtns", btns); E<TextBlock>("BWOkTxt").Text = ok; E<TextBlock>("BWNoTxt").Text = no;
+      Vis("WArt", art);
+      if (art) E<Border>("WArt").Background = E<Border>("EArtBox").Background;
+      E<TextBlock>("WLMusic").Text = music;
+      E<TextBlock>("WLAgenda").Text = agenda;
+      E<TextBlock>("WLHouse").Text = house; E<TextBlock>("WLHouse").Foreground = lit ? Br("#D6B989") : Br("#F2EDE4");
+      E<TextBlock>("WLNotifs").Text = notifs;
+      Vis("WRMusic", mode != "music"); Vis("WRAgenda", mode != "agenda");   // pas de ligne qui répète la vedette
+    }
+
     void GoPage(string p) {
       List<string> l = PageList();
       int a = l.IndexOf(page), b = l.IndexOf(p);
@@ -1417,6 +1506,7 @@ namespace Island {
       Refresh();
     }
     void ShowPage(string name, int dir) {
+      Vis("BBack", name != "PgNow");
       foreach (string p in pageNames) {
         FrameworkElement el = E<FrameworkElement>(p);
         if (p == name) {
@@ -1571,8 +1661,9 @@ namespace Island {
         List<string> l = PageList();
         if (!l.Contains(page)) ShowPage(l[0], 0);
         else if (string.Join(",", l.ToArray()) != tabOrder) ShowPage(page, 0);
+        if (page == "PgNow") Safe("maintenant", UpdateVue);
         // la vue ne rétrécit pas tant que la souris est dessus (sinon elle se refermerait sous le curseur)
-        string ek = page + "|" + agendaRev + "|" + houseRev + "|" + notifRev + "|" + VisKey("NConfirm") + VisKey("NSms") + VisKey("BSmsReply") + VisKey("NLastBox") + VisKey("EProg") + VisKey("NAct") + VisKey("TMeteo") + VisKey("TAgenda1") + VisKey("TAgenda2") + "|" + big + queueRev;
+        string ek = vueKey + "|" + page + "|" + agendaRev + "|" + houseRev + "|" + notifRev + "|" + VisKey("NConfirm") + VisKey("NSms") + VisKey("BSmsReply") + VisKey("NLastBox") + VisKey("EProg") + VisKey("NAct") + VisKey("TMeteo") + VisKey("TAgenda1") + VisKey("TAgenda2") + "|" + big + queueRev;
         if (big && page == "PgMusic" && !queueBusy) {
           double age = (DateTime.Now - queueAt).TotalSeconds;
           if (age > 25 || (E<TextBlock>("ETitle").Text != queueTitle && age > 3)) LoadQueue();   // file d'attente : relue toutes les 25 s, ou dès que le titre change
@@ -4694,7 +4785,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
             <TextBlock x:Name="PTitle" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="14.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
             <TextBlock x:Name="PSub" FontSize="12.5" Foreground="#ADA69C" TextTrimming="CharacterEllipsis"/>
             <StackPanel x:Name="PButtons" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
-              <Button x:Name="BPeekOk" Style="{StaticResource Chip}" Background="#D97B6B" Foreground="#222120" Margin="0,0,6,0"><TextBlock Text="Confirmer" FontSize="12"/></Button>
+              <Button x:Name="BPeekOk" Style="{StaticResource Chip}" Background="#D97B6B" Foreground="#222120" Margin="0,0,6,0"><TextBlock Text="Confirmer" FontSize="12" Foreground="#222120"/></Button>
               <Button x:Name="BPeekNo" Style="{StaticResource Chip}"><TextBlock Text="Annuler" FontSize="12"/></Button>
             </StackPanel>
           </StackPanel>
@@ -4705,7 +4796,9 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
       <Border x:Name="Expanded" Width="440" Padding="20,12,20,10">
         <DockPanel LastChildFill="True">
           <!-- onglets : clic, ou molette / deux doigts -->
-          <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
+          <!-- 4.63 : onglets cachés, remplacés par la vue « Maintenant » (la molette passe toujours d'une page à l'autre) -->
+          <StackPanel x:Name="Tabs" DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="Collapsed">
+            <Button x:Name="TabNow" Style="{StaticResource Tab}"><TextBlock Text="Maintenant" FontSize="11"/></Button>
             <Button x:Name="TabMusic" Style="{StaticResource Tab}">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons" FontSize="11" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
@@ -4755,7 +4848,60 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
               </StackPanel>
             </Button>
           </StackPanel>
+          <!-- 4.63 : retour à « Maintenant » -->
+          <Button x:Name="BBack" DockPanel.Dock="Top" Style="{StaticResource Tab}" HorizontalAlignment="Left" Margin="-8,0,0,6" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons" FontSize="10" VerticalAlignment="Center" Foreground="#ADA69C"/>
+              <TextBlock Text="Maintenant" FontSize="12" Margin="5,0,0,0" Foreground="#ADA69C"/>
+            </StackPanel>
+          </Button>
           <Grid VerticalAlignment="Center">
+
+            <!-- 4.63 : Maintenant : une vedette, quatre lignes, « Écris à Nox » -->
+            <StackPanel x:Name="PgNow" Visibility="Collapsed">
+              <Grid x:Name="WStar" Background="#00000000" Cursor="Hand">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Border x:Name="WArt" Width="56" Height="56" CornerRadius="13" Background="#262523" Margin="0,0,13,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock x:Name="WKicker" FontSize="12.5" Foreground="#ADA69C" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="WTitle" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="18" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="50" Margin="0,1,0,0"/>
+                  <TextBlock x:Name="WSub" FontSize="12.5" Foreground="#ADA69C" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                  <StackPanel x:Name="WBtns" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
+                    <Button x:Name="BWOk" Style="{StaticResource Chip}" Background="#D97B6B" Margin="0,0,6,0"><TextBlock x:Name="BWOkTxt" Text="Confirmer" FontSize="12" Foreground="#222120"/></Button>
+                    <Button x:Name="BWNo" Style="{StaticResource Chip}"><TextBlock x:Name="BWNoTxt" Text="Annuler" FontSize="12"/></Button>
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+              <StackPanel Margin="0,10,0,0">
+                <Border x:Name="WRMusic" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="2,6" Background="#00000000" Cursor="Hand">
+                  <DockPanel>
+                    <TextBlock x:Name="WLMusic" DockPanel.Dock="Right" FontSize="13" Foreground="#F2EDE4" TextTrimming="CharacterEllipsis" MaxWidth="290" Margin="12,0,0,0"/>
+                    <TextBlock Text="Musique" FontSize="13" Foreground="#ADA69C"/>
+                  </DockPanel>
+                </Border>
+                <Border x:Name="WRAgenda" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="2,6" Background="#00000000" Cursor="Hand">
+                  <DockPanel>
+                    <TextBlock x:Name="WLAgenda" DockPanel.Dock="Right" FontSize="13" Foreground="#F2EDE4" TextTrimming="CharacterEllipsis" MaxWidth="290" Margin="12,0,0,0"/>
+                    <TextBlock Text="Agenda" FontSize="13" Foreground="#ADA69C"/>
+                  </DockPanel>
+                </Border>
+                <Border x:Name="WRHouse" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="2,6" Background="#00000000" Cursor="Hand">
+                  <DockPanel>
+                    <TextBlock x:Name="WLHouse" DockPanel.Dock="Right" FontSize="13" Foreground="#F2EDE4" TextTrimming="CharacterEllipsis" MaxWidth="290" Margin="12,0,0,0"/>
+                    <TextBlock Text="Maison" FontSize="13" Foreground="#ADA69C"/>
+                  </DockPanel>
+                </Border>
+                <Border x:Name="WRNotifs" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="2,6" Background="#00000000" Cursor="Hand">
+                  <DockPanel>
+                    <TextBlock x:Name="WLNotifs" DockPanel.Dock="Right" FontSize="13" Foreground="#F2EDE4" TextTrimming="CharacterEllipsis" MaxWidth="290" Margin="12,0,0,0"/>
+                    <TextBlock Text="Notifications" FontSize="13" Foreground="#ADA69C"/>
+                  </DockPanel>
+                </Border>
+              </StackPanel>
+              <Border x:Name="WAsk" Margin="0,8,0,0" CornerRadius="16" Background="#1FFFFFFF" Height="32" Padding="14,0" Cursor="Hand">
+                <TextBlock Text="Écris ou parle à Nox" FontSize="13" Foreground="#ADA69C" VerticalAlignment="Center"/>
+              </Border>
+            </StackPanel>
 
             <!-- Musique -->
             <StackPanel x:Name="PgMusic">
@@ -4881,7 +5027,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                     <Button x:Name="BConfNo" Style="{StaticResource Chip}" Margin="0,0,6,0"><TextBlock Text="Annuler" FontSize="12"/></Button>
-                    <Button x:Name="BConfOk" Style="{StaticResource Chip}" Background="#D97B6B" Foreground="#222120"><TextBlock Text="Confirmer" FontSize="12"/></Button>
+                    <Button x:Name="BConfOk" Style="{StaticResource Chip}" Background="#D97B6B" Foreground="#222120"><TextBlock Text="Confirmer" FontSize="12" Foreground="#222120"/></Button>
                   </StackPanel>
                   <TextBlock x:Name="NConfText" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </DockPanel>
@@ -4889,7 +5035,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
               <Border x:Name="NSms" Margin="0,8,0,0" Background="#1A9AB2A1" CornerRadius="12" Padding="12,7" Visibility="Collapsed">
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                    <Button x:Name="BSmsReply" Style="{StaticResource Chip}" Background="#D97B6B" Foreground="#222120" Margin="0,0,6,0"><TextBlock Text="Répondre" FontSize="12"/></Button>
+                    <Button x:Name="BSmsReply" Style="{StaticResource Chip}" Background="#D97B6B" Foreground="#222120" Margin="0,0,6,0"><TextBlock Text="Répondre" FontSize="12" Foreground="#222120"/></Button>
                     <Button x:Name="BSmsX" Style="{StaticResource Chip}" ToolTip="Ne pas répondre"><TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="10"/></Button>
                   </StackPanel>
                   <StackPanel VerticalAlignment="Center">
