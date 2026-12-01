@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '4.63'
+$Version = '4.64'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -4577,6 +4577,25 @@ $workers = @(
 )
 if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIgnore))) }
 
+# ---------- 4.64 : polices de Nox (Bricolage Grotesque pour l'heure et les titres, Inter pour le texte) ----------
+# Fichiers du dossier fonts de ce dépôt (licence OFL), téléchargés une fois ; s'ils manquent, la pilule reste en Segoe.
+$FontDir = Join-Path $Here 'fonts'
+try {
+  if (-not (Test-Path $FontDir)) { New-Item -ItemType Directory -Path $FontDir -Force | Out-Null }
+  foreach ($f in @('BricolageGrotesque-Bold.ttf', 'Inter-Regular.ttf', 'Inter-SemiBold.ttf')) {
+    $dest = Join-Path $FontDir $f
+    if (Test-Path $dest) { continue }
+    try {
+      Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri "https://raw.githubusercontent.com/$UpdateRepo/main/fonts/$f" -OutFile "$dest.tmp"
+      Move-Item -Path "$dest.tmp" -Destination $dest -Force
+      Log "police installée : $f"
+    } catch { Log "police non téléchargée : $f"; Remove-Item "$dest.tmp" -ErrorAction SilentlyContinue }
+  }
+} catch { Log "polices : $($_.Exception.Message)" }
+$FontUri = [Security.SecurityElement]::Escape(([Uri]($FontDir.TrimEnd('\') + '\')).AbsoluteUri)
+$TitleFont = "$FontUri#Bricolage Grotesque, Segoe UI Variable Display Semibold, Segoe UI Semibold"
+$BodyFont = "$FontUri#Inter, Segoe UI Variable Text, Segoe UI"
+
 # ============================================================
 #  Interface
 # ============================================================
@@ -4644,7 +4663,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
       </Setter>
     </Style>
     <Style TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+      <Setter Property="FontFamily" Value="$BodyFont"/>
       <Setter Property="Foreground" Value="White"/>
     </Style>
   </Window.Resources>
@@ -4684,7 +4703,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
         <Grid x:Name="BRing" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
           <Ellipse Width="22" Height="22" Stroke="#33D6B989" StrokeThickness="2.5"/>
           <Path x:Name="Ring" Width="22" Height="22" Stroke="$TimerColor" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-          <TextBlock x:Name="RingTxt" FontSize="9" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" Foreground="$TimerColor" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <TextBlock x:Name="RingTxt" FontSize="9" FontFamily="$TitleFont" Foreground="$TimerColor" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Grid>
       </Grid>
     </Border>
@@ -4722,9 +4741,9 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
           </Grid>
         </Grid>
         <Grid Grid.Column="1" VerticalAlignment="Center" Margin="9,0,9,0">
-          <TextBlock x:Name="CClock" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="14" HorizontalAlignment="Center"/>
-          <TextBlock x:Name="CTimer" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="14" Foreground="$TimerColor" HorizontalAlignment="Center"/>
-          <TextBlock x:Name="CEvent" FontFamily="Segoe UI Variable Text Semibold, Segoe UI Semibold" FontSize="12.5" Foreground="#E89A8B" HorizontalAlignment="Center" Visibility="Collapsed"/>
+          <TextBlock x:Name="CClock" FontFamily="$TitleFont" FontSize="14" HorizontalAlignment="Center"/>
+          <TextBlock x:Name="CTimer" FontFamily="$TitleFont" FontSize="14" Foreground="$TimerColor" HorizontalAlignment="Center"/>
+          <TextBlock x:Name="CEvent" FontFamily="$BodyFont" FontWeight="SemiBold" FontSize="12.5" Foreground="#E89A8B" HorizontalAlignment="Center" Visibility="Collapsed"/>
           <Canvas x:Name="CTitleBox" Height="18" Width="10" ClipToBounds="True" HorizontalAlignment="Left">
             <TextBlock x:Name="CTitle" FontSize="12.5" Foreground="#F2EDE4">
               <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
@@ -4732,7 +4751,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
           </Canvas>
         </Grid>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
-          <TextBlock x:Name="CClockM" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="12.5" Foreground="#CFC8BD" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
+          <TextBlock x:Name="CClockM" FontFamily="$TitleFont" FontSize="12.5" Foreground="#CFC8BD" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
           <StackPanel x:Name="CEq" Orientation="Horizontal" Height="14" VerticalAlignment="Center">
             <Rectangle x:Name="Eq1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.35"/></Rectangle.RenderTransform></Rectangle>
             <Rectangle x:Name="Eq2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
@@ -4761,7 +4780,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
       <!-- TOAST (volume, charge) -->
       <DockPanel x:Name="Toast" Height="34" Width="300">
         <TextBlock x:Name="TIco" DockPanel.Dock="Left" FontFamily="Segoe Fluent Icons" FontSize="16" VerticalAlignment="Center" Width="22" Margin="14,0,0,0"/>
-        <TextBlock x:Name="TRight" DockPanel.Dock="Right" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="13" VerticalAlignment="Center" Margin="12,0,16,0" MinWidth="26" TextAlignment="Right"/>
+        <TextBlock x:Name="TRight" DockPanel.Dock="Right" FontFamily="$TitleFont" FontSize="13" VerticalAlignment="Center" Margin="12,0,16,0" MinWidth="26" TextAlignment="Right"/>
         <Grid VerticalAlignment="Center" Margin="10,0,0,0">
           <TextBlock x:Name="TText" FontSize="13" TextTrimming="CharacterEllipsis"/>
           <Border x:Name="TBarBg" Height="6" CornerRadius="3" Background="#33FFFFFF" Width="170" HorizontalAlignment="Left">
@@ -4782,7 +4801,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
               <TextBlock DockPanel.Dock="Right" Text="maintenant" FontSize="11.5" Foreground="#ADA69C"/>
               <TextBlock x:Name="PApp" FontSize="11.5" Foreground="#ADA69C"/>
             </DockPanel>
-            <TextBlock x:Name="PTitle" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="14.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+            <TextBlock x:Name="PTitle" FontFamily="$TitleFont" FontSize="14.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
             <TextBlock x:Name="PSub" FontSize="12.5" Foreground="#ADA69C" TextTrimming="CharacterEllipsis"/>
             <StackPanel x:Name="PButtons" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
               <Button x:Name="BPeekOk" Style="{StaticResource Chip}" Background="#D97B6B" Foreground="#222120" Margin="0,0,6,0"><TextBlock Text="Confirmer" FontSize="12" Foreground="#222120"/></Button>
@@ -4864,7 +4883,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
                 <Border x:Name="WArt" Width="56" Height="56" CornerRadius="13" Background="#262523" Margin="0,0,13,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock x:Name="WKicker" FontSize="12.5" Foreground="#ADA69C" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock x:Name="WTitle" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="18" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="50" Margin="0,1,0,0"/>
+                  <TextBlock x:Name="WTitle" FontFamily="$TitleFont" FontSize="18" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="50" Margin="0,1,0,0"/>
                   <TextBlock x:Name="WSub" FontSize="12.5" Foreground="#ADA69C" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                   <StackPanel x:Name="WBtns" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                     <Button x:Name="BWOk" Style="{StaticResource Chip}" Background="#D97B6B" Margin="0,0,6,0"><TextBlock x:Name="BWOkTxt" Text="Confirmer" FontSize="12" Foreground="#222120"/></Button>
@@ -4911,7 +4930,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
                   <TextBlock x:Name="EArtIco" Text="&#xEC4F;" FontFamily="Segoe Fluent Icons" FontSize="22" Foreground="#6F6A63" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel Grid.Column="1" Margin="13,0,8,0" VerticalAlignment="Center">
-                  <TextBlock x:Name="ETitle" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="16" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="ETitle" FontFamily="$TitleFont" FontSize="16" TextTrimming="CharacterEllipsis"/>
                   <TextBlock x:Name="EArtist" FontSize="13" Foreground="#CFC8BD" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                   <TextBlock x:Name="EApp" FontSize="11" Foreground="#ADA69C" Margin="0,3,0,0"/>
                 </StackPanel>
@@ -4968,10 +4987,10 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
               <Grid Width="64" Height="64">
                 <Ellipse Width="64" Height="64" Stroke="#33D6B989" StrokeThickness="5"/>
                 <Path x:Name="TRing" Width="64" Height="64" Stroke="$TimerColor" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                <TextBlock x:Name="TRingTxt" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="14" Foreground="$TimerColor" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TRingTxt" FontFamily="$TitleFont" FontSize="14" Foreground="$TimerColor" HorizontalAlignment="Center" VerticalAlignment="Center"/>
               </Grid>
               <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="TLabel" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="16"/>
+                <TextBlock x:Name="TLabel" FontFamily="$TitleFont" FontSize="16"/>
                 <TextBlock x:Name="TSub" FontSize="12.5" Foreground="#ADA69C" Margin="0,1,0,8"/>
                 <StackPanel Orientation="Horizontal">
                   <Button x:Name="BT25" Style="{StaticResource Chip}" Margin="0,0,6,0"><TextBlock Text="Focus 25 min" FontSize="12"/></Button>
@@ -5008,7 +5027,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
                 </Viewbox>
                 <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Nox" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="16"/>
+                    <TextBlock Text="Nox" FontFamily="$TitleFont" FontSize="16"/>
                     <Ellipse x:Name="NDot" Width="8" Height="8" Margin="9,3,0,0" VerticalAlignment="Center" Fill="#ADA69C"/>
                     <TextBlock x:Name="NState" FontSize="12.5" Foreground="#ADA69C" Margin="6,3,0,0" VerticalAlignment="Center"/>
                     <TextBlock x:Name="NBusy" Text="  · écrit…" FontSize="12.5" Foreground="#E89A8B" Margin="0,3,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
@@ -5050,7 +5069,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
                   <Button x:Name="BMic" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Padding="7" ToolTip="Maintiens pour parler à Nox"><TextBlock Text="&#xE720;" FontFamily="Segoe Fluent Icons" FontSize="13"/></Button>
                   <Grid VerticalAlignment="Center">
                     <TextBlock x:Name="NPh" Text="Écris à Nox, ou maintiens le micro pour lui parler" FontSize="13" Foreground="#ADA69C" IsHitTestVisible="False"/>
-                    <TextBox x:Name="NInput" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" FontSize="13" Padding="-2,0,0,0" FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                    <TextBox x:Name="NInput" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" FontSize="13" Padding="-2,0,0,0" FontFamily="$BodyFont"/>
                   </Grid>
                 </DockPanel>
               </Border>
@@ -5060,7 +5079,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
             <StackPanel x:Name="PgHouse" Visibility="Collapsed">
               <DockPanel Margin="2,0,0,8">
                 <TextBlock x:Name="HSummary" DockPanel.Dock="Right" FontSize="12" Foreground="#ADA69C"/>
-                <TextBlock Text="Maison" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="15"/>
+                <TextBlock Text="Maison" FontFamily="$TitleFont" FontSize="15"/>
               </DockPanel>
               <WrapPanel x:Name="HRoutines" Margin="0,0,0,10"/>
               <UniformGrid x:Name="HRooms" Columns="3"/>
@@ -5090,7 +5109,7 @@ if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIg
             <!-- Aujourd'hui -->
             <Grid x:Name="PgToday" Visibility="Collapsed" HorizontalAlignment="Center">
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <TextBlock x:Name="EClock" FontFamily="Segoe UI Variable Display Semibold, Segoe UI Semibold" FontSize="40" VerticalAlignment="Center"/>
+              <TextBlock x:Name="EClock" FontFamily="$TitleFont" FontSize="40" VerticalAlignment="Center"/>
               <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
                 <TextBlock x:Name="EDate" FontSize="14.5" Foreground="#E6E0D6"/>
                 <TextBlock x:Name="TMeteo" FontSize="12.5" Foreground="#CFC8BD" Margin="0,3,0,0" Visibility="Collapsed"/>
