@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '4.65'
+$Version = '4.66'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -4399,13 +4399,14 @@ $noxScript = {
       }
       $pending = $reste
 
-      # qui travaille en ce moment
+      # Nox répond-il, et est-il en train de répondre ? (toutes les 8 s)
+      # 4.66 : /api/equipe n'existe plus côté Nox (bureau de l'équipe retiré le 28/11) : son « 404 » mettait les yeux
+      # au rouge et bloquait tout le reste. /api/pouls sans compteur répond tout de suite ; « occupe » = Nox répond.
       if ([DateTime]::Now -ge $nextEquipe) {
         $nextEquipe = [DateTime]::Now.AddSeconds(8)
-        $e = Get-Json '/api/equipe'
-        $actifs = @($e.maintenant | Where-Object { $_.en_tache })
-        $state.busy = $actifs.Count -gt 0
-        $state.activity = if ($actifs.Count -gt 0) { (@($actifs | ForEach-Object { "$($_.nom) · $($_.activite)" }) -join '   ') } else { 'Rien en cours' }
+        $e = Get-Json '/api/pouls'
+        $state.busy = [bool]$e.occupe
+        $state.activity = ''
         $state.ok = $true; $state.state = 'ok'; $state.error = ''
       }
       # météo et agenda pour la page Aujourd'hui
