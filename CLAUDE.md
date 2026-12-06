@@ -5,7 +5,7 @@
 - Ce que fait la pilule : une barre façon iPhone en haut de l'écran du PC Windows de Mathis (heure, batterie, musique en cours, minuteur Pomodoro, agenda, lumières, notifications Windows, statut de Nox) et un panneau latéral sur le bord droit (dépôt de fichier, presse-papiers, « Que faire ici ? »). Elle fait partie de l'écosystème Domus.
 - Fichiers : `island.ps1` (PowerShell de démarrage, puis du C# dans une chaîne compilée à chaque lancement, puis trois fils de fond PowerShell, puis l'interface en XAML), `install.ps1`, `version.txt`, `README.md`. Sur le PC, tout vit dans `%LOCALAPPDATA%\DynamicIsland` ; `config.ps1` (réglages perso) n'est jamais remplacé.
 - **Nox** : la pilule s'identifie uniquement par Tailscale (c'est `tailscale serve` qui reconnaît l'appareil), avec l'en-tête `X-Jarvis: 1` (marqueur anti-CSRF exigé par Nox, pas un secret). AUCUN jeton, aucun mot de passe. L'adresse de Nox est trouvée à l'exécution par la commande `tailscale` locale, jamais écrite ici. Routes appelées, et elles seules :
-  - lecture (GET) : `/api/equipe`, `/api/widget`, `/api/etat`, `/api/carnet/semaine`, `/api/pouls`, `/api/conversation` ;
+  - lecture (GET) : `/api/widget`, `/api/etat`, `/api/carnet/semaine`, `/api/pouls`, `/api/conversation` ;
   - envoi (POST) : `/api/conversation` (message, fichier ou capture), `/api/conversation/confirmer`, `/api/conversation/bouton`, `/api/sms/repondre`, `/api/lumiere`, `/api/musique`, `/api/voix/jeton`, `/api/voix/outil`, `/api/voix/fin`.
   - Un envoi n'est annoncé « Envoyé » que si Nox l'a reçu : le fil Nox lit la réponse et la pilule affiche « Non envoyé » sinon.
   - Avant d'ajouter une route ou de changer la forme d'une requête : vérifier côté Nox (dépôt Jarvis), les deux dépôts vivent séparément.
