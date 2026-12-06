@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '4.64'
+$Version = '4.65'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -28,6 +28,9 @@ $SkipPath = Join-Path $Here 'skip.txt'
 function Log($m) { try { Add-Content -Path $LogPath -Value ("{0:HH:mm:ss} PS  {1}" -f (Get-Date), $m) -Encoding UTF8 } catch {} }
 
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+# 4.65 : Windows n'ouvre que 2 connexions à la fois vers un même serveur ; l'attente des messages de Nox (/api/pouls, 25 s)
+# en occupait une, parfois deux, et tout le reste attendait son tour jusqu'au « délai dépassé » (yeux rouges)
+try { if ([Net.ServicePointManager]::DefaultConnectionLimit -lt 8) { [Net.ServicePointManager]::DefaultConnectionLimit = 8 } } catch {}
 
 # Une seule instance
 # (on attend quelques secondes que l'ancienne se ferme, pour que « Redémarrer » et les mises à jour marchent)
@@ -926,6 +929,7 @@ namespace Island {
     Path edgePath; GradientBrush edgeBrush; GradientStop edgeTop, edgeMid, edgeLow;
     bool noxUnread, peeking, tilted; string clockShown = ""; string eyeModeShown = ""; string lastSong = "";
     double compactW = 160, stickyH = 0, expNatural = 0; string expKey = ""; Size peekSize = new Size(300, 60);
+    DateTime nextMeasure = DateTime.MinValue;   // 4.65 : hauteur de la vue ouverte remesurée toutes les 0,5 s
     bool firstTrack = true, eqOn = false, ringIsTimer = false, peekIsConfirm = false, peekIsSms = false;
     DateTime? timerEnd = null; double timerTotal = 1; string timerLabel = "";
     double vol = -2; bool muted = false; int battPct = 100; bool? power = null; bool lowWarned = false;
@@ -1668,7 +1672,8 @@ namespace Island {
           double age = (DateTime.Now - queueAt).TotalSeconds;
           if (age > 25 || (E<TextBlock>("ETitle").Text != queueTitle && age > 3)) LoadQueue();   // file d'attente : relue toutes les 25 s, ou dès que le titre change
         }
-        if (ek != expKey) { expKey = ek; expanded.Height = double.NaN; expNatural = Math.Min(WinH - 24, Math.Ceiling(Natural(expanded, big ? 760 : 440).Height)); }
+        // 4.65 : aussi remesurée toutes les 0,5 s : une seule mesure à l'ouverture pouvait rester trop courte (vue coupée en bas)
+        if (ek != expKey || now >= nextMeasure) { expKey = ek; nextMeasure = now.AddMilliseconds(500); expanded.Height = double.NaN; expNatural = Math.Min(WinH - 24, Math.Ceiling(Natural(expanded, big ? 760 : 440).Height)); }
         stickyH = expNatural;   // chaque widget a sa hauteur (plus de vide) ; un délai de grâce évite la fermeture sous le curseur
         expanded.Height = stickyH;
         w = big ? 760 : 440; h = stickyH; r = 30; resp = 0.42; damp = 0.8;
@@ -4471,10 +4476,14 @@ $noxScript = {
       $lastErr = ''
     } catch {
       $m = $_.Exception.Message; if ($_.Exception.InnerException) { $m += ' / ' + $_.Exception.InnerException.Message }
+      # 4.65 : la vraie cause (« Une ou plusieurs erreurs » ne disait rien)
+      try { $base = $_.Exception.GetBaseException().Message; if ($base -and -not $m.Contains($base)) { $m += ' / ' + $base } } catch {}
       if ($m -ne $lastErr) { NLog $m; $lastErr = $m }
       $state.ok = $false; $state.state = 'down'; $state.error = 'injoignable'
       $sync.nox = $state.Clone()
-      $pouls = $null
+      # 4.65 : une attente des messages encore ouverte est gardée (avant, une nouvelle partait à chaque erreur et
+      # les anciennes occupaient toutes les connexions : Nox restait injoignable pour la pilule)
+      if ($pouls -and $pouls.IsCompleted) { $pouls = $null }
       Start-Sleep -Milliseconds 5000
       if ($m -match 'nom|name|resolve|introuvable') { $sync.noxUrl = $null }
     }
