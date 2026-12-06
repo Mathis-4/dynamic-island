@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '4.66'
+$Version = '4.67'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -1696,14 +1696,14 @@ namespace Island {
         // plus d'anneau de batterie (demande de Mathis) : l'anneau sert au minuteur et au prochain rendez-vous
         Vis("CRingBox", (timerOn || ev) && !music); Vis("CTimer", timerOn && !music); Vis("CEvent", ev && !music);
         Vis("CClock", !music && !timerOn && !ev); Vis("CEyes", true);   // les yeux de Nox restent aussi pendant la musique
-        // ils prennent la couleur de la pochette pendant la musique (rouges si Nox est injoignable)
+        // 4.67 : toujours clairs, rouges seulement si Nox est injoignable (la couleur de la pochette pouvait les rendre rouges)
         string eyeMode = noxState == "down" ? "down" : (music ? "music" : "idle");
         if (eyeMode != eyeModeShown) {
           eyeModeShown = eyeMode;
-          Brush f = eyeMode == "down" ? (Brush)Br("#F07468") : (eyeMode == "music" ? (Brush)accentBrush : Br("#ECECE7"));
+          Brush f = eyeMode == "down" ? Br("#F07468") : Br("#ECECE7");
           E<Ellipse>("CEyeFillL").Stroke = f; E<Ellipse>("CEyeFillR").Stroke = f;   // 4.64 : yeux en anneaux (pictogramme)
         }
-        Color gc = eyeMode == "music" ? accent : (eyeMode == "down" ? Rgb("#F07468") : Rgb("#ECECE7"));
+        Color gc = eyeMode == "down" ? Rgb("#F07468") : Rgb("#ECECE7");
         if (eyeGlow.Color != gc) eyeGlow.Color = gc;
         Path ring = E<Path>("CRing");
         if (timerOn && !music) {
