@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '4.67'
+$Version = '4.68'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -935,6 +935,7 @@ namespace Island {
     double vol = -2; bool muted = false; int battPct = 100; bool? power = null; bool lowWarned = false;
     string noxMsgId = null; bool noxSeen = false; string noxState = "";
     int noxEchecs = 0; DateTime noxEchecUntil = DateTime.MinValue;   // 4.58 : ordres que Nox n'a pas reçus
+    string aplMsg = "", aplOk = "", aplLater = "", aplDone = "";   // 4.68 : alerte « Nox t'appelle » (boutons apl:… du dernier message)
     double wheelAcc = 0; int tickN = 0;
     string[] pageNames = { "PgMusic", "PgTimer", "PgNox", "PgToday", "PgAgenda", "PgHouse", "PgTools", "PgNotifs", "PgNow" };
     string[] tabNames = { "TabMusic", "TabTimer", "TabNox", "TabToday", "TabAgenda", "TabHouse", "TabTools", "TabNotifs", "TabNow" };
@@ -1035,6 +1036,7 @@ namespace Island {
       Click("BBack", delegate { GoPage("PgNow"); });
       Click("BWOk", delegate { StarAction(true); });
       Click("BWNo", delegate { StarAction(false); });
+      Click("BCall", delegate { Safe("rappel", CallMe); });   // 4.68 : « Rappelle-moi » (Nox appelle le portable)
       E<FrameworkElement>("WStar").MouseLeftButtonUp += delegate { GoPage(starMode == "music" ? "PgMusic" : (starMode == "agenda" ? "PgAgenda" : "PgNox")); };
       RowClick("WRMusic", "PgMusic"); RowClick("WRAgenda", "PgAgenda"); RowClick("WRHouse", "PgHouse"); RowClick("WRNotifs", "PgNotifs");
       E<FrameworkElement>("WAsk").MouseLeftButtonUp += delegate { GoPage("PgNox"); win.Dispatcher.BeginInvoke(new Action(delegate { StartTyping(); }), DispatcherPriority.Background); };
@@ -1070,6 +1072,9 @@ namespace Island {
       menu.Items.Add(new MenuItem { Header = "Dynamic Island v" + G(cfg, "version"), IsEnabled = false });
       menu.Items.Add(new MenuItem { Header = "Mises à jour automatiques (GitHub)", IsEnabled = false });
       menu.Items.Add(new Separator());
+      MenuItem miCall = new MenuItem { Header = "Rappelle-moi (Nox appelle ton portable)" };   // 4.68
+      miCall.Click += delegate { Safe("rappel", CallMe); };
+      menu.Items.Add(miCall);
       MenuItem miBig = new MenuItem { Header = "Agrandir la vue" };
       miBig.Click += delegate { ToggleBig(miBig); };
       menu.Items.Add(miBig);
@@ -1425,6 +1430,10 @@ namespace Island {
       } else if (starMode == "sms") {
         if (yes) StartSmsReply();
         else { smsNom = ""; replyOn = false; UpdateSmsReply(); }
+      } else if (starMode == "appel") {   // 4.68 : « C'est bon » arrête la chaîne, « Dans une heure » la repousse
+        string act = yes ? aplOk : aplLater;
+        if (act.Length > 0 && aplMsg.Length > 0) NoxCmd("bouton:" + aplMsg + "\u001f" + act);
+        aplDone = aplMsg; aplMsg = "";
       }
       vueKey = "";
       Refresh();
@@ -1452,7 +1461,10 @@ namespace Island {
       string evTitle; double evMin;
       bool sms = E<UIElement>("NSms").Visibility == Visibility.Visible && !replyOn;
       // la vedette, par ordre de priorité : accord demandé, SMS, rendez-vous proche, musique, réponse de Nox, rien
-      if (conf != null && Str(G(conf, "jeton")) != wConfDone) {
+      if (aplMsg.Length > 0) {   // 4.68 : alerte « Nox t'appelle » : la raison et ses boutons, avant tout le reste
+        mode = "appel"; kicker = "Nox t'appelle"; title = E<TextBlock>("NLast").Text.Replace("\r", " ").Replace("\n", " ").Replace("**", ""); btns = true;
+        ok = "C'est bon"; no = aplLater.Length > 0 ? "Dans une heure" : "Fermer";
+      } else if (conf != null && Str(G(conf, "jeton")) != wConfDone) {
         mode = "conf"; kicker = "Nox attend ton accord"; title = Str(G(conf, "description")); btns = true;
       } else if (sms) {
         mode = "sms"; kicker = E<TextBlock>("NSmsWho").Text; title = E<TextBlock>("NSmsText").Text; btns = true; ok = "Répondre"; no = "Ignorer";
@@ -1477,7 +1489,7 @@ namespace Island {
       if (key == vueKey) return;
       vueKey = key; starMode = mode;
       E<TextBlock>("WKicker").Text = kicker;
-      E<TextBlock>("WKicker").Foreground = mode == "conf" ? Br("#8DA0F5") : (mode == "agenda" ? Br("#C98BC0") : Br("#A4A8AD"));   // cobalt = à toi d'agir ; prune = Bureau (agenda)
+      E<TextBlock>("WKicker").Foreground = (mode == "conf" || mode == "appel") ? Br("#8DA0F5") : (mode == "agenda" ? Br("#C98BC0") : Br("#A4A8AD"));   // cobalt = à toi d'agir ; prune = Bureau (agenda)
       E<TextBlock>("WTitle").Text = title;
       E<TextBlock>("WSub").Text = sub; Vis("WSub", sub.Length > 0);
       Vis("WBtns", btns); E<TextBlock>("BWOkTxt").Text = ok; E<TextBlock>("BWNoTxt").Text = no;
@@ -2281,6 +2293,18 @@ namespace Island {
         E<TextBlock>("NLastTime").Text = NiceTime(Str(G(msg, "heure")));
         Vis("NLastBox", txt.Length > 0);
         SetNoxButtons(id, G(msg, "boutons") as IEnumerable);
+        // 4.68 : alerte « Nox t'appelle » : boutons apl:ok:… (« C'est bon ») et apl:h:… (« Rappelle-moi dans une heure »)
+        string aplO = "", aplH = "";
+        IEnumerable aplList = G(msg, "boutons") as IEnumerable;
+        if (aplList != null && !(aplList is string))
+          foreach (object ob in aplList) {
+            Hashtable hb = U(ob) as Hashtable;
+            string ac = hb == null ? "" : Str(G(hb, "a"));
+            if (ac.StartsWith("apl:ok:")) aplO = ac; else if (ac.StartsWith("apl:h:")) aplH = ac;
+          }
+        DateTimeOffset aplT;   // une alerte de plus de 30 min ne reste pas en vedette (la chaîne a pu finir ailleurs)
+        bool aplFresh = DateTimeOffset.TryParse(Str(G(msg, "heure")), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out aplT) && (DateTimeOffset.Now - aplT).TotalMinutes < 30;
+        aplMsg = aplO.Length > 0 && aplFresh && id != aplDone ? id : ""; aplOk = aplO; aplLater = aplH;
         if (id != noxMsgId) {
           bool first = !noxSeen;
           noxMsgId = id;
@@ -2290,6 +2314,7 @@ namespace Island {
             string t1 = flat.Length > 60 ? flat.Substring(0, 60).TrimEnd() + "…" : flat;
             string t2 = flat.Length > 60 ? (flat.Length > 140 ? flat.Substring(60, 80).Trim() + "…" : flat.Substring(60).Trim()) : "";
             ShowPeek(null, "", "#F7F7F4", "#2A4BD7", "Nox", t1, t2, 6000, false);
+            if (aplMsg.Length > 0) ShowPeek(null, "\uE717", "#F7F7F4", "#2A4BD7", "Nox t'appelle", t1, t2, 15000, false);   // 4.68 : alerte, plus longue
           }
         }
       }
@@ -2326,6 +2351,15 @@ namespace Island {
       E<TextBlock>("NLast").Text = "Envoyé : " + t;
       Vis("NLastBox", true);
       StopTyping();
+    }
+    // 4.68 : « Rappelle-moi » : Nox appelle le portable tout de suite (comme le bouton de l'appli Android)
+    void CallMe() {
+      Hashtable n = G(sync, "nox") as Hashtable;
+      if (n == null || !Bool(G(n, "ok"))) { ShowPeek(null, "\uE717", "#FFFFFF", "#F07468", "Nox", "Nox est injoignable", "Le rappel n'est pas parti.", 5000, false); return; }
+      NoxCmd("rappel");
+      E<TextBlock>("NLast").Text = "Rappel demandé : ton portable va sonner.";
+      Vis("NLastBox", true);
+      ShowPeek(null, "\uE717", "#F7F7F4", "#2A4BD7", "Nox", "Rappel demandé", "Ton portable va sonner.", 4000, false);
     }
     // prochain rendez-vous d'aujourd'hui (texte « 14:30 · Dentiste » renvoyé par Nox) dans les 15 min
     bool NextEvent(DateTime now, out string title, out double minutes) {
@@ -4369,6 +4403,7 @@ $noxScript = {
           NLog ("maison : " + $parts[1] + ' ' + $parts[2])
         }
         elseif ($c -like 'send:*') { $pending += Post-Json '/api/conversation' @{ texte = $c.Substring(5) }; NLog 'message envoyé à Nox' }
+        elseif ($c -eq 'rappel') { $pending += Post-Json '/api/telephone/rappel' @{}; NLog 'rappel demandé (Nox appelle le portable)' }   # 4.68
         elseif ($c -like 'smsrep:*') {
           $parts = $c.Substring(7).Split([char]0x1f, 3)
           if ($parts.Count -eq 3) { $pending += Post-Json '/api/sms/repondre' @{ nom = $parts[0]; extrait = $parts[1]; texte = $parts[2] }; NLog 'réponse SMS préparée (à confirmer)' }
@@ -4391,7 +4426,8 @@ $noxScript = {
             if ($ordre.Status -eq 'RanToCompletion' -and $ordre.Result.IsSuccessStatusCode) {
               $refus = ''
               $rep = $ordre.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json
-              if ($rep -and $rep.ok -eq $false) { $refus = [string]$rep.erreur; if (-not $refus) { $refus = 'Nox a refusé la demande' } }
+              # 4.68 : aussi « erreur » sans « ok » (fonction coupée chez Nox) ; le « message » d'un refus (rappel) est affiché
+              if ($rep -and ($rep.ok -eq $false -or ($rep.erreur -and $rep.ok -ne $true))) { $refus = [string]$rep.erreur; if (-not $refus) { $refus = [string]$rep.message }; if (-not $refus) { $refus = 'Nox a refusé la demande' } }
             }
           } catch {}
           if ($refus) { $sync.noxEchecTexte = $refus; $sync.noxEchec = [int]$sync.noxEchec + 1; NLog 'envoi non reçu ou refusé par Nox' }
@@ -5071,8 +5107,9 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
                 <DockPanel>
                   <Button x:Name="BSend" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Padding="7"><TextBlock Text="&#xE724;" FontFamily="Segoe Fluent Icons" FontSize="13"/></Button>
                   <Button x:Name="BMic" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Padding="7" ToolTip="Maintiens pour parler à Nox"><TextBlock Text="&#xE720;" FontFamily="Segoe Fluent Icons" FontSize="13"/></Button>
+                  <Button x:Name="BCall" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Padding="7" ToolTip="Rappelle-moi : Nox appelle ton portable"><TextBlock Text="&#xE717;" FontFamily="Segoe Fluent Icons" FontSize="13"/></Button>
                   <Grid VerticalAlignment="Center">
-                    <TextBlock x:Name="NPh" Text="Écris à Nox, ou maintiens le micro pour lui parler" FontSize="13" Foreground="#A4A8AD" IsHitTestVisible="False"/>
+                    <TextBlock x:Name="NPh" Text="Écris à Nox, ou maintiens le micro" FontSize="13" Foreground="#A4A8AD" IsHitTestVisible="False"/>
                     <TextBox x:Name="NInput" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" FontSize="13" Padding="-2,0,0,0" FontFamily="$BodyFont"/>
                   </Grid>
                 </DockPanel>
