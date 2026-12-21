@@ -43,7 +43,7 @@ $FontDir = Join-Path $racine 'fonts'
 foreach ($n in '$FontUri', '$TitleFont', '$BodyFont', '[xml]$xaml') { . ([scriptblock]::Create((Code $n))) }
 $noms = @{}
 foreach ($x in $xaml.SelectNodes('//*')) { $v = $x.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml'); if ($v) { $noms[$v] = $true } }
-$cites = [regex]::Matches($CSharp, '(?:\bE<[^>]+>|\bVis|\bVisKey|\bClick|\bRowClick|\bGoPage|\bShowPage|\bSetArt)\("([A-Za-z0-9]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+$cites = [regex]::Matches($CSharp, '(?:\bE<[^>]+>|\bVis|\bVisKey|\bClick|\bRowClick|\bGoPage|\bShowPage|\bSetArt)\("([A-Za-z0-9]+)"\s*[),]') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
 $absents = @($cites | Where-Object { -not $noms[$_] })
 Verifier "éléments cités par le code présents dans l'interface ($($cites.Count))" ($absents.Count -eq 0) ($absents -join ', ')
 if ($absents.Count) { Finir }
@@ -125,8 +125,21 @@ Appeler 'NoxCmd' @('send:bonjour')
 Attendre 2500
 $r = $null; $chemins = @(); while ($recus.TryDequeue([ref]$r)) { $chemins += $r }
 Verifier 'un message part bien vers Nox' ($chemins -contains '/api/conversation') ($chemins -join ', ')
-Appeler 'SetExpanded' @($false)
+Verifier "« Ce qui t'attend » en vedette" ($win.FindName('WKicker').Text -eq "Ce qui t'attend") $win.FindName('WKicker').Text
+# fichier introuvable : Nox reste joignable et la pilule le dit
+$avant = [int]$sync.noxEchec
+Appeler 'NoxCmd' @('file:C:\introuvable-test.pdf')
+Attendre 2500
+Verifier 'fichier introuvable : signalé, Nox reste joignable' ([int]$sync.noxEchec -eq $avant + 1 -and $sync.nox.ok) ([string]$sync.noxEchecTexte)
+# Nox injoignable : rien n'est mis de côté pour plus tard
+$sync.nox = @{ ok = $false; state = 'down'; error = 'injoignable' }
+$parti = [Island.App].GetMethod('NoxCmd', $prive).Invoke($app, [object[]]@('send:ne doit pas partir'))
+Verifier 'Nox injoignable : rien ne part' ($parti -eq $false -and $sync.noxcmds.Count -eq 0)
 Attendre 1500
+Appeler 'SetExpanded' @($false)
+Appeler 'StartTimer' @(25, 'Focus')
+Attendre 6500
+Capturer '03-minuteur'
 
 # ---------- 6. journal ----------
 $journal = Get-Content $LogPath -Encoding UTF8
