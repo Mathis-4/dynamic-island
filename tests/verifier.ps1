@@ -1,0 +1,147 @@
+﻿# Contrôle de la pilule avant publication (lancé par GitHub Actions sur Windows, avec Windows PowerShell 5.1 comme sur le PC).
+# Vérifie le format du fichier, la version, la syntaxe, la compilation du C#, l'interface, puis fait tourner la vraie pilule
+# avec un faux Nox et des données inventées. Ne lance ni la tâche planifiée, ni la mise à jour, ni les fils musique et notifications.
+param([string]$Sortie = (Join-Path $env:TEMP 'captures'))
+$ErrorActionPreference = 'Stop'
+$racine = Split-Path -Parent $PSScriptRoot
+$fichier = Join-Path $racine 'island.ps1'
+$script:echecs = @()
+function Verifier($quoi, [bool]$ok, $detail = '') {
+  if ($ok) { Write-Host "OK      $quoi" } else { Write-Host "ECHEC   $quoi  $detail"; $script:echecs += $quoi }
+}
+function Finir {
+  if ($script:echecs.Count) { Write-Host "`n$($script:echecs.Count) contrôle(s) en échec"; [Environment]::Exit(1) }
+  Write-Host "`nTout est bon"; [Environment]::Exit(0)
+}
+
+# ---------- 1. format, version, syntaxe ----------
+$octets = [IO.File]::ReadAllBytes($fichier)
+Verifier 'encodage UTF-8 avec BOM' ($octets[0] -eq 0xEF -and $octets[1] -eq 0xBB -and $octets[2] -eq 0xBF)
+Verifier 'fins de ligne LF' ([Array]::IndexOf($octets, [byte]13) -lt 0)
+$tok = $null; $errs = $null
+$ast = [Management.Automation.Language.Parser]::ParseFile($fichier, [ref]$tok, [ref]$errs)
+Verifier 'syntaxe PowerShell' ($errs.Count -eq 0) (($errs | Select-Object -First 5 | ForEach-Object { "l.$($_.Extent.StartLineNumber) $($_.Message)" }) -join ' | ')
+if ($errs.Count) { Finir }
+$affectations = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] }, $true)
+function Code($nom) {   # le texte de l'affectation « $nom = … » tel qu'il est dans island.ps1
+  $a = $affectations | Where-Object { $_.Left.Extent.Text -eq $nom } | Select-Object -First 1
+  if (-not $a) { throw "affectation introuvable : $nom" }
+  return $a.Extent.Text
+}
+. ([scriptblock]::Create((Code '$Version')))
+$publiee = [IO.File]::ReadAllText((Join-Path $racine 'version.txt')).Trim()
+Verifier "version identique aux deux endroits ($Version)" ($Version -eq $publiee) "version.txt = $publiee"
+
+# ---------- 2. C# ----------
+foreach ($n in '$NoxUrl', '$DefaultAccent', '$ChargeColor', '$HideInFullscreen', '$SuivreEcran', '$ChromeAdresse', '$ChromeDecalage', '$UpdateRepo', '$CSharp') { . ([scriptblock]::Create((Code $n))) }
+$essai = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.TryStatementAst] }, $true) | Where-Object { $_.Body.Extent.Text -match 'TypeDefinition \$CSharp' } | Select-Object -First 1
+try { . ([scriptblock]::Create($essai.Body.Extent.Text.Trim().TrimStart('{').TrimEnd('}'))); Verifier 'compilation du C#' $true }
+catch { Verifier 'compilation du C#' $false ((@($Error | Select-Object -First 8 | ForEach-Object { $_.ToString() })) -join "`n"); Finir }
+
+# ---------- 3. interface ----------
+$FontDir = Join-Path $racine 'fonts'
+foreach ($n in '$FontUri', '$TitleFont', '$BodyFont', '[xml]$xaml') { . ([scriptblock]::Create((Code $n))) }
+$noms = @{}
+foreach ($x in $xaml.SelectNodes('//*')) { $v = $x.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml'); if ($v) { $noms[$v] = $true } }
+$cites = [regex]::Matches($CSharp, '(?:\bE<[^>]+>|\bVis|\bVisKey|\bClick|\bRowClick|\bGoPage|\bShowPage|\bSetArt)\("([A-Za-z0-9]+)"\s*[),]') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+$absents = @($cites | Where-Object { -not $noms[$_] })
+Verifier "éléments cités par le code présents dans l'interface ($($cites.Count))" ($absents.Count -eq 0) ($absents -join ', ')
+if ($absents.Count) { Finir }
+
+# ---------- 4. faux Nox (données inventées) ----------
+$port = 18477
+$faux = {
+  param($port, $recus)
+  $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://localhost:$port/"); $l.Start()
+  $h = [DateTime]::Now
+  $rep = @{
+    '/api/pouls' = '{"f":"1","occupe":false}'
+    '/api/widget' = '{"meteo":{"temp":12,"libelle":"Nuageux","min":8,"max":14},"agenda_liste":["Demain 09:00 · Exemple"],"attend":{"nombre":2,"premier":"Répondre à un exemple","autres":["Autre"]}}'
+    '/api/etat' = '{"lumieres":{"allumees":1,"total":3,"pieces":[{"groupe":"1","nom":"Salon","allumee":true,"luminosite":60},{"groupe":"2","nom":"Chambre","allumee":false,"luminosite":0}]}}'
+    '/api/carnet/semaine' = '{"jours":[{"date":"' + $h.ToString('yyyy-MM-dd') + '","evenements":[{"titre":"Exemple","debut":"23:50","fin":"23:55","journee":false,"lieu":"","lien":""}]}]}'
+    '/api/conversation' = '{"occupe":false,"messages":[{"id":"1","role":"nox","texte":"Ceci est un message de test.","heure":"' + $h.ToString('s') + '"}]}'
+  }
+  while ($true) {
+    $c = $l.GetContext()
+    $chemin = $c.Request.Url.AbsolutePath
+    if ($c.Request.HttpMethod -eq 'POST') { $recus.Enqueue($chemin); $t = '{"ok":true}' } else { $t = $rep[$chemin] }
+    if (-not $t) { $c.Response.StatusCode = 404; $t = '{}' }
+    $b = [Text.Encoding]::UTF8.GetBytes($t); $c.Response.ContentType = 'application/json; charset=utf-8'
+    $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
+  }
+}
+$Here = Join-Path $env:TEMP 'pilule-test'; New-Item -ItemType Directory -Force -Path $Here, $Sortie | Out-Null
+$LogPath = Join-Path $Here 'island.log'; $SkipPath = Join-Path $Here 'skip.txt'
+Set-Content -Path $LogPath -Value 'test' -Encoding UTF8
+. ([scriptblock]::Create((Code '$sync')))
+. ([scriptblock]::Create((Code '$noxScript')))
+$demarrer = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Start-Worker' }, $true) | Select-Object -First 1
+. ([scriptblock]::Create($demarrer.Extent.Text))
+$recus = [Collections.Concurrent.ConcurrentQueue[string]]::new()
+$null = Start-Worker $faux @($port, $recus)
+Start-Sleep -Milliseconds 800
+$null = Start-Worker $noxScript @($sync, "http://localhost:$port")
+
+# ---------- 5. la vraie fenêtre ----------
+$script:cadre = $null; $script:reveil = $null
+function Attendre([int]$ms) {
+  $script:cadre = New-Object Windows.Threading.DispatcherFrame
+  $script:reveil = New-Object Windows.Threading.DispatcherTimer
+  $script:reveil.Interval = [TimeSpan]::FromMilliseconds($ms)
+  $script:reveil.Add_Tick({ $script:reveil.Stop(); $script:cadre.Continue = $false })
+  $script:reveil.Start()
+  [Windows.Threading.Dispatcher]::PushFrame($script:cadre)
+}
+$prive = [Reflection.BindingFlags]'NonPublic,Public,Instance'
+function Appeler($methode, $arguments) { $null = [Island.App].GetMethod($methode, $prive).Invoke($app, [object[]]$arguments) }
+function Champ($nom) { return [Island.App].GetField($nom, $prive).GetValue($app) }
+function Capturer($nom) {
+  $r = $win.Content; $w = [int]$win.Width; $h = [int]$win.Height
+  $v = New-Object Windows.Media.DrawingVisual; $dc = $v.RenderOpen(); $rect = New-Object Windows.Rect 0, 0, $w, $h
+  $dc.DrawRectangle((New-Object Windows.Media.SolidColorBrush ([Windows.Media.Color]::FromRgb(0x6A, 0x70, 0x78))), $null, $rect)
+  $dc.DrawRectangle((New-Object Windows.Media.VisualBrush $r -Property @{ Stretch = 'None'; AlignmentX = 'Left'; AlignmentY = 'Top'; ViewboxUnits = 'Absolute'; Viewbox = $rect }), $null, $rect)
+  $dc.Close()
+  $b = New-Object Windows.Media.Imaging.RenderTargetBitmap ($w * 2), ($h * 2), 192, 192, ([Windows.Media.PixelFormats]::Pbgra32)
+  $b.Render($v)
+  $e = New-Object Windows.Media.Imaging.PngBitmapEncoder; $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($b))
+  $f = [IO.File]::Create((Join-Path $Sortie "$nom.png")); $e.Save($f); $f.Close()
+}
+try {
+  $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+  . ([scriptblock]::Create((Code '$cfg')))
+  $app = New-Object Island.App($win, $sync, $cfg)
+  $win.Show()
+  Verifier "construction de l'interface" $true
+} catch { Verifier "construction de l'interface" $false $_.Exception.ToString(); Finir }
+
+Attendre 9000
+Verifier 'Nox joignable (faux serveur)' ([bool]$sync.nox.ok) ([string]$sync.nox.error)
+Verifier 'météo et agenda lus' ($sync.nox.widget -and $sync.nox.widget.meteo.temp -eq '12' -and @($sync.nox.widget.agenda).Count -eq 1)
+Capturer '01-reduite'
+Appeler 'SetExpanded' @($true)
+foreach ($p in 'PgNow', 'PgAgenda', 'PgMusic', 'PgNox', 'PgHouse', 'PgNotifs') { Appeler 'ShowPage' @($p, 0); Attendre 1300; Capturer ('02-' + $p.Substring(2).ToLower()) }
+Appeler 'ShowPage' @('PgNow', 0)
+Appeler 'NoxCmd' @('send:bonjour')
+Attendre 2500
+$r = $null; $chemins = @(); while ($recus.TryDequeue([ref]$r)) { $chemins += $r }
+Verifier 'un message part bien vers Nox' ($chemins -contains '/api/conversation') ($chemins -join ', ')
+Verifier "« Ce qui t'attend » en vedette" ($win.FindName('WKicker').Text -eq "Ce qui t'attend") $win.FindName('WKicker').Text
+# fichier introuvable : Nox reste joignable et la pilule le dit
+$avant = [int]$sync.noxEchec
+Appeler 'NoxCmd' @('file:C:\introuvable-test.pdf')
+Attendre 2500
+Verifier 'fichier introuvable : signalé, Nox reste joignable' ([int]$sync.noxEchec -eq $avant + 1 -and $sync.nox.ok) ([string]$sync.noxEchecTexte)
+# Nox injoignable : rien n'est mis de côté pour plus tard
+$sync.nox = @{ ok = $false; state = 'down'; error = 'injoignable' }
+$parti = [Island.App].GetMethod('NoxCmd', $prive).Invoke($app, [object[]]@('send:ne doit pas partir'))
+Verifier 'Nox injoignable : rien ne part' ($parti -eq $false -and $sync.noxcmds.Count -eq 0)
+Attendre 1500
+Appeler 'SetExpanded' @($false)
+
+# ---------- 6. journal ----------
+$journal = Get-Content $LogPath -Encoding UTF8
+Write-Host "`n--- journal ---"; $journal | ForEach-Object { Write-Host $_ }; Write-Host "---------------`n"
+$graves = @($journal | Where-Object { $_ -match 'erreur : |introuvable : |NullReference|référence d.objet|object reference|maintenant : |cycle : ' })
+Verifier "aucune erreur d'affichage dans le journal" ($graves.Count -eq 0) ($graves -join ' | ')
+$sync.stop = $true
+Finir
