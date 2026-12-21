@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '4.69'
+$Version = '4.70'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -2081,6 +2081,7 @@ namespace Island {
         Vis("NLastBox", true);
         ShowPeek(null, "\uE783", "#FFFFFF", "#F07468", "Nox", "Non envoyé", pourquoi, 5000, false);
       }
+      Safe("presse-papiers du téléphone", PhoneCopy);
       if (n == null || !Bool(G(n, "ok"))) { Vis("NConfirm", false); return; }
       Safe("agenda", delegate { UpdateAgenda(G(n, "week") as IEnumerable); });
       Safe("maison", delegate { UpdateHouse(G(n, "house") as Hashtable); });
@@ -3280,6 +3281,27 @@ namespace Island {
     }
 
     // ---------- presse-papiers ----------
+    string clipPhone;     // texte copié, en entier, pour « Vers le téléphone » (null : image ou fichier)
+    int phoneCopies;      // 4.70 : copies arrivées sur le téléphone, déjà annoncées
+    // 4.70 : presse-papiers commun. Un texte envoyé par le téléphone va dans celui du PC ; une copie vers le téléphone est confirmée.
+    void PhoneCopy() {
+      int faites = (int)Num(G(sync, "copieFaite"));
+      if (faites != phoneCopies) {
+        phoneCopies = faites;
+        ShowPeek(null, "\uE73E", "#0F1115", "#45C083", "Presse-papiers", "Copié sur le téléphone", "", 3000, false);
+      }
+      System.Collections.Concurrent.ConcurrentQueue<string> q = G(sync, "copies") as System.Collections.Concurrent.ConcurrentQueue<string>;
+      string t = null, dernier = null;
+      while (q != null && q.TryDequeue(out t)) dernier = t;
+      if (string.IsNullOrEmpty(dernier)) return;
+      Exception rate = null;
+      for (int i = 0; i < 3; i++) {   // une autre appli peut tenir le presse-papiers un instant
+        try { Clipboard.SetText(dernier); rate = null; break; } catch (Exception ex) { rate = ex; System.Threading.Thread.Sleep(40); }
+      }
+      if (rate != null) { Log("copie du téléphone : " + rate.Message); return; }
+      ShowPeek(null, "\uE8EA", "#0F1115", "#45C083", "Presse-papiers", "Copié depuis le téléphone", "Colle-le où tu veux (Ctrl+V)", 4000, false);
+      Log("presse-papiers : texte reçu du téléphone");   // jamais le contenu
+    }
     void ReadClip() {
       if (DateTime.Now < ignoreClipUntil) return;   // c'est nous qui venons de copier la réponse de Nox
       System.Windows.IDataObject d = null;
@@ -3287,6 +3309,7 @@ namespace Island {
         try { d = Clipboard.GetDataObject(); } catch { System.Threading.Thread.Sleep(40); }
       }
       if (d == null) return;
+      clipPhone = null;
       // contenu marqué « privé » par les gestionnaires de mots de passe : on ne le regarde pas
       if (d.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || d.GetDataPresent("Clipboard Viewer Ignore")) { ClearClip(); return; }
       try {
@@ -3327,6 +3350,7 @@ namespace Island {
       if (t == null) return;
       t = t.Trim();
       if (t.Length < 3 || t.Length > 20000 || Sensitive(t)) { ClearClip(); return; }
+      clipPhone = t;
       Suggest(t);
     }
 
@@ -3410,6 +3434,7 @@ namespace Island {
         clipChips.Children.Add(SideChip(c[0], i == 0, delegate { Safe("action", delegate { SideAct(action); }); }));
         i++;
       }
+      if (clipPhone != null) clipChips.Children.Add(SideChip("Vers le téléphone", false, delegate { Safe("action", delegate { SideAct("phone:"); }); }));   // 4.70
       clipChips.Visibility = Visibility.Visible;
       Log("presse-papiers : " + kind);   // le type seulement, jamais le contenu
       Safe("panneau", SideRefresh);
@@ -3445,6 +3470,7 @@ namespace Island {
         SendFile(path, a.Substring(4));
         return;
       }
+      if (a == "phone:") { if (clipPhone != null) NoxCmd("copie:" + clipPhone); return; }   // 4.70
       bool write = a.StartsWith("write:");
       if (write) a = a.Substring(6);
       if (!NoxReady()) return;
@@ -3813,6 +3839,7 @@ $sync = [hashtable]::Synchronized(@{
   cmds = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
   noxcmds = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()
   winnotifs = [System.Collections.Concurrent.ConcurrentQueue[object]]::new()
+  copies = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()   # 4.70 : textes copiés sur le téléphone
   logPath = $LogPath; accent = $DefaultAccent; dir = $Here; version = $Version
   updateRepo = $UpdateRepo; updated = $null; skipPath = $SkipPath; restart = $false
 })
@@ -4068,6 +4095,7 @@ $noxScript = {
   $sync.nox = $state.Clone()
   $nextFind = [DateTime]::MinValue; $nextEquipe = [DateTime]::MinValue; $nextWidget = [DateTime]::MinValue; $nextWeek = [DateTime]::MinValue; $nextHouse = [DateTime]::Now.AddSeconds(5); $houseWas = $false
   $pouls = $null; $f = ''; $needConv = $true; $lastErr = ''; $pending = @()
+  $copie = $null; $p = '0'   # 4.70 : presse-papiers commun : copie en route vers le téléphone, dernier texte reçu de lui
 
   while (-not $sync.stop) {
     try {
@@ -4108,6 +4136,7 @@ $noxScript = {
           NLog ("maison : " + $parts[1] + ' ' + $parts[2])
         }
         elseif ($c -like 'send:*') { $pending += Post-Json '/api/conversation' @{ texte = $c.Substring(5) }; NLog 'message envoyé à Nox' }
+        elseif ($c -like 'copie:*') { $copie = Post-Json '/api/presse-papier' @{ texte = $c.Substring(6); vers = 'telephone' }; $pending += $copie; NLog 'texte copié vers le téléphone' }   # 4.70
         elseif ($c -eq 'rappel') { $pending += Post-Json '/api/telephone/rappel' @{}; NLog 'rappel demandé (Nox appelle le portable)' }   # 4.68
         elseif ($c -like 'smsrep:*') {
           $parts = $c.Substring(7).Split([char]0x1f, 3)
@@ -4133,6 +4162,7 @@ $noxScript = {
               $rep = $ordre.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json
               # 4.68 : aussi « erreur » sans « ok » (fonction coupée chez Nox) ; le « message » d'un refus (rappel) est affiché
               if ($rep -and ($rep.ok -eq $false -or ($rep.erreur -and $rep.ok -ne $true))) { $refus = [string]$rep.erreur; if (-not $refus) { $refus = [string]$rep.message }; if (-not $refus) { $refus = 'Nox a refusé la demande' } }
+              elseif ([object]::ReferenceEquals($ordre, $copie)) { $sync.copieFaite = [int]$sync.copieFaite + 1 }   # 4.70
             }
           } catch {}
           if ($refus) { $sync.noxEchecTexte = $refus; $sync.noxEchec = [int]$sync.noxEchec + 1; NLog 'envoi non reçu ou refusé par Nox' }
@@ -4198,6 +4228,12 @@ $noxScript = {
           $pj = $pouls.Result | ConvertFrom-Json
           if ([string]$pj.f -ne $f) { $f = [string]$pj.f; $needConv = $true }
           $state.occupe = [bool]$pj.occupe
+          # 4.70 : un texte copié sur le téléphone attend le PC (lu une seule fois, jamais dans le journal)
+          if ($pj.p -and [string]$pj.p -ne $p) {
+            $recu = [string](Get-Json '/api/presse-papier?pour=pc').texte
+            $p = [string]$pj.p
+            if ($recu) { $sync.copies.Enqueue($recu) }
+          }
         } else { Start-Sleep -Milliseconds 2000 }
         $pouls = $null
       }
@@ -4215,7 +4251,7 @@ $noxScript = {
         $att = $msgs | Where-Object { $_.confirmation -and $_.confirmation.etat -eq 'attente' } | Select-Object -Last 1
         $state.confirm = if ($att) { @{ jeton = [string]$att.confirmation.jeton; description = [string]$att.confirmation.description } } else { $null }
       }
-      if (-not $pouls) { $pouls = $http.GetStringAsync($sync.noxUrl + '/api/pouls?f=' + [uri]::EscapeDataString($f)) }
+      if (-not $pouls) { $pouls = $http.GetStringAsync($sync.noxUrl + '/api/pouls?f=' + [uri]::EscapeDataString($f) + '&p=' + $p) }
       $sync.nox = $state.Clone()
       $lastErr = ''
     } catch {

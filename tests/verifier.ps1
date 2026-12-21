@@ -55,7 +55,8 @@ $faux = {
   $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://localhost:$port/"); $l.Start()
   $h = [DateTime]::Now
   $rep = @{
-    '/api/pouls' = '{"f":"1","occupe":false}'
+    '/api/pouls' = '{"f":"1","occupe":false,"p":"a1"}'
+    '/api/presse-papier' = '{"texte":"Texte du téléphone"}'
     '/api/widget' = '{"meteo":{"temp":12,"libelle":"Nuageux","min":8,"max":14},"agenda_liste":["Demain 09:00 · Exemple"],"attend":{"nombre":2,"premier":"Répondre à un exemple","autres":["Autre"]}}'
     '/api/etat' = '{"lumieres":{"allumees":1,"total":3,"pieces":[{"groupe":"1","nom":"Salon","allumee":true,"luminosite":60},{"groupe":"2","nom":"Chambre","allumee":false,"luminosite":0}]}}'
     '/api/carnet/semaine' = '{"jours":[{"date":"' + $h.ToString('yyyy-MM-dd') + '","evenements":[{"titre":"Exemple","debut":"23:50","fin":"23:55","journee":false,"lieu":"","lien":""}]}]}'
@@ -117,14 +118,21 @@ try {
 Attendre 9000
 Verifier 'Nox joignable (faux serveur)' ([bool]$sync.nox.ok) ([string]$sync.nox.error)
 Verifier 'météo et agenda lus' ($sync.nox.widget -and $sync.nox.widget.meteo.temp -eq '12' -and @($sync.nox.widget.agenda).Count -eq 1)
+Verifier 'texte du téléphone dans le presse-papiers du PC' ([Windows.Clipboard]::GetText() -eq 'Texte du téléphone') ([Windows.Clipboard]::GetText())
 Capturer '01-reduite'
 Appeler 'SetExpanded' @($true)
 foreach ($p in 'PgNow', 'PgAgenda', 'PgMusic', 'PgNox', 'PgHouse', 'PgNotifs') { Appeler 'ShowPage' @($p, 0); Attendre 1300; Capturer ('02-' + $p.Substring(2).ToLower()) }
 Appeler 'ShowPage' @('PgNow', 0)
 Appeler 'NoxCmd' @('send:bonjour')
+[Windows.Clipboard]::SetText('Rendez-vous chez Léa')
+Attendre 1500
+$puces = @((Champ 'clipChips').Children | ForEach-Object { $_.Content.Text })
+Verifier "« Vers le téléphone » proposé pour un texte copié" ($puces -contains 'Vers le téléphone') ($puces -join ', ')
+Appeler 'SideAct' @('phone:')
 Attendre 2500
 $r = $null; $chemins = @(); while ($recus.TryDequeue([ref]$r)) { $chemins += $r }
 Verifier 'un message part bien vers Nox' ($chemins -contains '/api/conversation') ($chemins -join ', ')
+Verifier 'le texte copié part vers le téléphone, et la pilule le confirme' (($chemins -contains '/api/presse-papier') -and [int]$sync.copieFaite -eq 1) ($chemins -join ', ')
 Verifier "« Ce qui t'attend » en vedette" ($win.FindName('WKicker').Text -eq "Ce qui t'attend") $win.FindName('WKicker').Text
 # fichier introuvable : Nox reste joignable et la pilule le dit
 $avant = [int]$sync.noxEchec
