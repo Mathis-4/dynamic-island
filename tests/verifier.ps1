@@ -33,7 +33,7 @@ $publiee = [IO.File]::ReadAllText((Join-Path $racine 'version.txt')).Trim()
 Verifier "version identique aux deux endroits ($Version)" ($Version -eq $publiee) "version.txt = $publiee"
 
 # ---------- 2. C# ----------
-foreach ($n in '$NoxUrl', '$DefaultAccent', '$TimerColor', '$ChargeColor', '$HideInFullscreen', '$SuivreEcran', '$ChromeAdresse', '$ChromeDecalage', '$UpdateRepo', '$CSharp') { . ([scriptblock]::Create((Code $n))) }
+foreach ($n in '$NoxUrl', '$DefaultAccent', '$ChargeColor', '$HideInFullscreen', '$SuivreEcran', '$ChromeAdresse', '$ChromeDecalage', '$UpdateRepo', '$CSharp') { . ([scriptblock]::Create((Code $n))) }
 $essai = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.TryStatementAst] }, $true) | Where-Object { $_.Body.Extent.Text -match 'TypeDefinition \$CSharp' } | Select-Object -First 1
 try { . ([scriptblock]::Create($essai.Body.Extent.Text.Trim().TrimStart('{').TrimEnd('}'))); Verifier 'compilation du C#' $true }
 catch { Verifier 'compilation du C#' $false ((@($Error | Select-Object -First 8 | ForEach-Object { $_.ToString() })) -join "`n"); Finir }
@@ -137,9 +137,6 @@ $parti = [Island.App].GetMethod('NoxCmd', $prive).Invoke($app, [object[]]@('send
 Verifier 'Nox injoignable : rien ne part' ($parti -eq $false -and $sync.noxcmds.Count -eq 0)
 Attendre 1500
 Appeler 'SetExpanded' @($false)
-Appeler 'StartTimer' @(25, 'Focus')
-Attendre 6500
-Capturer '03-minuteur'
 
 # ---------- 6. journal ----------
 $journal = Get-Content $LogPath -Encoding UTF8

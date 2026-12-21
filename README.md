@@ -1,6 +1,6 @@
 # Dynamic Island pour Windows 11
 
-Une pilule façon iPhone en haut de l'écran : heure, batterie, musique en cours (couleurs de la pochette), minuteur, agenda, lumières, notifications, alertes volume/charge et statut de Nox.
+Une pilule façon iPhone en haut de l'écran : heure, batterie, musique en cours (couleurs de la pochette), agenda, lumières, notifications, alertes volume/charge et statut de Nox.
 
 Un panneau latéral s'ouvre aussi en approchant la souris du bord droit de l'écran : dépôt d'un fichier pour Nox, actions sur ce que tu viens de copier, « Que faire ici ? ».
 
@@ -47,10 +47,6 @@ Le dossier supprimé contient aussi tes réglages (`config.ps1`) et les journaux
 ## Vue agrandie (deux écrans)
 
 Clic droit sur la pilule → **Agrandir la vue** : la vue qui s'ouvre au survol devient plus large, et Musique affiche en plus les titres à suivre et tes playlists. Elle se referme comme d'habitude quand la souris s'éloigne. Même menu pour revenir à la taille normale. Le choix n'est pas gardé après un redémarrage.
-
-## Minuteur
-
-Clic droit sur la pilule → **Minuteur : focus 25 min** ou **pause 5 min**. Le temps restant s'affiche dans la pilule.
 
 ## En cas de souci
 

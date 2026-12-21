@@ -8,7 +8,6 @@ $Version = '4.69'
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
 $DefaultAccent    = "#7A90F2"  # cobalt de Nox (charte Instrument ; avant : terracotta) — la musique garde les couleurs de la pochette
-$TimerColor       = "#F2B705"  # jaune de la charte Instrument (avant : sable)
 $ChargeColor      = "#45C083"  # vert de la charte Instrument (avant : sauge)
 $HideInFullscreen = $true
 $WindowsNotifs    = $true      # notifications Windows (WhatsApp, Lien avec Windows…) affichées dans la pilule
@@ -811,7 +810,7 @@ namespace Island {
     double WinW = 520, WinH = 320, Cx = 260;   // 4.60 : la fenêtre grandit avec « Agrandir la vue »
     IntPtr hwnd;
     string logPath; string lastLog = "";
-    Color accentDefault, timerColor, chargeColor, accent;
+    Color accentDefault, chargeColor, accent;
     SolidColorBrush accentBrush;
     GradientStop tintStop;
     DispatcherTimer tick, hoverTimer;
@@ -831,8 +830,7 @@ namespace Island {
     bool noxUnread, tilted; string clockShown = ""; string eyeModeShown = ""; string lastSong = "";
     double compactW = 160, stickyH = 0, expNatural = 0; string expKey = ""; Size peekSize = new Size(300, 60);
     DateTime nextMeasure = DateTime.MinValue;   // 4.65 : hauteur de la vue ouverte remesurée toutes les 0,5 s
-    bool firstTrack = true, eqOn = false, ringIsTimer = false, peekIsConfirm = false, peekIsSms = false;
-    DateTime? timerEnd = null; double timerTotal = 1; string timerLabel = "";
+    bool firstTrack = true, eqOn = false, peekIsConfirm = false, peekIsSms = false;
     double vol = -2; bool muted = false; int battPct = 100; bool? power = null; bool lowWarned = false;
     string noxMsgId = null; bool noxSeen = false; string noxState = "";
     int noxEchecs = 0; DateTime noxEchecUntil = DateTime.MinValue;   // 4.58 : ordres que Nox n'a pas reçus
@@ -845,7 +843,6 @@ namespace Island {
       win = w; sync = s; cfg = c;
       logPath = Str(G(cfg, "logPath"));
       accentDefault = Rgb(Str(G(cfg, "accent")));
-      timerColor = Rgb(Str(G(cfg, "timerColor")));
       chargeColor = Rgb(Str(G(cfg, "chargeColor")));
       accent = accentDefault;
 
@@ -964,13 +961,6 @@ namespace Island {
       MenuItem miCall = new MenuItem { Header = "Rappelle-moi (Nox appelle ton portable)" };   // 4.68
       miCall.Click += delegate { Safe("rappel", CallMe); };
       menu.Items.Add(miCall);
-      // 4.69 : le minuteur n'était plus accessible depuis la vue « Maintenant »
-      MenuItem mi25 = new MenuItem { Header = "Minuteur : focus 25 min" }, mi5 = new MenuItem { Header = "Minuteur : pause 5 min" }, miStop = new MenuItem { Header = "Arrêter le minuteur" };
-      mi25.Click += delegate { StartTimer(25, "Focus"); };
-      mi5.Click += delegate { StartTimer(5, "Pause"); };
-      miStop.Click += delegate { timerEnd = null; UpdateTimer(); Refresh(); };
-      menu.Items.Add(mi25); menu.Items.Add(mi5); menu.Items.Add(miStop);
-      menu.Opened += delegate { miStop.IsEnabled = timerEnd.HasValue; };
       MenuItem miBig = new MenuItem { Header = "Agrandir la vue" };
       miBig.Click += delegate { ToggleBig(miBig); };
       menu.Items.Add(miBig);
@@ -1015,7 +1005,7 @@ namespace Island {
       tick = new DispatcherTimer(DispatcherPriority.Background, win.Dispatcher);
       tick.Interval = TimeSpan.FromMilliseconds(100);
       tick.Tick += delegate { Safe("cycle", Tick); };
-      UpdateBattery(); UpdateTimer(); Safe("maison", delegate { UpdateHouse(null); }); ShowPage("PgNox", 0);
+      UpdateBattery(); Safe("maison", delegate { UpdateHouse(null); }); ShowPage("PgNox", 0);
       tick.Start();
       Log("interface prête (code compilé)");
     }
@@ -1514,7 +1504,6 @@ namespace Island {
       Safe("like", LikeTick);
       Safe("notifications", NotifTick);
       if (expandedOn && page == "PgNotifs" && (notifShownRev != notifRev || tickN % 300 == 0)) { notifShownRev = -1; Safe("notifications", RenderNotifs); }
-      if (tickN % 5 == 1) Safe("minuteur", UpdateTimer);
       if (dragging && (now - lastDrag).TotalMilliseconds > 450) { dragging = false; peekUntil = DateTime.MinValue; }
       if (tickN % 10 == 3) Safe("appareils", WatchDevices);
       if (tickN % 3 == 2) { Safe("écran", CheckMonitor); Safe("chrome", CheckBrowser); }
@@ -1522,7 +1511,7 @@ namespace Island {
       if (tickN % 20 == 7) Safe("état du PC", PollSys);
       Safe("panneau", SideTick);
       if (tickN % 10 == 1) {
-        Safe("batterie", delegate { if (!ringIsTimer) UpdateBattery(); });
+        Safe("batterie", UpdateBattery);
         Safe("nox", UpdateNox);
         Safe("réponse SMS", UpdateSmsReply);
         Safe("plein écran", CheckFullscreen);
@@ -1542,7 +1531,7 @@ namespace Island {
     // ---------------- état -> forme ----------------
     void Refresh() {
       DateTime now = DateTime.Now;
-      bool hasMedia = HasMedia(), playing = Playing(), timerOn = timerEnd.HasValue;
+      bool hasMedia = HasMedia(), playing = Playing();
       string clock = now.ToString("HH:mm");
       if (clock != clockShown) {   // pilule au repos : date discrète + heure (« Mer 4 nov  20:35 »)
         clockShown = clock;
@@ -1586,13 +1575,13 @@ namespace Island {
         bool music = playing;
         bool noxBusy = noxState == "busy";
         string evTitle; double evMin;
-        bool ev = NextEvent(now, out evTitle, out evMin) && !timerOn;
+        bool ev = NextEvent(now, out evTitle, out evMin);
         Vis("CArtBox", music); Vis("CTitleBox", music); Vis("CEq", music);
         Vis("CClockM", music);   // l'heure reste affichée pendant la musique (demande de Mathis)
         if (music) E<TextBlock>("CClockM").Text = clock;
-        // plus d'anneau de batterie (demande de Mathis) : l'anneau sert au minuteur et au prochain rendez-vous
-        Vis("CRingBox", (timerOn || ev) && !music); Vis("CTimer", timerOn && !music); Vis("CEvent", ev && !music);
-        Vis("CClock", !music && !timerOn && !ev); Vis("CEyes", true);   // les yeux de Nox restent aussi pendant la musique
+        // plus d'anneau de batterie (demande de Mathis) : l'anneau sert au prochain rendez-vous
+        Vis("CRingBox", ev && !music); Vis("CEvent", ev && !music);
+        Vis("CClock", !music && !ev); Vis("CEyes", true);   // les yeux de Nox restent aussi pendant la musique
         // 4.67 : toujours clairs, rouges seulement si Nox est injoignable (la couleur de la pochette pouvait les rendre rouges)
         string eyeMode = noxState == "down" ? "down" : (music ? "music" : "idle");
         if (eyeMode != eyeModeShown) {
@@ -1601,23 +1590,17 @@ namespace Island {
           E<Ellipse>("CEyeFillL").Stroke = f; E<Ellipse>("CEyeFillR").Stroke = f;   // 4.64 : yeux en anneaux (pictogramme)
         }
         Path ring = E<Path>("CRing");
-        if (timerOn && !music) {
-          ring.Stroke = Br(timerColor);
-          ring.Data = Fx.Arc(17, 2.5, (timerEnd.Value - now).TotalSeconds / timerTotal);
-        } else if (ev && !music) {
+        if (ev && !music) {
           ring.Stroke = Br(EventColor);
           ring.Data = Fx.Arc(17, 2.5, Math.Max(0.001, evMin / 15.0));
           string t = evTitle.Length > 22 ? evTitle.Substring(0, 21).TrimEnd() + "…" : evTitle;
           E<TextBlock>("CEvent").Text = t + (evMin > 0.5 ? " · " + (int)Math.Ceiling(evMin) + " min" : " · maintenant");
         }
-        string ck = "m" + music + "|" + timerOn + "|" + ev + "|" + clock + "|" + E<TextBlock>("CTimer").Text + "|" + E<TextBlock>("CEvent").Text + "|" + E<FrameworkElement>("CTitleBox").Width + VisKey("CVoyant");
+        string ck = "m" + music + "|" + ev + "|" + clock + "|" + E<TextBlock>("CEvent").Text + "|" + E<FrameworkElement>("CTitleBox").Width + VisKey("CVoyant");
         if (ck != compactKey || tickN % 10 == 5) {   // re-mesure régulière : au démarrage, la mise en page n'est pas encore prête
            compactKey = ck; compactW = Math.Max(150, Math.Ceiling(Natural(compact, double.NaN).Width)); }
         w = compactW; h = 34; r = 16; resp = 0.34; damp = 0.86;
-        if (music && timerOn) {
-          bub = 32;
-          E<Path>("Ring").Stroke = Br(timerColor); E<TextBlock>("RingTxt").Foreground = Br(timerColor);
-        } else if (music && ev) {
+        if (music && ev) {
           bub = 32;
           E<Path>("Ring").Stroke = Br(EventColor); E<TextBlock>("RingTxt").Foreground = Br(EventColor);
           E<Path>("Ring").Data = Fx.Arc(22, 2.5, Math.Max(0.001, evMin / 15.0));
@@ -2064,27 +2047,6 @@ namespace Island {
       E<Path>("ERest").Data = r;
       E<FrameworkElement>("EKnob").Margin = new Thickness(Math.Max(0, px - 2), 0, 0, 0);
       if (!expandedOn || page != "PgMusic") waveTimer.Stop();
-    }
-
-    // ---------------- minuteur ----------------
-    void StartTimer(int min, string label) { timerEnd = DateTime.Now.AddMinutes(min); timerTotal = min * 60; timerLabel = label; UpdateTimer(); Refresh(); }
-    void UpdateTimer() {
-      if (!timerEnd.HasValue) {
-        E<TextBlock>("CTimer").Text = "";
-        return;
-      }
-      TimeSpan left = timerEnd.Value - DateTime.Now;
-      if (left.TotalSeconds <= 0) {
-        string lbl = timerLabel; timerEnd = null;
-        System.Media.SystemSounds.Asterisk.Play();
-        ShowPeek(null, "", "#0F1115", "#F2B705", "Minuteur", lbl + " terminé", lbl == "Focus" ? "Prends une pause de 5 min" : "On reprend ?", 6000, false);
-        UpdateTimer(); return;
-      }
-      string txt = string.Format("{0:00}:{1:00}", (int)Math.Floor(left.TotalMinutes), left.Seconds);
-      double frac = left.TotalSeconds / timerTotal;
-      E<TextBlock>("CTimer").Text = txt;
-      E<TextBlock>("RingTxt").Text = ((int)Math.Ceiling(left.TotalMinutes)).ToString();
-      E<Path>("Ring").Data = Fx.Arc(22, 2.5, frac);
     }
 
     // ---------------- Nox ----------------
@@ -4463,14 +4425,14 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
     <Path x:Name="EarL" Data="M0,0 L12,0 L12,12 A12,12 0 0 0 0,0 Z"><Path.RenderTransform><TranslateTransform/></Path.RenderTransform></Path>
     <Path x:Name="EarR" Data="M0,0 L12,0 A12,12 0 0 0 0,12 Z"><Path.RenderTransform><TranslateTransform/></Path.RenderTransform></Path>
 
-    <!-- bulle : 2e activité (minuteur ou Nox au travail pendant la musique) -->
+    <!-- bulle : 2e activité (rendez-vous proche pendant la musique) -->
     <Border x:Name="Bubble" Canvas.Top="1" Background="#000000" Width="0" Height="0" Visibility="Collapsed">
       <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
       <Grid>
         <Grid x:Name="BRing" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <Ellipse Width="22" Height="22" Stroke="#33F2B705" StrokeThickness="2.5"/>
-          <Path x:Name="Ring" Width="22" Height="22" Stroke="$TimerColor" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-          <TextBlock x:Name="RingTxt" FontSize="9" FontFamily="$TitleFont" Foreground="$TimerColor" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <Ellipse Width="22" Height="22" Stroke="#33C98BC0" StrokeThickness="2.5"/>
+          <Path x:Name="Ring" Width="22" Height="22" Stroke="#C98BC0" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          <TextBlock x:Name="RingTxt" FontSize="9" FontFamily="$TitleFont" Foreground="#C98BC0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Grid>
       </Grid>
     </Border>
@@ -4509,7 +4471,6 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
         </Grid>
         <Grid Grid.Column="1" VerticalAlignment="Center" Margin="9,0,9,0">
           <TextBlock x:Name="CClock" FontFamily="$TitleFont" FontSize="14" HorizontalAlignment="Center"/>
-          <TextBlock x:Name="CTimer" FontFamily="$TitleFont" FontSize="14" Foreground="$TimerColor" HorizontalAlignment="Center"/>
           <TextBlock x:Name="CEvent" FontFamily="$BodyFont" FontWeight="SemiBold" FontSize="12.5" Foreground="#C98BC0" HorizontalAlignment="Center" Visibility="Collapsed"/>
           <Canvas x:Name="CTitleBox" Height="18" Width="10" ClipToBounds="True" HorizontalAlignment="Left">
             <TextBlock x:Name="CTitle" FontSize="12.5" Foreground="#ECECE7">
@@ -4810,7 +4771,7 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
 
 try {
   $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
-  $cfg = @{ logPath = [string]$LogPath; accent = $DefaultAccent; timerColor = $TimerColor; chargeColor = $ChargeColor; hideFullscreen = [bool]$HideInFullscreen; chromeShift = [bool]$ChromeAdresse; followScreen = [bool]$SuivreEcran; chromeOffset = [double]$ChromeDecalage; version = $Version }
+  $cfg = @{ logPath = [string]$LogPath; accent = $DefaultAccent; chargeColor = $ChargeColor; hideFullscreen = [bool]$HideInFullscreen; chromeShift = [bool]$ChromeAdresse; followScreen = [bool]$SuivreEcran; chromeOffset = [double]$ChromeDecalage; version = $Version }
   $app = New-Object Island.App($win, $sync, $cfg)
 } catch {
   $sync.stop = $true
