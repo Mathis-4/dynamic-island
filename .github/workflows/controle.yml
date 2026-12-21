@@ -1,0 +1,25 @@
+name: Contrôle de la pilule
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  controle:
+    name: Compiler et ouvrir la pilule
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contrôle
+        shell: powershell
+        run: ./tests/verifier.ps1 -Sortie "$env:RUNNER_TEMP\captures"
+      - name: Captures (données inventées)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 14
