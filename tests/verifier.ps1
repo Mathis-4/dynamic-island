@@ -40,7 +40,7 @@ catch { Verifier 'compilation du C#' $false ((@($Error | Select-Object -First 8 
 
 # ---------- 3. interface ----------
 $FontDir = Join-Path $racine 'fonts'
-foreach ($n in '$FontUri', '$TitleFont', '$BodyFont', '[xml]$xaml') { . ([scriptblock]::Create((Code $n))) }
+foreach ($n in '$FontUri', '$TitleFont', '$ThinFont', '$BodyFont', '[xml]$xaml') { . ([scriptblock]::Create((Code $n))) }
 $noms = @{}
 foreach ($x in $xaml.SelectNodes('//*')) { $v = $x.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml'); if ($v) { $noms[$v] = $true } }
 $cites = [regex]::Matches($CSharp, '(?:\bE<[^>]+>|\bVis|\bVisKey|\bClick|\bRowClick|\bGoPage|\bShowPage|\bSetArt)\("([A-Za-z0-9]+)"\s*[),]') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
@@ -124,15 +124,9 @@ Appeler 'SetExpanded' @($true)
 foreach ($p in 'PgNow', 'PgAgenda', 'PgMusic', 'PgNox', 'PgHouse', 'PgNotifs') { Appeler 'ShowPage' @($p, 0); Attendre 1300; Capturer ('02-' + $p.Substring(2).ToLower()) }
 Appeler 'ShowPage' @('PgNow', 0)
 Appeler 'NoxCmd' @('send:bonjour')
-[Windows.Clipboard]::SetText('Rendez-vous chez Léa')
-Attendre 1500
-$puces = @((Champ 'clipChips').Children | ForEach-Object { $_.Content.Text })
-Verifier "« Vers le téléphone » proposé pour un texte copié" ($puces -contains 'Vers le téléphone') ($puces -join ', ')
-Appeler 'SideAct' @('phone:')
 Attendre 2500
 $r = $null; $chemins = @(); while ($recus.TryDequeue([ref]$r)) { $chemins += $r }
 Verifier 'un message part bien vers Nox' ($chemins -contains '/api/conversation') ($chemins -join ', ')
-Verifier 'le texte copié part vers le téléphone, et la pilule le confirme' (($chemins -contains '/api/presse-papier') -and [int]$sync.copieFaite -eq 1) ($chemins -join ', ')
 Verifier "« Ce qui t'attend » en vedette" ($win.FindName('WKicker').Text -eq "Ce qui t'attend") $win.FindName('WKicker').Text
 # fichier introuvable : Nox reste joignable et la pilule le dit
 $avant = [int]$sync.noxEchec
@@ -145,6 +139,26 @@ $parti = [Island.App].GetMethod('NoxCmd', $prive).Invoke($app, [object[]]@('send
 Verifier 'Nox injoignable : rien ne part' ($parti -eq $false -and $sync.noxcmds.Count -eq 0)
 Attendre 1500
 Appeler 'SetExpanded' @($false)
+$sync.nox = @{ ok = $true; state = 'online' }
+
+# 5.0 : musique (pochette inventée) : le second galet se détache, l'ensemble reste centré et tient dans la fenêtre
+$dv = New-Object Windows.Media.DrawingVisual; $dc = $dv.RenderOpen(); $rect = New-Object Windows.Rect 0, 0, 64, 64
+$dc.DrawRectangle((New-Object Windows.Media.LinearGradientBrush ([Windows.Media.Color]::FromRgb(0xE3, 0x5D, 0x8C)), ([Windows.Media.Color]::FromRgb(0x3B, 0x4C, 0xC0)), 60), $null, $rect); $dc.Close()
+$art = New-Object Windows.Media.Imaging.RenderTargetBitmap 64, 64, 96, 96, ([Windows.Media.PixelFormats]::Pbgra32); $art.Render($dv); $art.Freeze()
+$sync.playing = $true
+$sync.timeline = @{ pos = 60.0; end = 200.0; at = [DateTime]::Now }
+$sync.media = @{ key = 'essai'; title = 'Un titre de chanson assez long'; artist = 'Artiste inventé'; app = 'Spotify'; art = $art; color = [Island.Fx]::Dominant($art, [Windows.Media.Colors]::White) }
+Attendre 900; Capturer '03-titre-suivant'
+Attendre 6000; Capturer '04-musique'
+$g2 = $win.FindName('Galet2'); $gauche = $win.FindName('Shape').Data.Bounds.Left; $droite = [Windows.Controls.Canvas]::GetLeft($g2) + $g2.Width
+Verifier 'second galet visible et ensemble centré' ($g2.Visibility -eq 'Visible' -and [Math]::Abs($gauche + $droite - 600) -lt 2 -and $gauche -gt 8) "$gauche à $droite"
+Appeler 'ShowToast' @([string][char]0xE767, '', '40', [Windows.Media.Colors]::White, 0.4, 2500); Appeler 'Refresh' @(); Attendre 1200; Capturer '05-volume'
+Attendre 1500
+Appeler 'SetExpanded' @($true); Attendre 1300; Capturer '06-musique-maintenant'
+Appeler 'ShowPage' @('PgMusic', 0); Attendre 1300; Capturer '07-musique-page'
+Appeler 'SetExpanded' @($false); $sync.playing = $false; Attendre 900
+Appeler 'ShowPeek' @($null, [string][char]0xE787, '#FFFFFF', '#33FFFFFF', 'Agenda', 'Exemple de rendez-vous', 'dans 15 min', 3000, $false); Appeler 'Refresh' @(); Attendre 1100; Capturer '08-agenda'
+Appeler 'ShowPeek' @($null, '', '#FFFFFF', 'nox', 'Nox · feu vert', 'Envoyer ce message d''exemple ?', $null, 3000, $true); Appeler 'Refresh' @(); Attendre 1100; Capturer '09-accord'
 
 # ---------- 6. journal ----------
 $journal = Get-Content $LogPath -Encoding UTF8

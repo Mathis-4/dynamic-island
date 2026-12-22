@@ -3,12 +3,12 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '4.70'
+$Version = '5.0'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
-$DefaultAccent    = "#7A90F2"  # cobalt de Nox (charte Instrument ; avant : terracotta) — la musique garde les couleurs de la pochette
-$ChargeColor      = "#45C083"  # vert de la charte Instrument (avant : sauge)
+$DefaultAccent    = "#F3DDB4"  # champagne de Nox (charte Titane) — la musique garde les couleurs de la pochette
+$ChargeColor      = "#A9D6C2"  # vert de la charte Titane
 $HideInFullscreen = $true
 $WindowsNotifs    = $true      # notifications Windows (WhatsApp, Lien avec Windows…) affichées dans la pilule
 $NotifIgnore      = @('Spotify')   # applis dont on n'affiche pas les notifications (nom tel qu'affiché par Windows)
@@ -28,7 +28,7 @@ function Log($m) { try { Add-Content -Path $LogPath -Value ("{0:HH:mm:ss} PS  {1
 
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 # 4.65 : Windows n'ouvre que 2 connexions à la fois vers un même serveur ; l'attente des messages de Nox (/api/pouls, 25 s)
-# en occupait une, parfois deux, et tout le reste attendait son tour jusqu'au « délai dépassé » (yeux rouges)
+# en occupait une, parfois deux, et tout le reste attendait son tour jusqu'au « délai dépassé »
 try { if ([Net.ServicePointManager]::DefaultConnectionLimit -lt 8) { [Net.ServicePointManager]::DefaultConnectionLimit = 8 } } catch {}
 
 # Une seule instance
@@ -258,10 +258,10 @@ namespace Island {
     }
     // écran de la fenêtre au premier plan (zone de travail en pixels physiques) ; faux pour le bureau, la barre des
     // tâches, le menu Démarrer, une fenêtre réduite ou une fenêtre de la pilule elle-même
-    public static bool ForegroundMonitor(IntPtr self, IntPtr side, out IntPtr m, out RECT work) {
+    public static bool ForegroundMonitor(IntPtr self, out IntPtr m, out RECT work) {
       m = IntPtr.Zero; work = new RECT();
       IntPtr h = GetForegroundWindow();
-      if (h == IntPtr.Zero || h == self || h == side || IsIconic(h)) return false;
+      if (h == IntPtr.Zero || h == self || IsIconic(h)) return false;
       System.Text.StringBuilder sb = new System.Text.StringBuilder(64); GetClassName(h, sb, 64);
       string c = sb.ToString();
       if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "Windows.UI.Core.CoreWindow"
@@ -322,39 +322,10 @@ namespace Island {
   }
 
   public static class Fx {
-    public static Geometry Notch(double x, double w, double h, double r) { return Notch(x, w, h, r, 0); }
-    // rt > 0 : coins du haut arrondis (pilule qui flotte sous les onglets de Chrome, pas collée au bord de l'écran)
-    public static Geometry Notch(double x, double w, double h, double r, double rt) {
-      r = Math.Max(0, Math.Min(r, Math.Min(w / 2, h)));
-      rt = Math.Max(0, Math.Min(rt, Math.Min(w / 2, h - r)));
-      StreamGeometry g = new StreamGeometry();
-      using (StreamGeometryContext c = g.Open()) {
-        c.BeginFigure(new Point(x + rt, 0), true, true);
-        c.LineTo(new Point(x + w - rt, 0), false, false);
-        if (rt > 0) c.ArcTo(new Point(x + w, rt), new Size(rt, rt), 0, false, SweepDirection.Clockwise, false, false);
-        c.LineTo(new Point(x + w, h - r), false, false);
-        c.ArcTo(new Point(x + w - r, h), new Size(r, r), 0, false, SweepDirection.Clockwise, false, false);
-        c.LineTo(new Point(x + r, h), false, false);
-        c.ArcTo(new Point(x, h - r), new Size(r, r), 0, false, SweepDirection.Clockwise, false, false);
-        c.LineTo(new Point(x, rt), false, false);
-        if (rt > 0) c.ArcTo(new Point(x + rt, 0), new Size(rt, rt), 0, false, SweepDirection.Clockwise, false, false);
-      }
-      g.Freeze(); return g;
-    }
-    // contour des côtés et du bas seulement (le haut touche le bord de l'écran) : tous les segments sont tracés
-    public static Geometry NotchEdge(double x, double w, double h, double r) { return NotchEdge(x, w, h, r, 0); }
-    public static Geometry NotchEdge(double x, double w, double h, double r, double rt) {
-      r = Math.Max(0, Math.Min(r, Math.Min(w / 2, h)));
-      rt = Math.Max(0, Math.Min(rt, Math.Min(w / 2, h - r)));
-      StreamGeometry g = new StreamGeometry();
-      using (StreamGeometryContext c = g.Open()) {
-        c.BeginFigure(new Point(x, rt), false, false);
-        c.LineTo(new Point(x, h - r), true, true);
-        c.ArcTo(new Point(x + r, h), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, true);
-        c.LineTo(new Point(x + w - r, h), true, true);
-        c.ArcTo(new Point(x + w, h - r), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, true);
-        c.LineTo(new Point(x + w, rt), true, true);
-      }
+    // 5.0 : un galet, coins toujours ronds, détaché du bord de l'écran
+    public static Geometry Galet(double x, double y, double w, double h, double r) {
+      r = Math.Max(0, Math.Min(r, Math.Min(w, h) / 2));
+      RectangleGeometry g = new RectangleGeometry(new Rect(x, y, Math.Max(0, w), Math.Max(0, h)), r, r);
       g.Freeze(); return g;
     }
     public static Geometry Arc(double size, double thickness, double frac) {
@@ -414,8 +385,9 @@ namespace Island {
         return FromHsv(hue, Math.Min(Math.Max(sv, 0.45), 0.85), Math.Max(mx, 0.85));
       } catch { return fallback; }
     }
-    public static Color Shade(Color c, double f) {
-      return Color.FromRgb((byte)(c.R * f), (byte)(c.G * f), (byte)(c.B * f));
+    // mélange de a vers b (0 = a, 1 = b)
+    public static Color Mix(Color a, Color b, double p) {
+      return Color.FromRgb((byte)Math.Round(a.R + (b.R - a.R) * p), (byte)Math.Round(a.G + (b.G - a.G) * p), (byte)Math.Round(a.B + (b.B - a.B) * p));
     }
   }
 
@@ -798,36 +770,107 @@ namespace Island {
     }
   }
 
+  // Éclipse, le logo de Nox : un disque sombre devant un disque champagne. Croissant = calme, anneau = Nox a besoin de toi,
+  // rotation lente = il travaille. Le foncé suit l'heure, mêmes couleurs que appli/eclipse.js du dépôt Jarvis.
+  public class Eclipse {
+    readonly FrameworkElement host; readonly double disc; string shown = ""; bool spinning;
+    readonly GradientStop haut = new GradientStop(Colors.Black, 0), bas = new GradientStop(Colors.Black, 1);
+    readonly GradientStop clair1 = new GradientStop(Clair1, 0), clair2 = new GradientStop(Clair2, 1);
+    readonly SolidColorBrush fonce = new SolidColorBrush(Colors.Black);
+    readonly ScaleTransform sc = new ScaleTransform(0.96, 0.96); readonly TranslateTransform tr = new TranslateTransform(); readonly RotateTransform rot = new RotateTransform();
+    static readonly Color Clair1 = Color.FromRgb(0xF6, 0xEB, 0xD8), Clair2 = Color.FromRgb(0xA0, 0x8A, 0x68);
+    static LinearGradientBrush Vertical(GradientStop a, GradientStop b) {
+      LinearGradientBrush g = new LinearGradientBrush(); g.StartPoint = new Point(0.5, 0); g.EndPoint = new Point(0.5, 1);
+      g.GradientStops.Add(a); g.GradientStops.Add(b); return g;
+    }
+    static Ellipse Disque(double d, Brush f) { Ellipse e = new Ellipse(); e.Width = d; e.Height = d; e.Fill = f; return e; }
+    public Eclipse(Panel h, double size) {
+      host = h; disc = size * 0.66;
+      h.Width = size; h.Height = size; h.IsHitTestVisible = false;
+      h.Clip = new EllipseGeometry(new Point(size / 2, size / 2), size / 2, size / 2);
+      Grid g = new Grid(); g.Width = disc; g.Height = disc; g.HorizontalAlignment = HorizontalAlignment.Center; g.VerticalAlignment = VerticalAlignment.Center;
+      g.RenderTransformOrigin = new Point(0.5, 0.5); g.RenderTransform = rot;
+      Ellipse d = Disque(disc, fonce);
+      TransformGroup tg = new TransformGroup(); tg.Children.Add(sc); tg.Children.Add(tr);
+      d.RenderTransformOrigin = new Point(0.5, 0.5); d.RenderTransform = tg;
+      g.Children.Add(Disque(disc, Vertical(clair1, clair2))); g.Children.Add(d);
+      h.Children.Add(Disque(size, Vertical(haut, bas))); h.Children.Add(g);
+      Heure(DateTime.Now);
+    }
+    static readonly int[] Bornes = { 0, 300, 420, 600, 960, 1140, 1320, 1440 };
+    static readonly int[] Moments = { 0, 0, 1, 2, 2, 3, 4, 0 };   // nuit, nuit, matin, jour, jour, soir, tard, nuit
+    static readonly int[][] Teintes = { new[] { 0x2B2E3B, 0x0B0C11, 0x050609 }, new[] { 0x80607A, 0x30212F, 0x1C121B }, new[] { 0x5F789F, 0x24324A, 0x141D2D },
+                                        new[] { 0x9A7140, 0x3D2914, 0x241708 }, new[] { 0x54446F, 0x1D1730, 0x110D1E } };
+    static Color Hex(int v) { return Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v); }
+    public void Heure(DateTime now) {
+      int m = now.Hour * 60 + now.Minute, i = 1;
+      while (i < Bornes.Length - 1 && m > Bornes[i]) i++;
+      double p = (m - Bornes[i - 1]) / (double)(Bornes[i] - Bornes[i - 1]);
+      int[] a = Teintes[Moments[i - 1]], b = Teintes[Moments[i]];
+      haut.Color = Fx.Mix(Hex(a[0]), Hex(b[0]), p); bas.Color = Fx.Mix(Hex(a[1]), Hex(b[1]), p); fonce.Color = Fx.Mix(Hex(a[2]), Hex(b[2]), p);
+    }
+    static void Va(Animatable t, DependencyProperty p, double to) {
+      DoubleAnimation a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(700)); a.EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut };
+      t.BeginAnimation(p, a);
+    }
+    // etat : « calme », « appel » (Nox a besoin de toi), « off » (introuvable) ou « panne » (injoignable)
+    public void Etat(string etat, bool ouvert, bool travaille) {
+      string k = etat + ouvert + travaille;
+      if (k == shown) return;
+      shown = k;
+      bool anneau = etat == "appel";
+      double s = anneau ? 0.74 : (ouvert ? 0.94 : 0.96);
+      Va(sc, ScaleTransform.ScaleXProperty, s); Va(sc, ScaleTransform.ScaleYProperty, s);
+      Va(tr, TranslateTransform.XProperty, anneau ? 0 : disc * (ouvert ? -0.27 : -0.15));
+      Va(tr, TranslateTransform.YProperty, anneau ? 0 : disc * (ouvert ? -0.20 : -0.13));
+      clair1.Color = etat == "panne" ? Hex(0xFFB3A3) : Clair1;
+      clair2.Color = etat == "panne" ? Hex(0xB06A5C) : (anneau ? Clair1 : Clair2);
+      host.Opacity = etat == "off" ? 0.55 : 1;
+      if (travaille == spinning) return;
+      spinning = travaille;
+      if (travaille) {
+        DoubleAnimation a = new DoubleAnimation(0, 360, TimeSpan.FromSeconds(4)); a.RepeatBehavior = RepeatBehavior.Forever;
+        Timeline.SetDesiredFrameRate(a, 24);
+        rot.BeginAnimation(RotateTransform.AngleProperty, a);
+      } else {
+        DoubleAnimation a = new DoubleAnimation(360, TimeSpan.FromMilliseconds(500)); a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+        a.FillBehavior = FillBehavior.Stop;   // 360 = 0 : le croissant finit droit
+        rot.BeginAnimation(RotateTransform.AngleProperty, a);
+      }
+    }
+  }
+
   public class App {
     Window win; Hashtable sync; Hashtable cfg;
-    Canvas root, clipHost; Path shape, earL, earR; Border bubble;
+    Canvas root, clipHost; Path shape, edgePath; Path[] shadows; Border galet2; Eclipse[] eclipses;
     FrameworkElement compact, toast, peek, expanded;
     FrameworkElement[] layers;
     string[] layerNames = { "Compact", "Toast", "Peek", "Expanded" };
     string layer = "Compact";
     Spring W, H, R, B;
     bool running; TimeSpan last;
-    double WinW = 520, WinH = 320, Cx = 260;   // 4.60 : la fenêtre grandit avec « Agrandir la vue »
+    double WinW = 600, WinH = 440, Cx = 300;   // 4.60 : la fenêtre grandit avec « Agrandir la vue »
     IntPtr hwnd;
     string logPath; string lastLog = "";
     Color accentDefault, chargeColor, accent;
     SolidColorBrush accentBrush;
-    GradientStop tintStop;
+    // 5.0 : la forme prend le métal du sujet (dégradé haut, bas) : graphite au repos, Bureau, Maison, Finances (charte Titane)
+    GradientStop metalHaut, metalBas, metal2Haut, metal2Bas; string metalKey = "", peekMetal = "graphite", toastMetal = "graphite", galet2Key = "";
+    const double Bord = 5;   // espace entre le bord de l'écran et le galet
     DispatcherTimer tick, hoverTimer;
     bool expandedOn, mouseIn, typing, hiddenFs, restartPending;
     bool floating; double topTarget = 0;   // v4.46 : pilule descendue sur la barre d'adresse de Chrome
     DateTime toastUntil = DateTime.MinValue, peekUntil = DateTime.MinValue, restartAt = DateTime.MinValue;
-    DateTime nextBlink = DateTime.Now.AddSeconds(3), nextLook = DateTime.Now.AddSeconds(5), lastPage = DateTime.MinValue;
-    string targetKey = "", tintKey = "", trackKey = "", marqueeText = null, page = "PgNox", compactKey = "", peekKey = "";
+    DateTime lastPage = DateTime.MinValue;
+    string targetKey = "", trackKey = "", marqueeText = null, page = "PgNox", compactKey = "", peekKey = "";
     List<string> agendaItems = new List<string>();
     string meteoTxt = "", attendTxt = ""; int attendNb = 0;   // 4.69 : montrés dans « Maintenant »
     HashSet<string> evPeeked = new HashSet<string>();
-    static readonly Color EventColor = Color.FromRgb(0xC9, 0x8B, 0xC0);   // 4.64 : prune de Bureau (agenda), charte Instrument
+    static readonly Color EventColor = Color.FromRgb(0xBC, 0xC8, 0xE0);   // bleu de Bureau (agenda), charte Titane
     bool dragging; DateTime lastDrag = DateTime.MinValue; string btnKey = "";
     DispatcherTimer waveTimer; double progressFrac, wavePhase, waveAmp; DateTime lastWave = DateTime.Now;
     DateTime holdUntil = DateTime.MinValue;
-    Path edgePath; GradientBrush edgeBrush; GradientStop edgeTop, edgeMid, edgeLow;
-    bool noxUnread, tilted; string clockShown = ""; string eyeModeShown = ""; string lastSong = "";
+    bool noxUnread; string clockShown = ""; string lastSong = "";
     double compactW = 160, stickyH = 0, expNatural = 0; string expKey = ""; Size peekSize = new Size(300, 60);
     DateTime nextMeasure = DateTime.MinValue;   // 4.65 : hauteur de la vue ouverte remesurée toutes les 0,5 s
     bool firstTrack = true, eqOn = false, peekIsConfirm = false, peekIsSms = false;
@@ -847,7 +890,9 @@ namespace Island {
       accent = accentDefault;
 
       root = E<Canvas>("Root"); clipHost = E<Canvas>("ClipHost");
-      shape = E<Path>("Shape"); earL = E<Path>("EarL"); earR = E<Path>("EarR"); bubble = E<Border>("Bubble");
+      shape = E<Path>("Shape"); edgePath = E<Path>("Edge"); galet2 = E<Border>("Galet2");
+      shadows = new Path[] { E<Path>("Ombre1"), E<Path>("Ombre2"), E<Path>("Ombre3") };
+      eclipses = new Eclipse[] { new Eclipse(E<Grid>("CEcl"), 26), new Eclipse(E<Grid>("WEcl"), 40), new Eclipse(E<Grid>("NEcl"), 40), new Eclipse(E<Grid>("PEcl"), 40) };
       compact = E<FrameworkElement>("Compact"); toast = E<FrameworkElement>("Toast");
       peek = E<FrameworkElement>("Peek"); expanded = E<FrameworkElement>("Expanded");
       layers = new FrameworkElement[] { compact, toast, peek, expanded };
@@ -872,27 +917,10 @@ namespace Island {
       waveTimer = new DispatcherTimer(DispatcherPriority.Render, win.Dispatcher);
       waveTimer.Interval = TimeSpan.FromMilliseconds(22);
       waveTimer.Tick += delegate { Safe("vague", DrawWave); };
-      LinearGradientBrush bg = new LinearGradientBrush();
-      bg.StartPoint = new Point(0.5, 0); bg.EndPoint = new Point(0.5, 1);
-      bg.GradientStops.Add(new GradientStop(Colors.Black, 0));
-      bg.GradientStops.Add(new GradientStop(Colors.Black, 0.68));   // teinte seulement dans le bas (avis design)
-      tintStop = new GradientStop(Colors.Black, 1);
-      bg.GradientStops.Add(tintStop);
-      bg.MappingMode = BrushMappingMode.RelativeToBoundingBox;
-      shape.Fill = bg;
-      // fin liseré à la couleur de la pochette : invisible en haut (collé à l'écran), présent sur les côtés et le bas
-      // reflet façon verre poli : lumineux au centre du bas, s'estompe vers les côtés et disparaît en haut
-      RadialGradientBrush rb = new RadialGradientBrush();
-      rb.Center = new Point(0.5, 1); rb.GradientOrigin = new Point(0.5, 1); rb.RadiusX = 0.62; rb.RadiusY = 1.05;
-      edgeBrush = rb;
-      edgeLow = new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.0);
-      edgeMid = new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.55);
-      edgeTop = new GradientStop(Color.FromArgb(0, 255, 255, 255), 1.0);
-      edgeBrush.GradientStops.Add(edgeTop); edgeBrush.GradientStops.Add(edgeMid); edgeBrush.GradientStops.Add(edgeLow);
-      edgePath = E<Path>("Edge"); edgePath.Stroke = edgeBrush;
-      earL.Fill = Brushes.Black; earR.Fill = Brushes.Black;
-      // 4.64 : plus de lueur autour des yeux (charte Instrument : pas de halo)
-      W = new Spring(160); H = new Spring(34); R = new Spring(16); B = new Spring(0);
+      metalHaut = new GradientStop(Metal("graphite")[0], 0); metalBas = new GradientStop(Metal("graphite")[1], 1);
+      metal2Haut = new GradientStop(Metal("graphite")[0], 0); metal2Bas = new GradientStop(Metal("graphite")[1], 1);
+      shape.Fill = Degrade(metalHaut, metalBas); galet2.Background = Degrade(metal2Haut, metal2Bas);
+      W = new Spring(160); H = new Spring(34); R = new Spring(17); B = new Spring(0);
       Apply();
 
       // survol : ouverture rapide, fermeture un peu retardée
@@ -980,7 +1008,7 @@ namespace Island {
         if (src != null) src.AddHook(WndProc);
         Log("fenêtre créée");
       };
-      win.ContentRendered += delegate { Log("fenêtre affichée à l'écran"); Safe("panneau", BuildSide); };
+      win.ContentRendered += delegate { Log("fenêtre affichée à l'écran"); };
       // v4.54 : écran branché / débranché → on repart de l'écran principal, CheckMonitor replace la pilule
       Microsoft.Win32.SystemEvents.DisplaySettingsChanged += delegate {
         win.Dispatcher.BeginInvoke(new Action(delegate { Safe("écrans", delegate {
@@ -1008,6 +1036,27 @@ namespace Island {
       UpdateBattery(); Safe("maison", delegate { UpdateHouse(null); }); ShowPage("PgNox", 0);
       tick.Start();
       Log("interface prête (code compilé)");
+    }
+
+    // ---------------- métaux de la charte Titane ----------------
+    static LinearGradientBrush Degrade(GradientStop a, GradientStop b) {
+      LinearGradientBrush g = new LinearGradientBrush(); g.StartPoint = new Point(0.5, 0); g.EndPoint = new Point(0.5, 1);
+      g.GradientStops.Add(a); g.GradientStops.Add(b); return g;
+    }
+    Color[] Metal(string nom) {
+      if (nom == "bureau") return new[] { Rgb("#5E6A85"), Rgb("#465069") };
+      if (nom == "maison") return new[] { Rgb("#7A6442"), Rgb("#5F4C2E") };
+      if (nom == "finances") return new[] { Rgb("#54736A"), Rgb("#3E574D") };
+      Color h = Rgb("#3A3B43"), b = Rgb("#222328");
+      if (nom == "pochette") return new[] { Fx.Mix(h, accent, 0.36), Fx.Mix(b, accent, 0.2) };   // teinté par la pochette
+      return new[] { h, b };
+    }
+    void SetMetal(string nom) {
+      string k = nom == "pochette" ? nom + accent : nom;
+      if (k == metalKey) return;
+      metalKey = k;
+      Color[] c = Metal(nom);
+      AnimColor(metalHaut, GradientStop.ColorProperty, c[0], 420); AnimColor(metalBas, GradientStop.ColorProperty, c[1], 420);
     }
 
     // ---------------- utilitaires ----------------
@@ -1066,7 +1115,7 @@ namespace Island {
       if (hwnd == IntPtr.Zero || !Bool(G(cfg, "followScreen"))) return;
       if (expandedOn || typing || talking || mouseIn) return;   // jamais pendant qu'on s'en sert
       IntPtr m; Win.RECT w;
-      if (!Win.ForegroundMonitor(hwnd, sideHwnd, out m, out w) || m == curMon) return;
+      if (!Win.ForegroundMonitor(hwnd, out m, out w) || m == curMon) return;
       double sx = 1, sy = 1;
       PresentationSource ps = PresentationSource.FromVisual(win);
       if (ps != null && ps.CompositionTarget != null) { Matrix mx = ps.CompositionTarget.TransformToDevice; sx = mx.M11; sy = mx.M22; }
@@ -1084,11 +1133,11 @@ namespace Island {
     void Place() {
       Rect wa = WorkArea();
       win.Left = wa.Left + (wa.Width - win.Width) / 2;
-      win.Top = topTarget;
+      win.Top = topTarget - (floating ? Bord : 0);   // sur la barre d'adresse, le galet garde sa hauteur exacte
     }
 
     // v4.46 (demande de Mathis) : Chrome / Edge au premier plan sous la pilule → elle descend sur la barre d'adresse,
-    // juste sous les onglets, coins du haut arrondis ; elle remonte dès qu'on quitte Chrome.
+    // juste sous les onglets ; elle remonte dès qu'on quitte Chrome.
     void CheckBrowser() {
       if (hwnd == IntPtr.Zero) return;
       bool want = false; double top = WorkArea().Top;
@@ -1107,11 +1156,10 @@ namespace Island {
       }
       if (want == floating && Math.Abs(top - topTarget) < 0.5) return;
       floating = want; topTarget = top;
-      DoubleAnimation a = new DoubleAnimation(topTarget, TimeSpan.FromMilliseconds(260));
+      DoubleAnimation a = new DoubleAnimation(topTarget - (floating ? Bord : 0), TimeSpan.FromMilliseconds(260));
       a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
       win.BeginAnimation(Window.TopProperty, a);
-      earL.Visibility = floating ? Visibility.Hidden : Visibility.Visible;
-      earR.Visibility = floating ? Visibility.Hidden : Visibility.Visible;
+      Vis("TopHit", !floating);   // la bande entre le bord et le galet ne doit pas gêner les onglets
       Apply();
     }
 
@@ -1122,7 +1170,7 @@ namespace Island {
       W.Damping = damp; H.Damping = damp; R.Damping = Math.Min(1, damp + 0.1);
       StartFrames();
     }
-    void BubbleTo(double s) { B.Target = s; B.Response = 0.45; B.Damping = 0.7; StartFrames(); }
+    void Galet2To(double s) { B.Target = s; B.Response = s > 0 ? 0.5 : 0.3; B.Damping = s > 0 ? 0.74 : 1; StartFrames(); }
     void StartFrames() { if (!running) { running = true; last = TimeSpan.Zero; CompositionTarget.Rendering += OnFrame; } }
     void OnFrame(object s, EventArgs e) {
       RenderingEventArgs re = e as RenderingEventArgs;
@@ -1144,19 +1192,29 @@ namespace Island {
     }
     void Apply() {
       double w = Math.Max(24, W.Value), h = Math.Max(20, H.Value), r = Math.Max(0, R.Value);
-      double x = Cx - w / 2;
-      double rt = floating ? Math.Min(r, h / 2) : 0;
-      Geometry g = Fx.Notch(x, w, h, r, rt);
-      shape.Data = g;
-      edgePath.Data = Fx.NotchEdge(x + 0.8, w - 1.6, h - 0.8, Math.Max(0, r - 0.8), Math.Max(0, rt - 0.8));   // légèrement à l'intérieur : pas coupé par le bord
-      clipHost.Clip = g;
-      ((TranslateTransform)earL.RenderTransform).X = x - 12;
-      ((TranslateTransform)earR.RenderTransform).X = x + w;
-      double b = Math.Max(0, B.Value);
-      bubble.Width = b; bubble.Height = b; bubble.CornerRadius = new CornerRadius(b / 2);
-      bubble.Opacity = Math.Max(0, Math.Min(1, b / 30));
-      ((TranslateTransform)bubble.RenderTransform).X = x + w + 18;
-      bubble.Visibility = b < 0.5 ? Visibility.Collapsed : Visibility.Visible;
+      // le second galet (musique) sort du premier ; l'ensemble reste centré
+      double b = Math.Max(0, B.Value), ecart = 6 * Math.Min(1, b / 34);
+      double d = -(b + ecart) / 2, x = Cx - w / 2;
+      shape.Data = Fx.Galet(x + d, 0, w, h, r);
+      edgePath.Data = Fx.Galet(x + d + 0.5, 0.5, w - 1, h - 1, r - 0.5);
+      clipHost.Clip = Fx.Galet(x, 0, w, h, r);
+      ((TranslateTransform)clipHost.RenderTransform).X = d;
+      double x2 = x + d + w + ecart;
+      galet2.Width = b; Canvas.SetLeft(galet2, x2);
+      galet2.Opacity = Math.Max(0, Math.Min(1, (b - 12) / 60));
+      galet2.Visibility = b < 1 ? Visibility.Collapsed : Visibility.Visible;
+      // ombre douce : trois contours translucides (moins lourd qu'un vrai flou sur une fenêtre transparente)
+      double[] bords = { 1, 4, 8 };
+      for (int i = 0; i < 3; i++) {
+        double e = bords[i], bas = 2 + i;
+        Geometry o = Fx.Galet(x + d - e, bas - e * 0.6, w + 2 * e, h + e * 1.6, r + e);
+        if (b >= 34) {
+          GeometryGroup g = new GeometryGroup(); g.FillRule = FillRule.Nonzero;
+          g.Children.Add(o); g.Children.Add(Fx.Galet(x2 - e, bas - e * 0.6, b + 2 * e, 34 + e * 1.6, 17 + e)); g.Freeze(); o = g;
+        }
+        shadows[i].Data = o;
+      }
+      Rectangle hit = E<Rectangle>("TopHit"); hit.Width = w; Canvas.SetLeft(hit, x + d);
     }
     void Squish(double s, int ms) {
       ScaleTransform st = (ScaleTransform)root.RenderTransform;
@@ -1219,11 +1277,11 @@ namespace Island {
     void SetExpanded(bool on) {
       if (on == expandedOn) return;
       expandedOn = on;
-      if (!on) { stickyH = 0; expKey = ""; }
+      if (!on) { stickyH = 0; expKey = ""; sync["houseWanted"] = false; }
       if (on) {
         bool playing = Playing();
         if (DateTime.Now < peekUntil && (peekIsConfirm || E<TextBlock>("PApp").Text == "Nox" || peekIsSms)) { peekUntil = DateTime.MinValue; ShowPage("PgNox", 0); }
-        else ShowPage("PgNow", 0);   // 4.63 : on ouvre toujours sur « Maintenant »
+        else ShowPage(galet2.IsMouseOver ? "PgMusic" : "PgNow", 0);   // 4.63 : on ouvre sur « Maintenant » ; 5.0 : le galet de la musique ouvre la musique
       }
       bool fly = on && (page == "PgMusic" || page == "PgNow") && Playing() && layer == "Compact";
       Refresh();
@@ -1235,8 +1293,8 @@ namespace Island {
       Border from = E<Border>("CArtBox"), to = E<Border>(page == "PgNow" ? "WArt" : "EArtBox"), fl = E<Border>("Flyer");
       if (from.Visibility != Visibility.Visible || !(from.Background is ImageBrush) || to.Visibility != Visibility.Visible) return;
       expanded.UpdateLayout();
-      Point a = from.TranslatePoint(new Point(0, 0), compact), b = to.TranslatePoint(new Point(0, 0), expanded);
-      double ax = Canvas.GetLeft(compact) + a.X, ay = a.Y, bx = Canvas.GetLeft(expanded) + b.X, by = b.Y;
+      Point a = from.TranslatePoint(new Point(0, 0), root), b = to.TranslatePoint(new Point(0, 0), expanded);
+      double ax = a.X, ay = a.Y, bx = Canvas.GetLeft(expanded) + b.X, by = b.Y;
       if (double.IsNaN(ax) || double.IsNaN(bx)) return;
       fl.Background = from.Background;
       fl.Visibility = Visibility.Visible;
@@ -1301,8 +1359,8 @@ namespace Island {
     string starMode = "", vueKey = "", wConfDone = "";
     void RowClick(string row, string target) {
       Border b = E<Border>(row);
-      b.MouseEnter += delegate { b.Background = Br("#0DFFFFFF"); };
-      b.MouseLeave += delegate { b.Background = Br("#00000000"); };
+      b.MouseEnter += delegate { Anim(b, UIElement.OpacityProperty, 0.86, 120, 0, null); };
+      b.MouseLeave += delegate { Anim(b, UIElement.OpacityProperty, 1, 160, 0, null); };
       b.MouseLeftButtonUp += delegate { GoPage(target); };
     }
     void StarAction(bool yes) {
@@ -1359,7 +1417,7 @@ namespace Island {
       } else if (noxUnread && E<TextBlock>("NLast").Text.Length > 0) {
         mode = "nox"; kicker = "Nox t'a répondu"; title = E<TextBlock>("NLast").Text.Replace("\r", " ").Replace("\n", " ").Replace("**", "");
       } else {
-        mode = "idle"; kicker = "Nox"; title = "Rien à signaler."; sub = meteoTxt.Length > 0 ? meteoTxt : "Je garde un œil ouvert.";
+        mode = "idle"; kicker = "Nox"; title = "Rien à signaler."; sub = meteoTxt.Length > 0 ? meteoTxt : "Je veille.";
         if (attendNb > 0) {   // 4.69 : la première chose qui t'attend (même liste que le widget de l'appli)
           kicker = "Ce qui t'attend"; title = attendTxt;
           if (attendNb > 1) sub = "et " + (attendNb - 1) + (attendNb > 2 ? " autres" : " autre") + (meteoTxt.Length > 0 ? "  ·  " + meteoTxt : "");
@@ -1370,21 +1428,21 @@ namespace Island {
       string agenda = agendaItems.Count > 0 ? agendaItems[0] : "Rien d'autre aujourd'hui";
       string hs = E<TextBlock>("HSummary").Text;
       bool lit = hs.Length > 0 && !hs.StartsWith("0 ");
-      string house = hs.Length == 0 ? "En attente de Nox" : (lit ? hs : "Tout est éteint");
-      string notifs = notifHist.Count == 0 ? "Aucune" : notifHist.Count + (notifHist.Count > 1 ? " récentes" : " récente");
+      string house = hs.Length == 0 ? "Maison, en attente de Nox" : (lit ? "Maison, " + hs.Replace(" / ", " sur ") : "Maison, tout est éteint");
+      string notifs = notifHist.Count == 0 ? "Notifs" : notifHist.Count + (notifHist.Count > 1 ? " notifs" : " notif");
       string key = mode + "|" + kicker + "|" + title + "|" + sub + "|" + ok + "|" + music + "|" + agenda + "|" + house + "|" + notifs;
       if (key == vueKey) return;
       vueKey = key; starMode = mode;
       E<TextBlock>("WKicker").Text = kicker;
-      E<TextBlock>("WKicker").Foreground = (mode == "conf" || mode == "appel") ? Br("#8DA0F5") : (mode == "agenda" ? Br("#C98BC0") : Br("#A4A8AD"));   // cobalt = à toi d'agir ; prune = Bureau (agenda)
+      E<TextBlock>("WKicker").Foreground = (mode == "conf" || mode == "appel") ? Br("#F3DDB4") : (mode == "agenda" ? Br("#BCC8E0") : Br("#B8B8C2"));   // champagne = à toi d'agir ; bleu = Bureau (agenda)
       E<TextBlock>("WTitle").Text = title;
       E<TextBlock>("WSub").Text = sub; Vis("WSub", sub.Length > 0);
       Vis("WBtns", btns); E<TextBlock>("BWOkTxt").Text = ok; E<TextBlock>("BWNoTxt").Text = no;
-      Vis("WArt", art);
+      Vis("WArt", art); Vis("WEcl", !art);
       if (art) E<Border>("WArt").Background = E<Border>("EArtBox").Background;
       E<TextBlock>("WLMusic").Text = music;
       E<TextBlock>("WLAgenda").Text = agenda;
-      E<TextBlock>("WLHouse").Text = house; E<TextBlock>("WLHouse").Foreground = lit ? Br("#F2B705") : Br("#ECECE7");
+      E<TextBlock>("WLHouse").Text = house;
       E<TextBlock>("WLNotifs").Text = notifs;
       Vis("WRMusic", mode != "music"); Vis("WRAgenda", mode != "agenda");   // pas de ligne qui répète la vedette
     }
@@ -1427,7 +1485,7 @@ namespace Island {
       page = name;
       if (name == "PgNox" && expandedOn) noxUnread = false;
       if (name == "PgNotifs") { notifShownRev = -1; Safe("notifications", RenderNotifs); }
-      sync["houseWanted"] = name == "PgHouse" && expandedOn;
+      sync["houseWanted"] = (name == "PgHouse" || name == "PgNow") && expandedOn;   // 5.0 : les pièces sont aussi sur « Maintenant »
     }
 
     // ---------------- données ----------------
@@ -1445,7 +1503,7 @@ namespace Island {
         noxEchecUntil = DateTime.Now.AddSeconds(8);
         E<TextBlock>("NLast").Text = "Non envoyé : Nox est injoignable";
         Vis("NLastBox", true);
-        ShowPeek(null, "\uE783", "#FFFFFF", "#F07468", "Nox", "Nox est injoignable", "Rien n'est parti. Vérifie que Tailscale est lancé.", 5000, false);
+        ShowPeek(null, "\uE783", "#1B1B1F", "#FFB3A3", "Nox", "Nox est injoignable", "Rien n'est parti. Vérifie que Tailscale est lancé.", 5000, false);
         return false;
       }
       System.Collections.Concurrent.ConcurrentQueue<string> q = G(sync, "noxcmds") as System.Collections.Concurrent.ConcurrentQueue<string>;
@@ -1453,39 +1511,7 @@ namespace Island {
       q.Enqueue(c); return true;
     }
 
-    [DllImport("user32.dll")] static extern bool GetCursorPos(out Win.POINT p);
-    bool looking;
-    // les yeux suivent la souris quand elle s'approche de la pilule réduite
-    void FollowCursor() {
-      if (layer != "Compact" || hwnd == IntPtr.Zero) { looking = false; return; }
-      FrameworkElement eyes = E<FrameworkElement>("CEyes");
-      if (eyes.Visibility != Visibility.Visible || !eyes.IsLoaded) return;
-      Win.POINT p; if (!GetCursorPos(out p)) return;
-      Point c = eyes.PointToScreen(new Point(eyes.ActualWidth / 2, eyes.ActualHeight / 2));
-      double dx = p.X - c.X, dy = p.Y - c.Y, dist = Math.Sqrt(dx * dx + dy * dy);
-      TranslateTransform t = (TranslateTransform)E<UIElement>("CPupils").RenderTransform;
-      if (dist < 500 && dist > 8) {
-        looking = true;
-        double tx = Math.Max(-2.2, Math.Min(2.2, dx / 40.0)), ty = Math.Max(-1.0, Math.Min(1.0, dy / 60.0));
-        Anim(t, TranslateTransform.XProperty, tx, 160, 0, null); Anim(t, TranslateTransform.YProperty, ty, 160, 0, null);
-        nextLook = DateTime.Now.AddSeconds(2);
-      } else if (looking) {
-        looking = false;
-        Anim(t, TranslateTransform.YProperty, 0, 250, 0, null);
-      }
-    }
-    // yeux plissés quand Nox travaille
-    void Squint(bool on) {
-      foreach (string e in new[] { "EyeL", "EyeR" }) {
-        FrameworkElement fe = E<FrameworkElement>(e);
-        Anim(fe, FrameworkElement.HeightProperty, on ? 4.0 : 7.0, 260, 0, null);   // 4.64 : anneaux de 7 px (pictogramme)
-        Canvas.SetTop(fe, on ? 3.0 : 1.5);
-      }
-    }
-    bool squinting;
-
     void Tick() {
-      Safe("regard", FollowCursor);
       Safe("voix", delegate {
         voice.IdleCheck();
         // musique remise après la réponse de Nox (si c'est la voix qui l'avait mise en pause)
@@ -1494,8 +1520,6 @@ namespace Island {
           if (!Playing()) Cmd("play");
         }
       });
-      bool sq = noxState == "busy";
-      if (sq != squinting) { squinting = sq; Safe("yeux", delegate { Squint(sq); }); }
       tickN++;
       DateTime now = DateTime.Now;
       if (tickN % 60 == 0) Audio.Reset();
@@ -1507,9 +1531,8 @@ namespace Island {
       if (dragging && (now - lastDrag).TotalMilliseconds > 450) { dragging = false; peekUntil = DateTime.MinValue; }
       if (tickN % 10 == 3) Safe("appareils", WatchDevices);
       if (tickN % 3 == 2) { Safe("écran", CheckMonitor); Safe("chrome", CheckBrowser); }
-      if (tickN % 50 == 25) Safe("premier plan", delegate { Win.KeepTop(hwnd); Win.KeepTop(sideHwnd); });
+      if (tickN % 50 == 25) Safe("premier plan", delegate { Win.KeepTop(hwnd); });
       if (tickN % 20 == 7) Safe("état du PC", PollSys);
-      Safe("panneau", SideTick);
       if (tickN % 10 == 1) {
         Safe("batterie", UpdateBattery);
         Safe("nox", UpdateNox);
@@ -1520,7 +1543,7 @@ namespace Island {
       }
       if (G(sync, "updated") != null && !restartPending) {
         restartPending = true; restartAt = now.AddSeconds(4);
-        ShowPeek(null, "", "#0F1115", Str(G(cfg, "chargeColor")), "Dynamic Island", "Mise à jour v" + Str(G(sync, "updated")), "Redémarrage…", 4000, false);
+        ShowPeek(null, "", "#1B1B1F", Str(G(cfg, "chargeColor")), "Dynamic Island", "Mise à jour v" + Str(G(sync, "updated")), "Redémarrage…", 4000, false);
       }
       if (restartPending && now >= restartAt && !expandedOn && !typing) { sync["restart"] = true; win.Close(); return; }
       if (tickN == 30 || tickN % 3000 == 0)
@@ -1533,20 +1556,24 @@ namespace Island {
       DateTime now = DateTime.Now;
       bool hasMedia = HasMedia(), playing = Playing();
       string clock = now.ToString("HH:mm");
-      if (clock != clockShown) {   // pilule au repos : date discrète + heure (« Mer 4 nov  20:35 »)
-        clockShown = clock;
+      string evTitle = ""; double evMin = 0;
+      bool ev = !expandedOn && now >= toastUntil && now >= peekUntil && NextEvent(now, out evTitle, out evMin);
+      if (clock + ev != clockShown) {   // au repos : l'heure, puis la date (« 20:35  mer 4 nov ») ; un rendez-vous proche prend la place de la date
+        clockShown = clock + ev;
         string d = now.ToString("ddd d MMM", fr).Replace(".", "");
-        d = char.ToUpper(d[0]) + d.Substring(1);
         TextBlock cc = E<TextBlock>("CClock");
         cc.Inlines.Clear();
-        System.Windows.Documents.Run rd = new System.Windows.Documents.Run(d + "   ");
-        rd.Foreground = Br("#A4A8AD"); rd.FontSize = 12.5;
-        rd.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
-        cc.Inlines.Add(rd);
         cc.Inlines.Add(new System.Windows.Documents.Run(clock));
+        if (!ev) {
+          System.Windows.Documents.Run rd = new System.Windows.Documents.Run("   " + d);
+          rd.Foreground = Br("#C4C5CE"); rd.FontSize = 12.5; rd.FontFamily = E<TextBlock>("CEvent").FontFamily;
+          cc.Inlines.Add(rd);
+        }
+        E<TextBlock>("WClock").Text = clock; E<TextBlock>("WDate").Text = d;
+        foreach (Eclipse ec in eclipses) ec.Heure(now);
       }
 
-      double w, h, r, resp, damp, bub = 0; string name;
+      double w, h, r, resp, damp, g2 = 0; string metal = "graphite", name;
       if (expandedOn) {
         name = "Expanded";
         List<string> l = PageList();
@@ -1562,96 +1589,61 @@ namespace Island {
         if (ek != expKey || now >= nextMeasure) { expKey = ek; nextMeasure = now.AddMilliseconds(500); expanded.Height = double.NaN; expNatural = Math.Min(WinH - 24, Math.Ceiling(Natural(expanded, big ? 760 : 440).Height)); }
         stickyH = expNatural;   // chaque widget a sa hauteur (plus de vide) ; un délai de grâce évite la fermeture sous le curseur
         expanded.Height = stickyH;
-        w = big ? 760 : 440; h = stickyH; r = 30; resp = 0.42; damp = 0.8;
+        w = big ? 760 : 440; h = stickyH; r = 30; resp = 0.44; damp = 0.76;
+        metal = page == "PgAgenda" ? "bureau" : (page == "PgHouse" ? "maison" : (page == "PgMusic" ? (hasMedia ? "pochette" : "finances") : "graphite"));
       } else if (now < toastUntil) {
-        name = "Toast"; w = 300; h = 34; r = 16; resp = 0.32; damp = 0.82;
+        name = "Toast"; w = 300; h = 34; r = 17; resp = 0.34; damp = 0.8; metal = toastMetal;
       } else if (now < peekUntil) {
         name = "Peek";
         string pk = E<TextBlock>("PTitle").Text + "|" + E<TextBlock>("PSub").Text + "|" + E<TextBlock>("PApp").Text + "|" + peekIsConfirm;
         if (pk != peekKey) { peekKey = pk; peekSize = Natural(peek, double.NaN); }
-        w = Math.Ceiling(peekSize.Width); h = Math.Ceiling(peekSize.Height); r = 26; resp = 0.4; damp = 0.8;
+        w = Math.Ceiling(peekSize.Width); h = Math.Ceiling(peekSize.Height); r = 30; resp = 0.42; damp = 0.74; metal = peekMetal;
       } else {
         name = "Compact";
-        bool music = playing;
-        bool noxBusy = noxState == "busy";
-        string evTitle; double evMin;
-        bool ev = NextEvent(now, out evTitle, out evMin);
-        Vis("CArtBox", music); Vis("CTitleBox", music); Vis("CEq", music);
-        Vis("CClockM", music);   // l'heure reste affichée pendant la musique (demande de Mathis)
-        if (music) E<TextBlock>("CClockM").Text = clock;
-        // plus d'anneau de batterie (demande de Mathis) : l'anneau sert au prochain rendez-vous
-        Vis("CRingBox", ev && !music); Vis("CEvent", ev && !music);
-        Vis("CClock", !music && !ev); Vis("CEyes", true);   // les yeux de Nox restent aussi pendant la musique
-        // 4.67 : toujours clairs, rouges seulement si Nox est injoignable (la couleur de la pochette pouvait les rendre rouges)
-        string eyeMode = noxState == "down" ? "down" : (music ? "music" : "idle");
-        if (eyeMode != eyeModeShown) {
-          eyeModeShown = eyeMode;
-          Brush f = eyeMode == "down" ? Br("#F07468") : Br("#ECECE7");
-          E<Ellipse>("CEyeFillL").Stroke = f; E<Ellipse>("CEyeFillR").Stroke = f;   // 4.64 : yeux en anneaux (pictogramme)
-        }
-        Path ring = E<Path>("CRing");
-        if (ev && !music) {
-          ring.Stroke = Br(EventColor);
-          ring.Data = Fx.Arc(17, 2.5, Math.Max(0.001, evMin / 15.0));
+        Vis("CRingBox", ev); Vis("CEvent", ev);
+        if (ev) {
+          E<Path>("CRing").Data = Fx.Arc(17, 2.5, Math.Max(0.001, evMin / 15.0));
           string t = evTitle.Length > 22 ? evTitle.Substring(0, 21).TrimEnd() + "…" : evTitle;
           E<TextBlock>("CEvent").Text = t + (evMin > 0.5 ? " · " + (int)Math.Ceiling(evMin) + " min" : " · maintenant");
         }
-        string ck = "m" + music + "|" + ev + "|" + clock + "|" + E<TextBlock>("CEvent").Text + "|" + E<FrameworkElement>("CTitleBox").Width + VisKey("CVoyant");
+        string ck = ev + "|" + clock + "|" + E<TextBlock>("CEvent").Text;
         if (ck != compactKey || tickN % 10 == 5) {   // re-mesure régulière : au démarrage, la mise en page n'est pas encore prête
-           compactKey = ck; compactW = Math.Max(150, Math.Ceiling(Natural(compact, double.NaN).Width)); }
-        w = compactW; h = 34; r = 16; resp = 0.34; damp = 0.86;
-        if (music && ev) {
-          bub = 32;
-          E<Path>("Ring").Stroke = Br(EventColor); E<TextBlock>("RingTxt").Foreground = Br(EventColor);
-          E<Path>("Ring").Data = Fx.Arc(22, 2.5, Math.Max(0.001, evMin / 15.0));
-          E<TextBlock>("RingTxt").Text = evMin > 0.5 ? ((int)Math.Ceiling(evMin)).ToString() : "!";
+           compactKey = ck; compactW = Math.Max(120, Math.Ceiling(Natural(compact, double.NaN).Width)); }
+        w = compactW; h = 34; r = 17; resp = 0.4; damp = 0.76;
+      }
+      // 5.0 : pendant la musique, un second galet se détache (pochette, titre, égaliseur) ; il reste là quand le volume change
+      if (playing && (name == "Compact" || name == "Toast")) {
+        g2 = 76 + E<FrameworkElement>("CTitleBox").Width;
+        E<FrameworkElement>("Galet2In").Width = g2;
+        string gk = accent.ToString();
+        if (gk != galet2Key) {
+          galet2Key = gk;
+          Color[] mc = Metal("pochette");
+          AnimColor(metal2Haut, GradientStop.ColorProperty, mc[0], 500); AnimColor(metal2Bas, GradientStop.ColorProperty, mc[1], 500);
         }
-
       }
+      SetMetal(metal);
       SetEq(playing);
-      UpdateEyes(now);
-      // tête penchée quand il a quelque chose pour toi (comme dans l'appli)
-      bool attentive = noxUnread || (G(G(sync, "nox") as Hashtable, "confirm") != null);
-      if (attentive != tilted) {
-        tilted = attentive;
-        Vis("CVoyant", attentive);   // 4.62 : voyant carré de Domus (« quelque chose t'attend »)
-        Anim((RotateTransform)E<UIElement>("CEyes").RenderTransform, RotateTransform.AngleProperty, attentive ? -12 : 0, 420, 0, Back(0.5));
-        // 4.64 : le pictogramme de la page Nox ne penche plus (charte Instrument : un carré qui penche fait défaut d'affichage)
-      }
+      // Éclipse : anneau quand Nox a quelque chose pour toi, rotation lente quand il travaille
+      bool attentive = noxUnread || aplMsg.Length > 0 || (G(G(sync, "nox") as Hashtable, "confirm") != null);
+      string etat = noxState == "down" ? "panne" : (noxState == "off" ? "off" : (attentive ? "appel" : "calme"));
+      foreach (Eclipse ec in eclipses) ec.Etat(etat, expandedOn, noxState == "busy" || voiceState == "reflechit");
 
-      string key = name + "|" + w + "|" + h + "|" + bub;
+      string key = name + "|" + w + "|" + h + "|" + g2;
       ShowLayer(name, w);
       if (key != targetKey) {
         targetKey = key;
         MorphTo(w, h, r, resp, damp);
-        BubbleTo(bub);
+        Galet2To(g2);
       }
 
-      // teinte du bas : pochette quand ça joue, terracotta de Nox sinon
-      Color col = accentDefault; double level;
-      // teinte légère (avis design : la bande saturée faisait « défaut d'affichage »)
-      if (playing) { col = accent; level = name == "Compact" ? 0.14 : 0.3; }   // musique en pause = ambiance du moment
-      else level = name == "Compact" ? 0.26 : (name == "Expanded" ? 0.18 : 0.26);   // 4.45 (0,13 en 4.44 : invisible sur le noir) : sans musique, teinte de l'ambiance un peu plus visible (demande de Mathis, « faiblement »)
-      // sans musique : ambiance du moment de la journée (et de Nox), même style que la pochette
-      string palKey = PaletteKey(now);
-      bool useArt = playing && artTiny != null;
-      if (!playing) col = PaletteMain(palKey);
-      string ambKey = useArt ? "art:" + trackKey : "pal:" + palKey;
-      if (ambKey != ambShown) { ambShown = ambKey; Safe("ambiance", delegate { E<Image>("AmbImg").Source = useArt ? artTiny : PaletteBitmap(palKey); }); tintKey = ""; }
-      string tk = level + "|" + col + "|" + ambKey;
-      if (tk != tintKey) {
-        tintKey = tk; AnimColor(tintStop, GradientStop.ColorProperty, Fx.Shade(col, level), 450);
-        // liseré coloré : franc pendant la musique, léger sans musique (4.44) ; plus marqué quand la pilule est ouverte
-        byte alpha = (byte)(playing ? (name == "Compact" ? 200 : 240) : (name == "Expanded" ? 170 : 140));
-        // couleur éclaircie (35 % vers le blanc) pour se détacher de la teinte du fond
-        Color lc = Color.FromRgb((byte)(col.R + (255 - col.R) * 0.45), (byte)(col.G + (255 - col.G) * 0.45), (byte)(col.B + (255 - col.B) * 0.45));
-        AnimColor(edgeMid, GradientStop.ColorProperty, Color.FromArgb((byte)(alpha * 0.35), lc.R, lc.G, lc.B), 500);
-        // le fond vivant remplace la teinte du bas dans la vue ouverte
-        bool amb = name == "Expanded";
+      // fond aux couleurs de la pochette : seulement sur la page Musique
+      bool amb = name == "Expanded" && page == "PgMusic" && hasMedia && artTiny != null;
+      string ambKey = amb ? trackKey : "";
+      if (ambKey != ambShown) {
+        ambShown = ambKey;
+        if (amb) E<Image>("AmbImg").Source = artTiny;
         Anim(E<UIElement>("Amb"), UIElement.OpacityProperty, amb ? 1 : 0, amb ? 500 : 200, 0, null);
-        if (amb) AnimColor(tintStop, GradientStop.ColorProperty, Colors.Black, 300);
-        AnimColor(edgeLow, GradientStop.ColorProperty, Color.FromArgb(alpha, lc.R, lc.G, lc.B), 500);
-        AnimColor(edgeTop, GradientStop.ColorProperty, Color.FromArgb(0, lc.R, lc.G, lc.B), 500);
       }
     }
     string VisKey(string n) { return E<UIElement>(n).Visibility == Visibility.Visible ? "1" : "0"; }
@@ -1692,62 +1684,15 @@ namespace Island {
     }
 
     // ---------------- fond vivant (pochette) ----------------
-    bool ambReady; BitmapSource artTiny; string ambShown = "";
-    // moment de la journée + humeur de Nox -> palette
-    string PaletteKey(DateTime now) {
-      int hr = now.Hour;
-      string moment = hr >= 6 && hr < 11 ? "matin" : hr >= 11 && hr < 17 ? "jour" : hr >= 17 && hr < 21 ? "soir" : "nuit";
-      return moment + (noxState == "busy" ? "+nox" : "");
-    }
-    static Color[] PaletteColors(string key) {
-      // 4.64 (charte Instrument) : plus de teinte du moment hors musique ; la couleur sert à repérer, jamais à décorer.
-      // La pilule reste graphite (surfaces de la charte) ; pendant la musique, la pochette donne toujours ses couleurs.
-      return new[] { Rgb("#2A2E33"), Rgb("#1E2124"), Rgb("#141619"), Rgb("#33373C") };
-    }
-    static Color PaletteMain(string key) { return PaletteColors(key)[0]; }
-    static BitmapSource PaletteBitmap(string key) {
-      Color[] p = PaletteColors(key);
-      int[] grid = { 0, 0, 1, 1,  0, 2, 2, 1,  3, 2, 2, 0,  3, 3, 0, 1 };   // 4 x 4 : taches de couleurs, fondues une fois agrandies
-      byte[] px = new byte[16 * 4];
-      for (int i = 0; i < 16; i++) { Color c = p[grid[i]]; px[i * 4] = c.B; px[i * 4 + 1] = c.G; px[i * 4 + 2] = c.R; px[i * 4 + 3] = 255; }
-      BitmapSource b = BitmapSource.Create(4, 4, 96, 96, PixelFormats.Bgra32, null, px, 16);
-      b.Freeze(); return b;
-    }
+    BitmapSource artTiny; string ambShown = "";
     void SetAmbArt(ImageSource art) {
       BitmapSource src = art as BitmapSource;
-      ambReady = false;
       if (src == null || src.PixelWidth < 2) { artTiny = null; ambShown = ""; return; }
       // pochette réduite à 4 x 4 pixels : une fois agrandie, elle donne un dégradé doux de ses couleurs
       BitmapSource tiny = new TransformedBitmap(src, new ScaleTransform(4.0 / src.PixelWidth, 4.0 / src.PixelHeight));
       tiny.Freeze();
       artTiny = tiny; ambShown = "";
-      ambReady = true; tintKey = "";
     }
-    // ---------------- yeux de Nox ----------------
-    void UpdateEyes(DateTime now) {
-      if (now >= nextBlink) {
-        foreach (string e in new[] { "EyeL", "EyeR", "NEyeL", "NEyeR" }) {
-          DoubleAnimationUsingKeyFrames a = new DoubleAnimationUsingKeyFrames();
-          a.KeyFrames.Add(new LinearDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-          a.KeyFrames.Add(new EasingDoubleKeyFrame(0.1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(70))));
-          a.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180))));
-          ((ScaleTransform)E<UIElement>(e).RenderTransform).BeginAnimation(ScaleTransform.ScaleYProperty, a);
-        }
-        Random rnd = new Random();
-        nextBlink = rnd.Next(5) == 0 ? now.AddMilliseconds(260) : now.AddMilliseconds(rnd.Next(2500, 6500));
-      }
-      bool busy = noxState == "busy";
-      if (now >= nextLook) {
-        Random rnd = new Random();
-        // les pupilles bougent dans le masque (lecture de gauche à droite quand il travaille)
-        double[] xs = new double[] { -2.0, 0.0, 0.0, 2.0 };
-        double x = busy ? (((TranslateTransform)E<UIElement>("CPupils").RenderTransform).X > 0 ? -2 : 2) : xs[rnd.Next(xs.Length)];
-        foreach (string e in new[] { "CPupils", "NPupils" })
-          Anim((TranslateTransform)E<UIElement>(e).RenderTransform, TranslateTransform.XProperty, x * (e == "NPupils" ? 1.6 : 1), 280, 0, Quint());
-        nextLook = busy ? now.AddMilliseconds(700) : now.AddMilliseconds(rnd.Next(3000, 8000));
-      }
-    }
-
     // ---------------- titre qui défile ----------------
     void SetMarquee(string text) {
       if (text == marqueeText) return;
@@ -1757,7 +1702,7 @@ namespace Island {
       t.Text = text;
       tr.BeginAnimation(TranslateTransform.XProperty, null); tr.X = 0;
       t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-      double tw = Math.Ceiling(t.DesiredSize.Width), max = 150;
+      double tw = Math.Ceiling(t.DesiredSize.Width), max = 140;
       E<FrameworkElement>("CTitleBox").Width = Math.Min(tw, max);
       // fondu sur les bords quand le titre défile (au lieu d'être coupé net)
       if (tw > max) {
@@ -1806,9 +1751,9 @@ namespace Island {
       if (wifiUp.HasValue && wifiUp.Value != up) {
         if (up) Task.Run(new Action(delegate {
           string ssid = WifiName();
-          win.Dispatcher.BeginInvoke(new Action(delegate { ShowToast("\uE701", ssid.Length > 0 ? "Connecté à " + ssid : "Wi-Fi connecté", "", Rgb("#C98BC0"), -1, 2600); Refresh(); }));
+          win.Dispatcher.BeginInvoke(new Action(delegate { ShowToast("\uE701", ssid.Length > 0 ? "Connecté à " + ssid : "Wi-Fi connecté", "", Rgb("#BCC8E0"), -1, 2600); Refresh(); }));
         }));
-        else { ShowToast("\uEB5E", "Wi-Fi déconnecté", "", Rgb("#A4A8AD"), -1, 2600); Refresh(); }
+        else { ShowToast("\uEB5E", "Wi-Fi déconnecté", "", Rgb("#B8B8C2"), -1, 2600); Refresh(); }
       }
       wifiUp = up;
       // Bluetooth (liste lue par PowerShell)
@@ -1817,8 +1762,8 @@ namespace Island {
         HashSet<string> now = new HashSet<string>();
         foreach (object o in bt) { string s = Str(U(o)); if (s.Length > 0) now.Add(s); }
         if (btKnown != null) {
-          foreach (string s in now) if (!btKnown.Contains(s)) { ShowToast("\uE702", ShortName(s) + " connecté", "", Rgb("#C98BC0"), -1, 2600); Refresh(); }
-          foreach (string s in btKnown) if (!now.Contains(s)) { ShowToast("\uE702", ShortName(s) + " déconnecté", "", Rgb("#A4A8AD"), -1, 2600); Refresh(); }
+          foreach (string s in now) if (!btKnown.Contains(s)) { ShowToast("\uE702", ShortName(s) + " connecté", "", Rgb("#BCC8E0"), -1, 2600); Refresh(); }
+          foreach (string s in btKnown) if (!now.Contains(s)) { ShowToast("\uE702", ShortName(s) + " déconnecté", "", Rgb("#B8B8C2"), -1, 2600); Refresh(); }
         }
         btKnown = now;
       }
@@ -1829,7 +1774,7 @@ namespace Island {
       }
       if (drivesKnown != null) {
         foreach (string d in drives) if (!drivesKnown.Contains(d)) { string lb = labels[d]; ShowToast("\uE88E", (lb.Length > 0 ? lb : "Clé USB") + " connectée", d.TrimEnd('\\'), Colors.White, -1, 2600); Refresh(); }
-        foreach (string d in drivesKnown) if (!drives.Contains(d)) { ShowToast("\uE88E", "Clé USB retirée", d.TrimEnd('\\'), Rgb("#A4A8AD"), -1, 2200); Refresh(); }
+        foreach (string d in drivesKnown) if (!drives.Contains(d)) { ShowToast("\uE88E", "Clé USB retirée", d.TrimEnd('\\'), Rgb("#B8B8C2"), -1, 2200); Refresh(); }
       }
       drivesKnown = drives;
     }
@@ -1859,13 +1804,17 @@ namespace Island {
         b.Background = Br(color);
         Anim(b, FrameworkElement.WidthProperty, Math.Max(0, Math.Min(1, bar)) * 170, 140, 0, null);
       } else { Vis("TText", true); Vis("TBarBg", false); E<TextBlock>("TText").Text = text; }
+      toastMetal = icon == "\uE80F" || icon == "\uE781" ? "maison" : "graphite";
       toastUntil = DateTime.Now.AddMilliseconds(ms);
     }
     void ShowPeek(ImageSource art, string icon, string iconColor, string iconBg, string app, string title, string sub, int ms, bool confirm) {
       SetArt("PArtBox", art);
       E<TextBlock>("PIco").Text = art == null ? icon : "";
       E<TextBlock>("PIco").Foreground = Br(iconColor);
-      if (art == null) E<Border>("PArtBox").Background = Br(iconBg ?? "#2A2E33");
+      bool nox = iconBg == "nox";   // 5.0 : quand c'est Nox qui parle, Éclipse à la place d'une icône
+      Vis("PEcl", nox); Vis("PIco", !nox);
+      if (art == null) E<Border>("PArtBox").Background = nox ? Brushes.Transparent : Br(iconBg ?? "#36363D");
+      peekMetal = app == "Agenda" ? "bureau" : (art != null && title == E<TextBlock>("ETitle").Text ? "pochette" : "graphite");
       E<TextBlock>("PApp").Text = app;
       E<TextBlock>("PTitle").Text = title;
       E<TextBlock>("PSub").Text = sub ?? "";
@@ -1878,7 +1827,7 @@ namespace Island {
     void SetArt(string box, ImageSource art) {
       Border b = E<Border>(box);
       if (art != null) { ImageBrush ib = new ImageBrush(art); ib.Stretch = Stretch.UniformToFill; ib.Freeze(); b.Background = ib; }
-      else b.Background = Br("#1E2124");
+      else b.Background = Br("#24242A");
     }
 
     // ---------------- batterie / volume / plein écran ----------------
@@ -1889,13 +1838,13 @@ namespace Island {
     }
     void UpdateBattery() {
       bool online; int pct = Win.Battery(out online);
-      if (pct < 0) { battPct = -1; Vis("CRingBox", false); return; }
+      if (pct < 0) { battPct = -1; return; }
       battPct = pct;
       string g = BattGlyph(pct, online);
       if (power.HasValue && power.Value != online)
         ShowToast(g, online ? "En charge" : "Sur batterie", pct + "%", online ? chargeColor : Colors.White, -1, 2000);
       power = online;
-      if (!online && pct <= 20 && !lowWarned) { lowWarned = true; ShowToast(g, "Batterie faible", pct + "%", Rgb("#F07468"), -1, 3500); }
+      if (!online && pct <= 20 && !lowWarned) { lowWarned = true; ShowToast(g, "Batterie faible", pct + "%", Rgb("#FFB3A3"), -1, 3500); }
       if (online) lowWarned = false;
     }
     static string VolGlyph(int pct, bool m) {
@@ -1911,7 +1860,7 @@ namespace Island {
       int pct = (int)Math.Round(v * 100);
       string ico = VolGlyph(pct, m);
       if (changed) {
-        if (m) ShowToast(ico, "", "Muet", Rgb("#A4A8AD"), 0, 1400);
+        if (m) ShowToast(ico, "", "Muet", Rgb("#B8B8C2"), 0, 1400);
         else ShowToast(ico, "", pct.ToString(), Colors.White, v, 1400);
         Refresh();
       }
@@ -1973,7 +1922,7 @@ namespace Island {
         if (G(md, "color") is Color) { accent = (Color)G(md, "color"); AnimColor(accentBrush, SolidColorBrush.ColorProperty, accent, 600); }
         bool sameSong = (title + "|" + artist) == lastSong;
         lastSong = title + "|" + artist;
-        if (!firstTrack && !sameSong && Bool(G(sync, "playing")) && !expandedOn) ShowPeek(art, "", "#FFFFFF", "#1E2124", app, title, artist, 3000, false);
+        if (!firstTrack && !sameSong && Bool(G(sync, "playing")) && !expandedOn) ShowPeek(art, "", "#FFFFFF", "#24242A", app, title, artist, 3000, false);
         firstTrack = false;
       }
       if (md == null && trackKey != "none") {   // rien en lecture : de quoi lancer Spotify
@@ -2061,16 +2010,11 @@ namespace Island {
         act = Str(G(n, "activity"));
       }
       noxState = state;
-      Color dot = state == "online" ? Rgb("#45C083") : state == "busy" ? accentDefault : state == "down" ? Rgb("#F07468") : Rgb("#A4A8AD");   // charte Nox
-      Color glow = state == "online" ? Rgb("#45C083") : state == "down" ? Rgb("#F07468") : Rgb("#8DA0F5");
-      E<Shape>("NDot").Fill = Br(dot);   // 4.64 : voyant carré (charte Instrument)
+      Color dot = state == "online" ? Rgb("#A9D6C2") : state == "busy" ? accentDefault : state == "down" ? Rgb("#FFB3A3") : Rgb("#B8B8C2");
+      E<Shape>("NDot").Fill = Br(dot);
       E<TextBlock>("NState").Text = text;
       E<TextBlock>("NAct").Text = act;
       Vis("NAct", act.Length > 0);
-      // masque bordé de rouge en cas d'erreur, estompé quand Nox est introuvable (charte de Nox)
-      // petits yeux de la pilule : crème avec une lueur douce, rouges si Nox est injoignable
-      E<Border>("NMask").BorderThickness = new Thickness(state == "down" ? 2.5 : 0);
-      E<UIElement>("CEyes").Opacity = state == "off" ? 0.55 : 1;
       // 4.58 : un ordre (message, feu vert, bouton…) que Nox n'a pas reçu ou a refusé : on le dit, au lieu de laisser « Envoyé »
       int echecs = (int)Num(G(sync, "noxEchec"));
       if (echecs != noxEchecs) {
@@ -2079,7 +2023,7 @@ namespace Island {
         noxEchecUntil = DateTime.Now.AddSeconds(8);
         E<TextBlock>("NLast").Text = "Non envoyé : " + pourquoi;
         Vis("NLastBox", true);
-        ShowPeek(null, "\uE783", "#FFFFFF", "#F07468", "Nox", "Non envoyé", pourquoi, 5000, false);
+        ShowPeek(null, "\uE783", "#1B1B1F", "#FFB3A3", "Nox", "Non envoyé", pourquoi, 5000, false);
       }
       Safe("presse-papiers du téléphone", PhoneCopy);
       if (n == null || !Bool(G(n, "ok"))) { Vis("NConfirm", false); return; }
@@ -2121,12 +2065,12 @@ namespace Island {
           bool first = !noxSeen;
           noxMsgId = id;
           if (!first && !(expandedOn && page == "PgNox")) noxUnread = true;
-          if (!first && !(expandedOn && page == "PgNox") && !sideOpen && !sideWaiting) {   // panneau ouvert : la réponse s'y affiche déjà
+          if (!first && !(expandedOn && page == "PgNox")) {
             string flat = txt.Replace("\r", " ").Replace("\n", " ").Replace("**", "");
             string t1 = flat.Length > 60 ? flat.Substring(0, 60).TrimEnd() + "…" : flat;
             string t2 = flat.Length > 60 ? (flat.Length > 140 ? flat.Substring(60, 80).Trim() + "…" : flat.Substring(60).Trim()) : "";
-            ShowPeek(null, "", "#F7F7F4", "#2A4BD7", "Nox", t1, t2, 6000, false);
-            if (aplMsg.Length > 0) ShowPeek(null, "\uE717", "#F7F7F4", "#2A4BD7", "Nox t'appelle", t1, t2, 15000, false);   // 4.68 : alerte, plus longue
+            ShowPeek(null, "", "#FFFFFF", "nox", "Nox", t1, t2, 6000, false);
+            if (aplMsg.Length > 0) ShowPeek(null, "\uE717", "#FFFFFF", "nox", "Nox t'appelle", t1, t2, 15000, false);   // 4.68 : alerte, plus longue
           }
         }
       }
@@ -2140,7 +2084,7 @@ namespace Island {
         string jt = Str(G(conf, "jeton"));
         if (Str(G(sync, "confShown")) != jt) {
           sync["confShown"] = jt;
-          ShowPeek(null, "", "#0F1115", "#7A90F2", "Nox · feu vert", desc, null, 15000, true);
+          ShowPeek(null, "", "#FFFFFF", "nox", "Nox · feu vert", desc, null, 15000, true);
         }
       }
       Vis("NBusy", Bool(G(n, "occupe")));
@@ -2167,11 +2111,11 @@ namespace Island {
     // 4.68 : « Rappelle-moi » : Nox appelle le portable tout de suite (comme le bouton de l'appli Android)
     void CallMe() {
       Hashtable n = G(sync, "nox") as Hashtable;
-      if (n == null || !Bool(G(n, "ok"))) { ShowPeek(null, "\uE717", "#FFFFFF", "#F07468", "Nox", "Nox est injoignable", "Le rappel n'est pas parti.", 5000, false); return; }
+      if (n == null || !Bool(G(n, "ok"))) { ShowPeek(null, "\uE717", "#1B1B1F", "#FFB3A3", "Nox", "Nox est injoignable", "Le rappel n'est pas parti.", 5000, false); return; }
       NoxCmd("rappel");
       E<TextBlock>("NLast").Text = "Rappel demandé : ton portable va sonner.";
       Vis("NLastBox", true);
-      ShowPeek(null, "\uE717", "#F7F7F4", "#2A4BD7", "Nox", "Rappel demandé", "Ton portable va sonner.", 4000, false);
+      ShowPeek(null, "\uE717", "#FFFFFF", "nox", "Nox", "Rappel demandé", "Ton portable va sonner.", 4000, false);
     }
     // prochain rendez-vous d'aujourd'hui (texte « 14:30 · Dentiste » renvoyé par Nox) dans les 15 min
     bool NextEvent(DateTime now, out string title, out double minutes) {
@@ -2186,10 +2130,10 @@ namespace Island {
         string jour = now.ToString("yyyyMMdd|"), k15 = jour + it + "|15", k0 = jour + it + "|0";   // 4.69 : avec la date, un rendez-vous qui revient chaque jour est rappelé chaque jour
         if (mins > 0.5 && !evPeeked.Contains(k15)) {
           evPeeked.Add(k15);
-          ShowPeek(null, "\uE787", "#0F1115", "#C98BC0", "Agenda", title, "dans " + (int)Math.Ceiling(mins) + " min · à " + t.ToString("HH:mm"), 6000, false);
+          ShowPeek(null, "\uE787", "#FFFFFF", "#33FFFFFF", "Agenda", title, "dans " + (int)Math.Ceiling(mins) + " min · à " + t.ToString("HH:mm"), 6000, false);
         } else if (mins <= 0.5 && !evPeeked.Contains(k0)) {
           evPeeked.Add(k0);
-          ShowPeek(null, "\uE787", "#0F1115", "#C98BC0", "Agenda", title, "C'est maintenant", 6000, false);
+          ShowPeek(null, "\uE787", "#FFFFFF", "#33FFFFFF", "Agenda", title, "C'est maintenant", 6000, false);
         }
         return true;
       }
@@ -2229,7 +2173,7 @@ namespace Island {
         lastDrag = DateTime.Now;
         if (!dragging) {
           dragging = true;
-          ShowPeek(null, "\uE898", "#F7F7F4", "#2A4BD7", "Nox", "Dépose le fichier ici", "Nox te proposera où le ranger", 60000, false);
+          ShowPeek(null, "\uE898", "#FFFFFF", "nox", "Nox", "Dépose le fichier ici", "Nox te proposera où le ranger", 60000, false);
           Refresh();
         }
       } else e.Effects = DragDropEffects.None;
@@ -2243,14 +2187,14 @@ namespace Island {
       string f = files[0], ext = System.IO.Path.GetExtension(f).ToLowerInvariant(), name = System.IO.Path.GetFileName(f);
       Hashtable n = G(sync, "nox") as Hashtable;
       if (Array.IndexOf(DropTypes, ext) < 0)
-        ShowPeek(null, "\uE783", "#FFFFFF", "#F07468", "Nox", "Format non pris en charge", "PDF ou photo seulement", 4000, false);
+        ShowPeek(null, "\uE783", "#1B1B1F", "#FFB3A3", "Nox", "Format non pris en charge", "PDF ou photo seulement", 4000, false);
       else if (new System.IO.FileInfo(f).Length > 5000000)
-        ShowPeek(null, "\uE783", "#FFFFFF", "#F07468", "Nox", "Fichier trop lourd", "5 Mo maximum", 4000, false);
+        ShowPeek(null, "\uE783", "#1B1B1F", "#FFB3A3", "Nox", "Fichier trop lourd", "5 Mo maximum", 4000, false);
       else if (n == null || !Bool(G(n, "ok")))
-        ShowPeek(null, "\uE783", "#FFFFFF", "#F07468", "Nox", "Nox est injoignable", "Vérifie que Tailscale est lancé", 4000, false);
+        ShowPeek(null, "\uE783", "#1B1B1F", "#FFB3A3", "Nox", "Nox est injoignable", "Vérifie que Tailscale est lancé", 4000, false);
       else {
         NoxCmd("file:" + f);
-        ShowPeek(null, "\uE898", "#F7F7F4", "#2A4BD7", "Nox", "Envoyé à Nox", name, 4000, false);
+        ShowPeek(null, "\uE898", "#FFFFFF", "nox", "Nox", "Envoyé à Nox", name, 4000, false);
         if (files.Length > 1) Log("glisser-déposer : seul le premier fichier est envoyé");
       }
       Refresh();
@@ -2260,33 +2204,19 @@ namespace Island {
     string houseKey = ""; int houseRev = 0;
     readonly string[][] Routines = { new[] { "je_pars", "Je pars", "\uE7E8" }, new[] { "je_rentre", "Je rentre", "\uE80F" },
                                      new[] { "bonne_nuit", "Bonne nuit", "\uE708" }, new[] { "tout_eteindre", "Tout éteindre", "\uEA80" } };
-    Border Tile(string icon, string label, string sub, bool on, MouseButtonEventHandler click) {
-      StackPanel sp = new StackPanel(); sp.Orientation = Orientation.Horizontal;
-      TextBlock ic = new TextBlock(); ic.Text = icon; ic.FontFamily = new FontFamily("Segoe Fluent Icons"); ic.FontSize = 14; ic.VerticalAlignment = VerticalAlignment.Center;
-      ic.Foreground = on ? Br("#F2B705") : Br("#A4A8AD");
-      StackPanel tx = new StackPanel(); tx.Margin = new Thickness(8, 0, 0, 0);
-      TextBlock a = new TextBlock(); a.Text = label; a.FontSize = 12.5; a.FontWeight = FontWeights.SemiBold; a.TextTrimming = TextTrimming.CharacterEllipsis;
-      tx.Children.Add(a);
-      if (!string.IsNullOrEmpty(sub)) { TextBlock b = new TextBlock(); b.Text = sub; b.FontSize = 11; b.Foreground = Br("#A4A8AD"); tx.Children.Add(b); }
-      sp.Children.Add(ic); sp.Children.Add(tx);
-      Border t = new Border(); t.Child = sp; t.CornerRadius = new CornerRadius(6); t.Padding = new Thickness(10, 7, 8, 7); t.Margin = new Thickness(0, 0, 6, 6);
-      t.Background = on ? Br("#30F2B705") : Br("#16FFFFFF"); t.Cursor = Cursors.Hand;
-      t.MouseLeftButtonUp += click;
-      return t;
-    }
     void UpdateHouse(Hashtable h) {
       Panel routines = E<Panel>("HRoutines");
       if (routines.Children.Count == 0) {
         foreach (string[] r in Routines) {
           string nom = r[0], lib = r[1];
-          Border chip = new Border(); chip.CornerRadius = new CornerRadius(6); chip.Padding = new Thickness(11, 5, 11, 5); chip.Margin = new Thickness(0, 0, 6, 0);
-          chip.Background = Br("#1AFFFFFF"); chip.Cursor = Cursors.Hand;
+          Border chip = new Border(); chip.CornerRadius = new CornerRadius(15); chip.Padding = new Thickness(11, 5, 11, 5); chip.Margin = new Thickness(0, 0, 6, 0);
+          chip.Background = Br("#38000000"); chip.Cursor = Cursors.Hand;
           StackPanel sp = new StackPanel(); sp.Orientation = Orientation.Horizontal;
           TextBlock ic = new TextBlock(); ic.Text = r[2]; ic.FontFamily = new FontFamily("Segoe Fluent Icons"); ic.FontSize = 11; ic.VerticalAlignment = VerticalAlignment.Center;
           TextBlock t = new TextBlock(); t.Text = lib; t.FontSize = 12; t.Margin = new Thickness(6, 0, 0, 0);
           sp.Children.Add(ic); sp.Children.Add(t); chip.Child = sp;
           chip.MouseLeftButtonUp += delegate {
-            if (NoxCmd("house:routine:" + nom)) ShowToast("\uE80F", lib + " : c'est parti", "", Rgb("#F2B705"), -1, 1800); Refresh();
+            if (NoxCmd("house:routine:" + nom)) ShowToast("\uE80F", lib + " : c'est parti", "", Rgb("#F0D9AE"), -1, 1800); Refresh();
           };
           routines.Children.Add(chip);
         }
@@ -2302,7 +2232,7 @@ namespace Island {
       E<TextBlock>("HSummary").Text = Str(G(h, "total")).Length > 0 ? Str(G(h, "allumees")) + " / " + Str(G(h, "total")) + " lampes allumées" : "";
       if (key == houseKey) return;
       houseKey = key; houseRev++;
-      Panel grid = E<Panel>("HRooms"); grid.Children.Clear();
+      Panel grid = E<Panel>("HRooms"), petit = E<Panel>("WRooms"); grid.Children.Clear(); petit.Children.Clear();
       foreach (Hashtable p in list) {
         if (grid.Children.Count == 6) break;
         string groupe = Str(G(p, "groupe")), nom = Str(G(p, "nom"));
@@ -2311,8 +2241,10 @@ namespace Island {
         if (on && lum > 1) lastLum[groupe] = lum;
         object[] ov;   // changement fait à l'instant : on garde ce qu'on vient de régler le temps que Hue suive
         if (houseOverride.TryGetValue(groupe, out ov) && DateTime.Now < (DateTime)ov[2]) { on = (bool)ov[0]; lum = (int)ov[1]; }
-        grid.Children.Add(RoomTile(groupe, nom, on, lum));
+        grid.Children.Add(RoomTile(groupe, nom, on, lum, false));
+        if (petit.Children.Count < 4) petit.Children.Add(RoomTile(groupe, nom, on, lum, true));   // 5.0 : les premières pièces, sur « Maintenant »
       }
+      Vis("WRooms", list.Count > 0);
       Vis("HEmpty", list.Count == 0);
       if (list.Count == 0) E<TextBlock>("HEmpty").Text = "Pas de lumières trouvées (Hue indisponible ?)";
     }
@@ -2321,25 +2253,34 @@ namespace Island {
     Dictionary<string, object[]> houseOverride = new Dictionary<string, object[]>();
     Dictionary<string, int> lastLum = new Dictionary<string, int>();   // dernière luminosité vue pièce allumée
     bool roomDragging;
-    FrameworkElement RoomTile(string groupe, string nom, bool on0, int lum0) {
+    // La partie claire suit la luminosité ; le texte passe en foncé là où elle le recouvre (deux textes superposés).
+    FrameworkElement RoomTile(string groupe, string nom, bool on0, int lum0, bool mini) {
       bool on = on0; int lum = Math.Max(1, Math.Min(100, lum0));
-      Grid tile = new Grid(); tile.Margin = new Thickness(0, 0, 6, 6); tile.Height = 46; tile.Cursor = Cursors.SizeWE;
-      tile.Background = Brushes.Transparent; tile.ClipToBounds = true;
-      Border back = new Border(); back.CornerRadius = new CornerRadius(6); back.Background = Br("#16FFFFFF");
-      Border fill = new Border(); fill.CornerRadius = new CornerRadius(6); fill.Background = Br("#38F2B705");
-      ScaleTransform fs = new ScaleTransform(on ? lum / 100.0 : 0, 1); fill.RenderTransform = fs; fill.RenderTransformOrigin = new Point(0, 0.5);
-      StackPanel sp = new StackPanel(); sp.Orientation = Orientation.Horizontal; sp.Margin = new Thickness(10, 0, 8, 0); sp.VerticalAlignment = VerticalAlignment.Center;
-      TextBlock ic = new TextBlock(); ic.FontFamily = new FontFamily("Segoe Fluent Icons"); ic.FontSize = 14; ic.VerticalAlignment = VerticalAlignment.Center;
-      StackPanel tx = new StackPanel(); tx.Margin = new Thickness(8, 0, 0, 0);
-      TextBlock a = new TextBlock(); a.Text = nom; a.FontSize = 12.5; a.FontWeight = FontWeights.SemiBold; a.TextTrimming = TextTrimming.CharacterEllipsis;
-      TextBlock b = new TextBlock(); b.FontSize = 11; b.Foreground = Br("#A4A8AD");
-      tx.Children.Add(a); tx.Children.Add(b); sp.Children.Add(ic); sp.Children.Add(tx);
-      tile.Children.Add(back); tile.Children.Add(fill); tile.Children.Add(sp);
+      double haut = mini ? 40 : 48;
+      Grid tile = new Grid(); tile.Margin = new Thickness(0, 0, 6, mini ? 0 : 6); tile.Height = haut; tile.Cursor = Cursors.Hand;
+      tile.Background = Br("#42000000");
+      Grid clair = new Grid(); clair.Background = Br("#F0D9AE"); clair.IsHitTestVisible = false;
+      TextBlock[] ics = new TextBlock[2], etats = new TextBlock[2];
+      for (int i = 0; i < 2; i++) {
+        Brush encre = i == 0 ? (Brush)Brushes.White : Br("#1B1B1F");
+        StackPanel sp = new StackPanel(); sp.Orientation = Orientation.Horizontal; sp.VerticalAlignment = VerticalAlignment.Center; sp.IsHitTestVisible = false;
+        TextBlock a = new TextBlock(); a.Text = nom; a.FontSize = 12.5; a.FontWeight = FontWeights.SemiBold; a.TextTrimming = TextTrimming.CharacterEllipsis; a.Foreground = encre;
+        if (mini) { sp.HorizontalAlignment = HorizontalAlignment.Center; a.MaxWidth = 78; sp.Children.Add(a); }
+        else {
+          sp.Margin = new Thickness(15, 0, 10, 0);
+          ics[i] = new TextBlock(); ics[i].FontFamily = new FontFamily("Segoe Fluent Icons"); ics[i].FontSize = 14; ics[i].VerticalAlignment = VerticalAlignment.Center; ics[i].Foreground = encre;
+          etats[i] = new TextBlock(); etats[i].FontSize = 11; etats[i].Foreground = i == 0 ? Br("#E6FFFFFF") : Br("#3B3428");
+          StackPanel tx = new StackPanel(); tx.Margin = new Thickness(9, 0, 0, 0); a.MaxWidth = 82;
+          tx.Children.Add(a); tx.Children.Add(etats[i]); sp.Children.Add(ics[i]); sp.Children.Add(tx);
+        }
+        if (i == 0) tile.Children.Add(sp); else clair.Children.Add(sp);
+      }
+      tile.Children.Add(clair);
       Action paint = delegate {
-        ic.Text = on ? "\uEA80" : "\uE781"; ic.Foreground = on ? Br("#F2B705") : Br("#A4A8AD");
-        b.Text = on ? lum + " %" : "éteinte";
-        fs.ScaleX = on ? lum / 100.0 : 0;
+        for (int i = 0; i < 2 && !mini; i++) { ics[i].Text = on ? "\uEA80" : "\uE781"; etats[i].Text = on ? lum + " %" : "éteinte"; }
+        clair.Clip = new RectangleGeometry(new Rect(0, 0, on ? tile.ActualWidth * lum / 100.0 : 0, haut));
       };
+      tile.SizeChanged += delegate { tile.Clip = Fx.Galet(0, 0, tile.ActualWidth, haut, haut / 2); paint(); };
       paint();
       double startX = 0; bool moved = false;
       tile.MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs ev) { startX = ev.GetPosition(tile).X; moved = false; tile.CaptureMouse(); ev.Handled = true; };
@@ -2386,7 +2327,7 @@ namespace Island {
           using (System.IO.Stream s = req.GetRequestStream()) s.Write(bb, 0, bb.Length);
           using (WebResponse r = req.GetResponse()) { }
           sync["houseRefresh"] = true;   // relire l'état réel juste après
-        } catch (Exception ex) { win.Dispatcher.BeginInvoke(new Action(delegate { Log("lumière : " + ex.Message); ShowToast("\uE781", "La lumière ne répond pas", "", Rgb("#F07468"), -1, 2200); Refresh(); })); }
+        } catch (Exception ex) { win.Dispatcher.BeginInvoke(new Action(delegate { Log("lumière : " + ex.Message); ShowToast("\uE781", "La lumière ne répond pas", "", Rgb("#FFB3A3"), -1, 2200); Refresh(); })); }
       }));
     }
 
@@ -2395,8 +2336,8 @@ namespace Island {
     void ToggleBig(MenuItem mi) {
       big = !big;
       mi.Header = big ? "Revenir à la taille normale" : "Agrandir la vue";
-      WinW = big ? 800 : 520; WinH = big ? 520 : 320; Cx = WinW / 2;
-      win.Width = WinW; win.Height = WinH;
+      WinW = big ? 800 : 600; WinH = big ? 560 : 440; Cx = WinW / 2;
+      win.Width = WinW; win.Height = WinH + Bord;
       root.Width = WinW; root.Height = WinH; clipHost.Width = WinW; clipHost.Height = WinH;
       E<FrameworkElement>("Amb").Width = WinW; E<FrameworkElement>("Amb").Height = WinH;
       Vis("MBig", big);
@@ -2452,7 +2393,7 @@ namespace Island {
       Grid g = new Grid();
       g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
       g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-      Border c = new Border(); c.Width = size; c.Height = size; c.CornerRadius = new CornerRadius(6); c.Background = Br("#1E2124");
+      Border c = new Border(); c.Width = size; c.Height = size; c.CornerRadius = new CornerRadius(9); c.Background = Br("#24242A");
       ImageSource img = Cover(pochette);
       if (img != null) { ImageBrush ib = new ImageBrush(img); ib.Stretch = Stretch.UniformToFill; c.Background = ib; }
       content.Margin = new Thickness(10, 0, 0, 0); content.VerticalAlignment = VerticalAlignment.Center;
@@ -2473,7 +2414,7 @@ namespace Island {
         if (t == null || q.Children.Count == 5) continue;
         StackPanel txtp = new StackPanel();
         txtp.Children.Add(QText(Str(t.ContainsKey("titre") ? t["titre"] : null), 12.5, "#FFFFFF"));
-        txtp.Children.Add(QText(Str(t.ContainsKey("artiste") ? t["artiste"] : null), 11, "#A4A8AD"));
+        txtp.Children.Add(QText(Str(t.ContainsKey("artiste") ? t["artiste"] : null), 11, "#E6FFFFFF"));
         Grid row = CoverRow(Str(t.ContainsKey("pochette") ? t["pochette"] : null), 36, txtp);
         row.Margin = new Thickness(0, 0, 0, 6);
         q.Children.Add(row);
@@ -2485,7 +2426,7 @@ namespace Island {
         if (pd == null || lists.Children.Count == 5) continue;
         string nom = Str(pd.ContainsKey("nom") ? pd["nom"] : null), uri = Str(pd.ContainsKey("uri") ? pd["uri"] : null);
         if (uri.Length == 0) continue;
-        Border chip = new Border(); chip.CornerRadius = new CornerRadius(6); chip.Padding = new Thickness(5, 5, 10, 5); chip.Margin = new Thickness(0, 0, 0, 4);
+        Border chip = new Border(); chip.CornerRadius = new CornerRadius(14); chip.Padding = new Thickness(5, 5, 10, 5); chip.Margin = new Thickness(0, 0, 0, 4);
         chip.Background = Br("#16FFFFFF"); chip.Cursor = Cursors.Hand;
         chip.Child = CoverRow(Str(pd.ContainsKey("pochette") ? pd["pochette"] : null), 32, QText(nom, 12.5, "#FFFFFF"));
         chip.MouseLeftButtonUp += delegate(object o2, MouseButtonEventArgs ev) {
@@ -2493,7 +2434,7 @@ namespace Island {
           Dictionary<string, object> body = new Dictionary<string, object>();
           body["action"] = "playlist"; body["uri"] = uri; body["leger"] = true;
           PostNox("/api/musique", body, delegate(string rep) {
-            if (rep == null) ShowToast("\uEC4F", "La lecture n'a pas démarré", "", Rgb("#F07468"), -1, 2200);
+            if (rep == null) ShowToast("\uEC4F", "La lecture n'a pas démarré", "", Rgb("#FFB3A3"), -1, 2200);
             else { ShowToast("\uEC4F", nom, "", Rgb("#FFFFFF"), -1, 1800); queueAt = DateTime.MinValue; }
             Refresh();
           });
@@ -2503,9 +2444,6 @@ namespace Island {
       queueRev++; expKey = "";
       Refresh();
     }
-
-    // ---------------- Raccourcis Windows ----------------
-    void Run(string what) { System.Diagnostics.Process.Start(what); }
 
     // ---------------- notifications Windows (WhatsApp, Snapchat, Lien avec Windows…) ----------------
     List<object[]> notifWait = new List<object[]>();   // { notification, heure d'arrivée }
@@ -2520,7 +2458,7 @@ namespace Island {
       if (notifWait.Count > 3) {   // rafale : un seul résumé
         List<string> apps = new List<string>();
         foreach (object[] x in notifWait) { string a = Str(G((Hashtable)x[0], "app")); if (!apps.Contains(a)) apps.Add(a); }
-        ShowPeek(null, "", "#FFFFFF", "#2A2E33", "Notifications", notifWait.Count + " nouvelles notifications", string.Join(", ", apps.ToArray()), 4500, false);
+        ShowPeek(null, "", "#FFFFFF", "#36363D", "Notifications", notifWait.Count + " nouvelles notifications", string.Join(", ", apps.ToArray()), 4500, false);
         notifWait.Clear(); Refresh(); return;
       }
       Hashtable n = (Hashtable)notifWait[0][0];
@@ -2532,7 +2470,7 @@ namespace Island {
       if (title.Length == 0) title = app;
       if (title.Length > 60) title = title.Substring(0, 59).TrimEnd() + "…";
       if (body.Length > 90) body = body.Substring(0, 89).TrimEnd() + "…";
-      ShowPeek(G(n, "logo") as ImageSource, "", "#FFFFFF", "#2A2E33", sms ? app + " · survole pour répondre" : app, title, body, sms ? 7000 : 4500, false);
+      ShowPeek(G(n, "logo") as ImageSource, "", "#FFFFFF", "#36363D", sms ? app + " · survole pour répondre" : app, title, body, sms ? 7000 : 4500, false);
       peekIsSms = sms;
       Refresh();
     }
@@ -2556,7 +2494,7 @@ namespace Island {
       list.Children.Clear();
       if (notifHist.Count == 0) {
         TextBlock vide = new TextBlock(); vide.Text = "Aucune notification depuis le démarrage de la pilule.";
-        vide.FontSize = 12.5; vide.Foreground = Br("#A4A8AD"); vide.Margin = new Thickness(2, 6, 0, 6);
+        vide.FontSize = 12.5; vide.Foreground = Br("#B8B8C2"); vide.Margin = new Thickness(2, 6, 0, 6);
         list.Children.Add(vide);
       }
       int i = 0;
@@ -2566,20 +2504,20 @@ namespace Island {
         Grid row = new Grid(); row.Margin = new Thickness(0, 0, 0, 8);
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Border ic = new Border(); ic.Width = 28; ic.Height = 28; ic.CornerRadius = new CornerRadius(6); ic.Background = Br("#1FFFFFFF");
+        Border ic = new Border(); ic.Width = 28; ic.Height = 28; ic.CornerRadius = new CornerRadius(9); ic.Background = Br("#1FFFFFFF");
         ic.VerticalAlignment = VerticalAlignment.Top; ic.Margin = new Thickness(0, 1, 10, 0);
         if (logo != null) { Image im = new Image(); im.Source = logo; im.Width = 18; im.Height = 18; ic.Child = im; }
-        else { TextBlock g = new TextBlock(); g.Text = "\uEA8F"; g.FontFamily = new FontFamily("Segoe Fluent Icons"); g.FontSize = 13; g.Foreground = Br("#A4A8AD");
+        else { TextBlock g = new TextBlock(); g.Text = "\uEA8F"; g.FontFamily = new FontFamily("Segoe Fluent Icons"); g.FontSize = 13; g.Foreground = Br("#B8B8C2");
                g.HorizontalAlignment = HorizontalAlignment.Center; g.VerticalAlignment = VerticalAlignment.Center; ic.Child = g; }
         row.Children.Add(ic);
         StackPanel sp = new StackPanel(); Grid.SetColumn(sp, 1);
-        TextBlock head = new TextBlock(); head.FontSize = 11; head.Foreground = Br("#A4A8AD"); head.TextTrimming = TextTrimming.CharacterEllipsis;
+        TextBlock head = new TextBlock(); head.FontSize = 11; head.Foreground = Br("#B8B8C2"); head.TextTrimming = TextTrimming.CharacterEllipsis;
         head.Text = (app.Length > 0 ? app + " · " : "") + Ago(at);
         TextBlock t = new TextBlock(); t.FontSize = 12.5; t.FontWeight = FontWeights.SemiBold; t.TextTrimming = TextTrimming.CharacterEllipsis;
         t.Text = title.Length > 0 ? title : app;
         sp.Children.Add(head); sp.Children.Add(t);
         if (body.Length > 0) {
-          TextBlock b = new TextBlock(); b.FontSize = 12; b.Foreground = Br("#A4A8AD"); b.TextTrimming = TextTrimming.CharacterEllipsis;
+          TextBlock b = new TextBlock(); b.FontSize = 12; b.Foreground = Br("#B8B8C2"); b.TextTrimming = TextTrimming.CharacterEllipsis;
           b.Text = body.Replace("\r", " ").Replace("\n", " "); sp.Children.Add(b);
         }
         row.Children.Add(sp);
@@ -2645,7 +2583,7 @@ namespace Island {
       if (err.Length > 0) {
         if (likePending) { likePending = false; liked = !liked; LikeLook(liked, likeKnown); }
         Log("like : " + err);
-        if (err.Contains("connexion_spotify")) ShowPeek(null, "", "#FFFFFF", "#1E2124", "Spotify", "Likes pas encore autorisés", "Une commande à lancer une fois sur le serveur", 5000, false);
+        if (err.Contains("connexion_spotify")) ShowPeek(null, "", "#FFFFFF", "#24242A", "Spotify", "Likes pas encore autorisés", "Une commande à lancer une fois sur le serveur", 5000, false);
         else if (likeTries < 3) likeQueryAt = DateTime.Now.AddSeconds(3);
         return;
       }
@@ -2666,7 +2604,7 @@ namespace Island {
     void LikeLook(bool on, bool known) {
       TextBlock ico = E<TextBlock>("BLikeIco");
       ico.Text = on ? "" : "";
-      ico.Foreground = on ? Br("#FFFFFF") : Br("#A4A8AD");
+      ico.Foreground = on ? Br("#FFFFFF") : Br("#B8B8C2");
       ico.Opacity = known ? 1 : 0.4;
       E<Button>("BLike").ToolTip = on ? "Retirer des Titres likés" : "Ajouter aux Titres likés";
     }
@@ -2684,612 +2622,9 @@ namespace Island {
       Cmd(liked ? "like:1" : "like:0");
     }
 
-    // ---------- « Maintenant », « Que faire ici ? », téléchargements, aide à l'écriture (v4.39) ----------
-    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
-    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Win.RECT r);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
-    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
-    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
-    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
-    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
-    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
-    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
-    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
-    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
-
-    TextBox helpInput; TextBlock helpPh; bool sideTyping;
-    // pour écrire dans le panneau, il doit pouvoir prendre le clavier (sinon il ne vole jamais le focus)
-    void SideTyping(bool on) {
-      if (on == sideTyping || sideHwnd == IntPtr.Zero) return;
-      sideTyping = on;
-      Win.NoActivate(sideHwnd, !on);
-      if (on) { side.Activate(); helpInput.Focus(); }
-      else Keyboard.ClearFocus();
-    }
-    Border nowRow, helpBtn, dlCard; TextBlock nowText, nowSub, helpSub, dlName, dlKind; WrapPanel nowChips, dlChips; TextBlock dlLabel;
-    IntPtr fgAtOpen = IntPtr.Zero; string fgTitle = "";
-    bool copyMode; DateTime ignoreClipUntil = DateTime.MinValue;
-    System.IO.FileSystemWatcher dlWatch; string dlPending = "", dlShown = ""; DateTime dlPendingAt = DateTime.MinValue, dlShownAt = DateTime.MinValue;
-    string nowKey = "";
-
-    void BuildSideExtras(StackPanel col) {
-      // ligne « Maintenant » (prochain rendez-vous), sous l'en-tête
-      nowRow = new Border(); nowRow.CornerRadius = new CornerRadius(6); nowRow.Background = Br("#14FFFFFF"); nowRow.Padding = new Thickness(12, 9, 12, 9);
-      nowRow.Margin = new Thickness(0, 0, 0, 12); nowRow.Visibility = Visibility.Collapsed;
-      StackPanel ns = new StackPanel(); nowRow.Child = ns;
-      nowText = new TextBlock(); nowText.FontSize = 13; nowText.FontFamily = new FontFamily("Segoe UI Variable Text Semibold, Segoe UI Semibold"); nowText.TextTrimming = TextTrimming.CharacterEllipsis;
-      nowSub = new TextBlock(); nowSub.FontSize = 11.5; nowSub.Foreground = Br("#A4A8AD"); nowSub.TextTrimming = TextTrimming.CharacterEllipsis; nowSub.Margin = new Thickness(0, 1, 0, 0);
-      nowChips = new WrapPanel(); nowChips.Margin = new Thickness(0, 8, 0, -6); nowChips.Visibility = Visibility.Collapsed;
-      ns.Children.Add(nowText); ns.Children.Add(nowSub); ns.Children.Add(nowChips);
-      col.Children.Insert(1, nowRow);
-    }
-    void BuildHelpButton(StackPanel col) {
-      // « Que faire ici ? » : Nox regarde la fenêtre ouverte et explique
-      helpBtn = new Border(); helpBtn.CornerRadius = new CornerRadius(6); helpBtn.Background = Br("#14FFFFFF"); helpBtn.Padding = new Thickness(12, 10, 12, 10);
-      helpBtn.Margin = new Thickness(0, 10, 0, 0);
-      DockPanel hd = new DockPanel(); helpBtn.Child = hd; hd.Cursor = Cursors.Hand; hd.Background = Brushes.Transparent;
-      Border hi = new Border(); hi.Width = 30; hi.Height = 30; hi.CornerRadius = new CornerRadius(6); hi.Background = Br("#1FFFFFFF"); hi.Margin = new Thickness(0, 0, 10, 0);
-      TextBlock hg = new TextBlock(); hg.Text = ""; hg.FontFamily = new FontFamily("Segoe Fluent Icons"); hg.FontSize = 14;
-      hg.HorizontalAlignment = HorizontalAlignment.Center; hg.VerticalAlignment = VerticalAlignment.Center; hi.Child = hg;
-      DockPanel.SetDock(hi, Dock.Left); hd.Children.Add(hi);
-      StackPanel ht = new StackPanel(); ht.VerticalAlignment = VerticalAlignment.Center;
-      TextBlock h1 = new TextBlock(); h1.Text = "Que faire ici ?"; h1.FontSize = 13; h1.FontFamily = new FontFamily("Segoe UI Variable Text Semibold, Segoe UI Semibold");
-      helpSub = new TextBlock(); helpSub.FontSize = 11; helpSub.Foreground = Br("#A4A8AD"); helpSub.TextTrimming = TextTrimming.CharacterEllipsis;
-      ht.Children.Add(h1); ht.Children.Add(helpSub); hd.Children.Add(ht);
-      helpBtn.MouseEnter += delegate { helpBtn.Background = Br("#22FFFFFF"); };
-      helpBtn.MouseLeave += delegate { helpBtn.Background = Br("#14FFFFFF"); };
-      hd.MouseLeftButtonUp += delegate { Safe("que faire ici", ExplainWindow); };
-      // consigne facultative : « regroupe ces documents et prépare la réponse »
-      Border ib = new Border(); ib.CornerRadius = new CornerRadius(6); ib.Background = Br("#1AFFFFFF"); ib.Margin = new Thickness(0, 9, 0, 0);
-      ib.Padding = new Thickness(10, 0, 2, 0); ib.Height = 32;
-      DockPanel idp = new DockPanel(); ib.Child = idp;
-      Button go = new Button(); go.Style = (Style)win.FindResource("IconBtn"); go.Padding = new Thickness(6);
-      TextBlock gt = new TextBlock(); gt.Text = "\uE724"; gt.FontFamily = new FontFamily("Segoe Fluent Icons"); gt.FontSize = 12; go.Content = gt;
-      go.Click += delegate { Safe("que faire ici", ExplainWindow); };
-      DockPanel.SetDock(go, Dock.Right); idp.Children.Add(go);
-      Grid ig = new Grid(); ig.VerticalAlignment = VerticalAlignment.Center;
-      helpPh = new TextBlock(); helpPh.Text = "Ta consigne (facultatif) : « prépare la réponse avec les documents »"; helpPh.FontSize = 11.5;
-      helpPh.Foreground = Br("#A4A8AD"); helpPh.IsHitTestVisible = false; helpPh.TextTrimming = TextTrimming.CharacterEllipsis;
-      helpInput = new TextBox(); helpInput.Background = Brushes.Transparent; helpInput.BorderThickness = new Thickness(0); helpInput.Foreground = Brushes.White;
-      helpInput.CaretBrush = Brushes.White; helpInput.FontSize = 12; helpInput.Padding = new Thickness(-2, 0, 0, 0);
-      helpInput.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
-      helpInput.TextChanged += delegate { helpPh.Visibility = helpInput.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; };
-      helpInput.PreviewMouseLeftButtonDown += delegate { SideTyping(true); };
-      helpInput.KeyDown += delegate(object o, KeyEventArgs ev) {
-        if (ev.Key == Key.Enter) { ev.Handled = true; Safe("que faire ici", ExplainWindow); }
-        else if (ev.Key == Key.Escape) { ev.Handled = true; SideTyping(false); }
-      };
-      helpInput.LostKeyboardFocus += delegate { SideTyping(false); };
-      ig.Children.Add(helpPh); ig.Children.Add(helpInput);
-      idp.Children.Add(ig);
-      StackPanel hwrap = new StackPanel();
-      helpBtn.Child = null; hwrap.Children.Add(hd); hwrap.Children.Add(ib); helpBtn.Child = hwrap;
-      col.Children.Add(helpBtn);
-    }
-    void BuildDownloadCard(StackPanel col) {
-      dlLabel = SideLabel("Téléchargé"); dlLabel.Visibility = Visibility.Collapsed;
-      col.Children.Add(dlLabel);
-      dlCard = new Border(); dlCard.CornerRadius = new CornerRadius(6); dlCard.Background = Br("#14FFFFFF"); dlCard.Padding = new Thickness(12); dlCard.Visibility = Visibility.Collapsed;
-      StackPanel dc = new StackPanel(); dlCard.Child = dc;
-      DockPanel dr = new DockPanel();
-      Border di = new Border(); di.Width = 36; di.Height = 36; di.CornerRadius = new CornerRadius(6); di.Background = Br("#1FFFFFFF"); di.Margin = new Thickness(0, 0, 10, 0);
-      TextBlock dg = new TextBlock(); dg.Text = ""; dg.FontFamily = new FontFamily("Segoe Fluent Icons"); dg.FontSize = 15;
-      dg.HorizontalAlignment = HorizontalAlignment.Center; dg.VerticalAlignment = VerticalAlignment.Center; di.Child = dg;
-      DockPanel.SetDock(di, Dock.Left); dr.Children.Add(di);
-      StackPanel dt = new StackPanel(); dt.VerticalAlignment = VerticalAlignment.Center;
-      dlKind = new TextBlock(); dlKind.FontSize = 11; dlKind.Foreground = Br("#A4A8AD");
-      dlName = new TextBlock(); dlName.FontSize = 12.5; dlName.TextTrimming = TextTrimming.CharacterEllipsis;
-      dt.Children.Add(dlKind); dt.Children.Add(dlName); dr.Children.Add(dt);
-      dc.Children.Add(dr);
-      dlChips = new WrapPanel(); dlChips.Margin = new Thickness(0, 10, 0, -6);
-      dc.Children.Add(dlChips);
-      col.Children.Add(dlCard);
-    }
-
-    // ---- fenêtre au premier plan ----
-    void NoteForeground() {
-      IntPtr h = GetForegroundWindow();
-      fgAtOpen = IntPtr.Zero; fgTitle = "";
-      if (h == IntPtr.Zero || h == hwnd || h == sideHwnd || IsIconic(h)) return;
-      System.Text.StringBuilder sb = new System.Text.StringBuilder(256);
-      GetClassName(h, sb, 256);
-      string c = sb.ToString();
-      if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return;
-      sb.Clear(); GetWindowText(h, sb, 256);
-      fgAtOpen = h; fgTitle = sb.ToString().Trim();
-    }
-    BitmapSource CaptureWindow(IntPtr h) {
-      Win.RECT r;
-      if (!GetWindowRect(h, out r)) return null;
-      int w = r.R - r.L, hh = r.B - r.T;
-      if (w < 60 || hh < 60) return null;
-      IntPtr sdc = GetDC(IntPtr.Zero);
-      IntPtr mdc = CreateCompatibleDC(sdc);
-      IntPtr bmp = CreateCompatibleBitmap(sdc, w, hh);
-      IntPtr old = SelectObject(mdc, bmp);
-      try {
-        if (!PrintWindow(h, mdc, 2)) return null;   // 2 = tout le contenu, même caché sous une autre fenêtre
-        BitmapSource src = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(bmp, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-        src.Freeze();
-        return src;
-      } finally { SelectObject(mdc, old); DeleteObject(bmp); DeleteDC(mdc); ReleaseDC(IntPtr.Zero, sdc); }
-    }
-    void ExplainWindow() {
-      if (fgAtOpen == IntPtr.Zero) { ShowReply("Aucune fenêtre", "Ouvre la fenêtre à expliquer, puis reviens sur le panneau.", null); return; }
-      BitmapSource shot = CaptureWindow(fgAtOpen);
-      if (shot == null) { ShowReply("Capture impossible", "Cette fenêtre ne se laisse pas capturer. Essaie une capture avec Win+Maj+S.", null); return; }
-      string path = SaveJpeg(shot, "nox_fenetre.jpg");
-      string consigne = helpInput == null ? "" : helpInput.Text.Trim();
-      Log("que faire ici : capture envoyée" + (consigne.Length > 0 ? " avec consigne" : ""));   // jamais le titre ni le contenu
-      SendFile(path, consigne.Length > 0
-        ? "Voici une capture de la fenêtre que j'ai sous les yeux. Ma demande : " + consigne
-        : "Voici une capture de la fenêtre que j'ai sous les yeux. Explique-moi simplement ce que je vois et dis-moi ce que je dois faire, étape par étape si besoin.");
-      if (helpInput != null) helpInput.Text = "";
-      SideTyping(false);
-    }
-
-    // ---- « Maintenant » : prochain rendez-vous (aujourd'hui ou dans les 18 h) ----
-    void UpdateNow() {
-      DateTime now = DateTime.Now, best = DateTime.MaxValue, bestEnd = DateTime.MinValue;
-      Hashtable pick = null; bool running = false;
-      foreach (Hashtable d in week) {
-        string date = Str(G(d, "date"));
-        foreach (Hashtable ev in EventsOf(d)) {
-          if (Bool(G(ev, "journee"))) continue;
-          DateTime st, en;
-          if (!DateTime.TryParseExact(date + " " + Str(G(ev, "debut")), "yyyy-MM-dd HH:mm", null, System.Globalization.DateTimeStyles.None, out st)) continue;
-          if (!DateTime.TryParseExact(date + " " + Str(G(ev, "fin")), "yyyy-MM-dd HH:mm", null, System.Globalization.DateTimeStyles.None, out en)) en = st.AddHours(1);
-          if (en <= now || (st - now).TotalHours > 18) continue;
-          bool run = st <= now;
-          if (pick == null || (run && !running) || (run == running && st < best)) { pick = ev; best = st; bestEnd = en; running = run; }
-        }
-      }
-      if (pick == null) { nowRow.Visibility = Visibility.Collapsed; nowKey = ""; return; }
-      string titre = Str(G(pick, "titre")), lieu = Str(G(pick, "lieu")), debut = Str(G(pick, "debut"));
-      TimeSpan left = best - now;
-      string when = running ? "En cours" : left.TotalMinutes < 1 ? "Maintenant" : left.TotalMinutes < 60 ? string.Format("Dans {0} min", (int)Math.Ceiling(left.TotalMinutes))
-        : string.Format("Dans {0} h {1:00}", (int)left.TotalHours, left.Minutes);
-      if (!running && best.Date > now.Date) when = "Demain " + best.ToString("HH:mm");
-      nowText.Text = when + " · " + titre;
-      nowSub.Text = (running ? "jusqu'à " + bestEnd.ToString("HH:mm") : best.ToString("HH:mm")) + (lieu.Length > 0 ? "  ·  " + lieu : "");
-      nowRow.Visibility = Visibility.Visible;
-      string key = titre + "|" + debut + "|" + lieu + "|" + running;
-      if (key == nowKey) return;
-      nowKey = key;
-      nowChips.Children.Clear();
-      if (lieu.Length > 0 && !running) {
-        string q = "Mon rendez-vous « " + titre + " » est à " + debut + (best.Date > now.Date ? " demain" : "") + ", à cette adresse : " + lieu + ". Combien de temps de trajet, et à quelle heure dois-je partir ?";
-        nowChips.Children.Add(SideChip("Quand partir ?", true, delegate { Safe("trajet", delegate { SideAct(q); }); }));
-      }
-      nowChips.Visibility = nowChips.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    // ---- nouveaux fichiers dans Téléchargements ----
-    void StartDownloads() {
-      string dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-      if (!System.IO.Directory.Exists(dir)) { Log("téléchargements : dossier introuvable"); return; }
-      dlWatch = new System.IO.FileSystemWatcher(dir);
-      dlWatch.IncludeSubdirectories = false;
-      dlWatch.NotifyFilter = System.IO.NotifyFilters.FileName;
-      dlWatch.Created += OnDownload; dlWatch.Renamed += OnDownload;
-      dlWatch.EnableRaisingEvents = true;
-    }
-    void OnDownload(object o, System.IO.FileSystemEventArgs e) {
-      string p = e.FullPath;
-      if (Array.IndexOf(DropTypes, System.IO.Path.GetExtension(p).ToLowerInvariant()) < 0) return;
-      win.Dispatcher.BeginInvoke(new Action(delegate { dlPending = p; dlPendingAt = DateTime.Now; }));
-    }
-    void CheckDownload() {
-      if (dlPending.Length > 0 && (DateTime.Now - dlPendingAt).TotalSeconds >= 1.5) {
-        string p = dlPending;
-        bool ready = false;
-        try {
-          if (System.IO.File.Exists(p)) {
-            using (System.IO.FileStream fs = new System.IO.FileStream(p, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read)) { ready = fs.Length > 0; }
-          } else dlPending = "";
-        } catch { }
-        if (ready) { dlPending = ""; ShowDownload(p); }
-        else if ((DateTime.Now - dlPendingAt).TotalSeconds > 120) dlPending = "";
-      }
-      if (dlShown.Length > 0 && (DateTime.Now - dlShownAt).TotalMinutes > 30) HideDownload();
-    }
-    void ShowDownload(string p) {
-      dlShown = p; dlShownAt = DateTime.Now;
-      bool pdf = System.IO.Path.GetExtension(p).ToLowerInvariant() == ".pdf";
-      dlKind.Text = (pdf ? "PDF" : "Image") + " téléchargé à " + DateTime.Now.ToString("HH:mm") + " · le classer ?";
-      dlName.Text = System.IO.Path.GetFileName(p);
-      dlChips.Children.Clear();
-      dlChips.Children.Add(SideChip("Ranger avec Nox", true, delegate { Safe("téléchargement", delegate { HideDownload(); SendFile(p, ""); }); }));
-      if (pdf) dlChips.Children.Add(SideChip("Résumer", false, delegate { Safe("téléchargement", delegate { HideDownload(); SendFile(p, "Résume ce document en quelques lignes : de quoi il s'agit, ce qu'on attend de moi et avant quand."); }); }));
-      dlChips.Children.Add(SideChip("Ignorer", false, delegate { HideDownload(); }));
-      dlLabel.Visibility = Visibility.Visible; dlCard.Visibility = Visibility.Visible;
-      Log("téléchargements : nouveau " + (pdf ? "PDF" : "fichier image"));
-      PulseHandle();
-    }
-    void HideDownload() { dlShown = ""; dlLabel.Visibility = Visibility.Collapsed; dlCard.Visibility = Visibility.Collapsed; }
-    void PulseHandle() {
-      if (sideOpen) return;
-      sideHandle.BeginAnimation(FrameworkElement.WidthProperty, null);
-      DoubleAnimation w = new DoubleAnimation(4, 6, TimeSpan.FromMilliseconds(320)); w.AutoReverse = true;
-      sideHandle.BeginAnimation(FrameworkElement.WidthProperty, w);
-    }
-
-    // ---- aide à l'écriture : la réponse se copie en un clic ----
-    static bool LooksEnglish(string t) {
-      int n = System.Text.RegularExpressions.Regex.Matches(" " + t.ToLowerInvariant() + " ", @"\b(the|and|you|your|is|are|to|of|for|with|this|that|have|will|please|thanks)\b").Count;
-      int fr = System.Text.RegularExpressions.Regex.Matches(" " + t.ToLowerInvariant() + " ", @"\b(le|la|les|et|vous|tu|est|pour|avec|une|des|merci|bonjour|je)\b").Count;
-      return n >= 2 && n > fr;
-    }
-    void AddWritingChips(List<string[]> ch, string t) {
-      string body = t.Length > 3500 ? t.Substring(0, 3500) : t;
-      const string only = " Réponds seulement avec le texte final, sans guillemets ni commentaire : « ";
-      ch.Add(new[] { "Corriger", "write:Corrige l'orthographe, la grammaire et la ponctuation de ce texte sans changer le ton ni le style." + only + body + " »" });
-      ch.Add(new[] { "Reformuler", "write:Reformule ce texte pour qu'il soit plus clair et plus fluide, en gardant le même ton et à peu près la même longueur." + only + body + " »" });
-      if (LooksEnglish(t)) ch.Add(new[] { "Traduire en français", "write:Traduis ce texte en français naturel." + only + body + " »" });
-      else ch.Add(new[] { "Traduire en anglais", "write:Traduis ce texte en anglais naturel." + only + body + " »" });
-    }
-    static string CleanCopy(string t) {
-      t = (t ?? "").Replace("**", "").Trim();
-      if (t.StartsWith("«") && t.EndsWith("»") && t.Length > 2) t = t.Substring(1, t.Length - 2).Trim();
-      if (t.StartsWith("\"") && t.EndsWith("\"") && t.Length > 2) t = t.Substring(1, t.Length - 2).Trim();
-      return t;
-    }
-
-    // ================= Panneau latéral (bord droit de l'écran) =================
-    // Tout ce qui arrive sur le PC (fichier déposé, presse-papiers) devient une action Nox en un clic.
-    // Rien n'est envoyé sans clic ; le presse-papiers est analysé ici, sur le PC, et jamais écrit dans le journal.
-    [DllImport("user32.dll")] static extern bool AddClipboardFormatListener(IntPtr h);
-    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
-    const double SideW = 330;
-    Window side; IntPtr sideHwnd = IntPtr.Zero;
-    Border sidePanel, sideHandle, sideGrab, clipCard, replyCard, clipIconBox;
-    TranslateTransform sideT; ScaleTransform dropScale;
-    Rectangle dropRect; TextBlock dropIcon, dropTitle, dropSub, sideState, clipKindTb, clipTextTb, clipGlyph, clipEmpty, replyHead, replyText;
-    Image clipImg; WrapPanel clipChips, replyBtns;
-    GradientStop rimStop, glowStop;
-    bool sideOpen, sideDragOver, sideModal, sideWaiting;
-    DateTime edgeSince = DateTime.MinValue, sideLeftAt = DateTime.MinValue, sideDragAt = DateTime.MinValue, waitSince = DateTime.MinValue, clipAt = DateTime.MinValue;
-    string waitAfterId = "", replyKey = "";
-    BitmapSource clipBitmap; DispatcherTimer clipTimer;
-    Color sideAccent = Colors.Transparent;
-    DateTime autoHoldUntil = DateTime.MinValue;
-    DateTime farAt = DateTime.MinValue;   // dernier moment où le curseur était loin du bord, bouton appuyé
-
-    void BuildSide() {
-      side = new Window();
-      side.WindowStyle = WindowStyle.None; side.AllowsTransparency = true; side.Background = Brushes.Transparent;
-      side.Topmost = true; side.ShowInTaskbar = false; side.ShowActivated = false; side.ResizeMode = ResizeMode.NoResize;
-      side.Title = "Nox - panneau"; side.Foreground = Brushes.White;
-      side.FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
-      Grid root = new Grid();
-      side.Content = root;
-
-      // poignée discrète collée au bord (zone de survol et de dépôt un peu plus large qu'elle)
-      sideGrab = new Border(); sideGrab.Width = 14; sideGrab.Height = 150; sideGrab.Background = Brushes.Transparent;
-      sideGrab.HorizontalAlignment = HorizontalAlignment.Right; sideGrab.VerticalAlignment = VerticalAlignment.Center;
-      sideHandle = new Border(); sideHandle.Width = 4; sideHandle.Height = 56; sideHandle.CornerRadius = new CornerRadius(2);
-      sideHandle.Background = Br("#59FFFFFF"); sideHandle.HorizontalAlignment = HorizontalAlignment.Right; sideHandle.VerticalAlignment = VerticalAlignment.Center;
-      sideHandle.Margin = new Thickness(0, 0, 3, 0);
-      sideGrab.Child = sideHandle;
-      sideHandle.MouseEnter += delegate { if (!sideOpen && !hiddenFs) SideShow(true); };
-      root.Children.Add(sideGrab);
-
-      // le panneau : noir, collé au bord comme la pilule l'est au haut de l'écran
-      sidePanel = new Border();
-      sidePanel.Width = 320; sidePanel.HorizontalAlignment = HorizontalAlignment.Right; sidePanel.VerticalAlignment = VerticalAlignment.Center;
-      sidePanel.CornerRadius = new CornerRadius(12, 0, 0, 12);
-      LinearGradientBrush bg = new LinearGradientBrush(); bg.StartPoint = new Point(0, 0); bg.EndPoint = new Point(0.6, 1);
-      glowStop = new GradientStop(Color.FromArgb(0x26, 0x7A, 0x90, 0xF2), 0);
-      bg.GradientStops.Add(glowStop); bg.GradientStops.Add(new GradientStop(Color.FromRgb(0, 0, 0), 0.55));
-      sidePanel.Background = bg;
-      LinearGradientBrush rim = new LinearGradientBrush(); rim.StartPoint = new Point(0, 0); rim.EndPoint = new Point(1, 1);
-      rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x38, 255, 255, 255), 0));
-      rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x0A, 255, 255, 255), 0.4));
-      rimStop = new GradientStop(Color.FromArgb(0x50, 0x7A, 0x90, 0xF2), 1);
-      rim.GradientStops.Add(rimStop);
-      sidePanel.BorderBrush = rim; sidePanel.BorderThickness = new Thickness(1, 1, 0, 1);
-      sidePanel.Padding = new Thickness(18, 16, 18, 18);
-      sideT = new TranslateTransform(SideW + 20, 0); sidePanel.RenderTransform = sideT;
-      sidePanel.Opacity = 0; sidePanel.IsHitTestVisible = false;
-      root.Children.Add(sidePanel);
-
-      StackPanel col = new StackPanel();
-      sidePanel.Child = col;
-
-      // en-tête
-      DockPanel head = new DockPanel(); head.Margin = new Thickness(2, 0, 0, 12);
-      sideState = new TextBlock(); sideState.FontSize = 11.5; sideState.Foreground = Br("#A4A8AD"); sideState.VerticalAlignment = VerticalAlignment.Center;
-      DockPanel.SetDock(sideState, Dock.Right); head.Children.Add(sideState);
-      TextBlock ttl = new TextBlock(); ttl.Text = "Nox"; ttl.FontSize = 16; ttl.FontFamily = new FontFamily("Segoe UI Variable Display Semibold, Segoe UI Semibold");
-      head.Children.Add(ttl);
-      col.Children.Add(head);
-
-      // zone de dépôt
-      Grid dz = new Grid(); dz.Height = 104; dz.Cursor = Cursors.Hand; dz.Background = Brushes.Transparent;
-      dropScale = new ScaleTransform(1, 1); dz.RenderTransform = dropScale; dz.RenderTransformOrigin = new Point(0.5, 0.5);
-      dropRect = new Rectangle(); dropRect.RadiusX = 18; dropRect.RadiusY = 18; dropRect.StrokeThickness = 1.2;
-      dropRect.StrokeDashArray = new DoubleCollection(new double[] { 4, 3 }); dropRect.Stroke = Br("#40FFFFFF"); dropRect.Fill = Br("#0DFFFFFF");
-      dz.Children.Add(dropRect);
-      StackPanel dzs = new StackPanel(); dzs.VerticalAlignment = VerticalAlignment.Center; dzs.HorizontalAlignment = HorizontalAlignment.Center;
-      dropIcon = new TextBlock(); dropIcon.Text = ""; dropIcon.FontFamily = new FontFamily("Segoe Fluent Icons"); dropIcon.FontSize = 20;
-      dropIcon.HorizontalAlignment = HorizontalAlignment.Center; dropIcon.Foreground = Br("#A4A8AD");
-      dropTitle = new TextBlock(); dropTitle.Text = "Dépose un PDF ou une photo"; dropTitle.FontSize = 13; dropTitle.Margin = new Thickness(0, 7, 0, 0);
-      dropTitle.FontFamily = new FontFamily("Segoe UI Variable Text Semibold, Segoe UI Semibold"); dropTitle.HorizontalAlignment = HorizontalAlignment.Center;
-      dropSub = new TextBlock(); dropSub.Text = "Nox te propose où le ranger · ou clique ici"; dropSub.FontSize = 11; dropSub.Foreground = Br("#A4A8AD");
-      dropSub.HorizontalAlignment = HorizontalAlignment.Center; dropSub.Margin = new Thickness(0, 2, 0, 0);
-      dzs.Children.Add(dropIcon); dzs.Children.Add(dropTitle); dzs.Children.Add(dropSub);
-      dz.Children.Add(dzs);
-      dz.MouseEnter += delegate { if (!sideDragOver) dropRect.Fill = Br("#17FFFFFF"); };
-      dz.MouseLeave += delegate { if (!sideDragOver) dropRect.Fill = Br("#0DFFFFFF"); };
-      dz.MouseLeftButtonUp += delegate { Safe("choisir un fichier", PickFile); };
-      col.Children.Add(dz);
-      BuildHelpButton(col);
-
-      // presse-papiers
-      col.Children.Add(SideLabel("Presse-papiers"));
-      clipCard = new Border(); clipCard.CornerRadius = new CornerRadius(6); clipCard.Background = Br("#14FFFFFF"); clipCard.Padding = new Thickness(12);
-      StackPanel cc = new StackPanel(); clipCard.Child = cc;
-      clipEmpty = new TextBlock(); clipEmpty.TextWrapping = TextWrapping.Wrap; clipEmpty.FontSize = 11.5; clipEmpty.Foreground = Br("#A4A8AD"); clipEmpty.LineHeight = 16;
-      clipEmpty.Text = "Copie un numéro de suivi, une adresse, un lien, une date, un fichier, ou fais une capture (Win+Maj+S) : Nox te propose quoi en faire.";
-      cc.Children.Add(clipEmpty);
-      DockPanel crow = new DockPanel(); crow.Visibility = Visibility.Collapsed; crow.Tag = "row";
-      clipIconBox = new Border(); clipIconBox.Width = 36; clipIconBox.Height = 36; clipIconBox.CornerRadius = new CornerRadius(6); clipIconBox.Background = Br("#1FFFFFFF");
-      clipIconBox.VerticalAlignment = VerticalAlignment.Top; clipIconBox.Margin = new Thickness(0, 0, 10, 0);
-      Grid ib = new Grid(); clipIconBox.Child = ib;
-      clipGlyph = new TextBlock(); clipGlyph.FontFamily = new FontFamily("Segoe Fluent Icons"); clipGlyph.FontSize = 15;
-      clipGlyph.HorizontalAlignment = HorizontalAlignment.Center; clipGlyph.VerticalAlignment = VerticalAlignment.Center;
-      clipImg = new Image(); clipImg.Stretch = Stretch.UniformToFill; clipImg.Clip = new RectangleGeometry(new Rect(0, 0, 36, 36), 10, 10);
-      ib.Children.Add(clipGlyph); ib.Children.Add(clipImg);
-      DockPanel.SetDock(clipIconBox, Dock.Left); crow.Children.Add(clipIconBox);
-      StackPanel ct = new StackPanel();
-      clipKindTb = new TextBlock(); clipKindTb.FontSize = 11; clipKindTb.Foreground = Br("#A4A8AD");
-      clipTextTb = new TextBlock(); clipTextTb.FontSize = 12.5; clipTextTb.TextWrapping = TextWrapping.Wrap; clipTextTb.TextTrimming = TextTrimming.CharacterEllipsis;
-      clipTextTb.MaxHeight = 36; clipTextTb.Margin = new Thickness(0, 1, 0, 0);
-      ct.Children.Add(clipKindTb); ct.Children.Add(clipTextTb);
-      crow.Children.Add(ct);
-      cc.Children.Add(crow);
-      clipChips = new WrapPanel(); clipChips.Margin = new Thickness(0, 10, 0, -6); clipChips.Visibility = Visibility.Collapsed;
-      cc.Children.Add(clipChips);
-      col.Children.Add(clipCard);
-      BuildDownloadCard(col);
-      BuildSideExtras(col);
-
-      // réponse de Nox (apparaît après une action)
-      replyCard = new Border(); replyCard.CornerRadius = new CornerRadius(6); replyCard.Background = Br("#1AFFFFFF"); replyCard.Padding = new Thickness(12);
-      replyCard.Margin = new Thickness(0, 12, 0, 0); replyCard.Visibility = Visibility.Collapsed;
-      StackPanel rc = new StackPanel(); replyCard.Child = rc;
-      replyHead = new TextBlock(); replyHead.FontSize = 11; replyHead.Foreground = Br("#A4A8AD");
-      replyText = new TextBlock(); replyText.FontSize = 12.5; replyText.TextWrapping = TextWrapping.Wrap; replyText.TextTrimming = TextTrimming.CharacterEllipsis;
-      replyText.MaxHeight = 150; replyText.LineHeight = 17; replyText.Margin = new Thickness(0, 3, 0, 0);
-      replyBtns = new WrapPanel(); replyBtns.Margin = new Thickness(0, 10, 0, -6);
-      rc.Children.Add(replyHead); rc.Children.Add(replyText); rc.Children.Add(replyBtns);
-      col.Children.Add(replyCard);
-
-      // glisser-déposer
-      side.AllowDrop = true;
-      side.DragEnter += SideDrag; side.DragOver += SideDrag;
-      side.DragLeave += delegate { sideDragAt = DateTime.Now; DropLook(false); };
-      side.Drop += SideDrop;
-
-      side.SourceInitialized += delegate {
-        sideHwnd = new WindowInteropHelper(side).Handle;
-        Win.NoActivate(sideHwnd, true);
-        HwndSource src = HwndSource.FromHwnd(sideHwnd);
-        if (src != null) src.AddHook(SideProc);
-        if (!AddClipboardFormatListener(sideHwnd)) Log("panneau : presse-papiers non surveillé");
-      };
-      clipTimer = new DispatcherTimer(DispatcherPriority.Background, win.Dispatcher);
-      clipTimer.Interval = TimeSpan.FromMilliseconds(250);
-      clipTimer.Tick += delegate { clipTimer.Stop(); Safe("presse-papiers", ReadClip); };
-      PlaceSide();
-      side.Show();
-      Safe("téléchargements", StartDownloads);
-      Log("panneau latéral prêt");
-    }
-
-    TextBlock SideLabel(string t) {
-      TextBlock l = new TextBlock(); l.Text = t; l.FontSize = 11; l.Foreground = Br("#A4A8AD"); l.Margin = new Thickness(4, 16, 0, 6);
-      return l;
-    }
-    void PlaceSide() {
-      Rect wa = SystemParameters.WorkArea;
-      side.Width = SideW + 30; side.Height = wa.Height;
-      side.Left = wa.Right - side.Width; side.Top = wa.Top;
-    }
-    IntPtr SideProc(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) {
-      if (msg == 0x031D && clipTimer != null) { clipTimer.Stop(); clipTimer.Start(); }   // WM_CLIPBOARDUPDATE
-      return IntPtr.Zero;
-    }
-
-    void SideShow(bool on) {
-      if (side == null || on == sideOpen) return;
-      sideOpen = on;
-      if (on) {
-        Safe("fenêtre", NoteForeground);
-        helpSub.Text = fgTitle.Length > 0 ? "Nox explique : " + fgTitle : "Ouvre d'abord une fenêtre";
-        helpBtn.Opacity = fgAtOpen == IntPtr.Zero ? 0.5 : 1;
-        Safe("maintenant", UpdateNow);
-        Safe("panneau", SideRefresh);
-        sidePanel.IsHitTestVisible = true;
-        sideT.BeginAnimation(TranslateTransform.XProperty, null);
-        Anim(sideT, TranslateTransform.XProperty, 0, 460, 0, Back(0.22));
-        Anim(sidePanel, UIElement.OpacityProperty, 1, 180, 0, null);
-        Anim(sideHandle, UIElement.OpacityProperty, 0, 120, 0, null);
-        BlurEffect blur = new BlurEffect(); blur.Radius = 10; sidePanel.Effect = blur;
-        DoubleAnimation ba = new DoubleAnimation(0, TimeSpan.FromMilliseconds(320));
-        ba.Completed += delegate { if (sidePanel.Effect == blur) sidePanel.Effect = null; };
-        blur.BeginAnimation(BlurEffect.RadiusProperty, ba);
-      } else {
-        if (sideTyping) SideTyping(false);
-        sidePanel.IsHitTestVisible = false;
-        sidePanel.Effect = null;
-        Anim(sideT, TranslateTransform.XProperty, SideW + 20, 280, 0, new CubicEase { EasingMode = EasingMode.EaseIn });
-        Anim(sidePanel, UIElement.OpacityProperty, 0, 220, 60, null);
-        Anim(sideHandle, UIElement.OpacityProperty, 1, 200, 220, null);
-        sideLeftAt = DateTime.MinValue;
-      }
-    }
-
-    // appelé 10 fois par seconde par la boucle principale
-    void SideTick() {
-      if (side == null || sideHwnd == IntPtr.Zero) return;
-      DateTime now = DateTime.Now;
-      if (hiddenFs) { if (sideOpen) SideShow(false); edgeSince = DateTime.MinValue; side.Opacity = 0; return; }
-      side.Opacity = 1;
-      Win.POINT p; if (!GetCursorPos(out p)) return;
-      Point pt = new Point(p.X, p.Y);
-      PresentationSource ps = PresentationSource.FromVisual(side);
-      if (ps != null && ps.CompositionTarget != null) pt = ps.CompositionTarget.TransformFromDevice.Transform(pt);
-      Rect wa = SystemParameters.WorkArea;
-      bool button = (GetAsyncKeyState(0x01) & 0x8000) != 0;
-      if (!sideOpen) {
-        bool atEdge = pt.X >= SystemParameters.PrimaryScreenWidth - 2 && pt.Y > wa.Top + wa.Height * 0.15 && pt.Y < wa.Top + wa.Height * 0.85;
-        // fichier glissé vers le bord : on ouvre vite ; barre de défilement tenue au bord : on n'ouvre pas
-        if (button && pt.X < SystemParameters.PrimaryScreenWidth - 120) farAt = now;
-        bool dragIn = button && (now - farAt).TotalMilliseconds < 900;
-        if (!atEdge || (button && !dragIn)) edgeSince = DateTime.MinValue;
-        else if (edgeSince == DateTime.MinValue) edgeSince = now;
-        else if ((now - edgeSince).TotalMilliseconds >= (button ? 120 : 350)) { edgeSince = DateTime.MinValue; SideShow(true); }
-      } else {
-        Point tl = sidePanel.PointToScreen(new Point(0, 0)), br = sidePanel.PointToScreen(new Point(sidePanel.ActualWidth, sidePanel.ActualHeight));
-        bool inside = p.X >= tl.X - 30 && p.Y >= tl.Y - 30 && p.Y <= br.Y + 30;
-        if (inside) autoHoldUntil = DateTime.MinValue;   // la souris est venue : comportement normal
-        bool keep = inside || sideDragOver || sideModal || sideTyping || (now - sideDragAt).TotalMilliseconds < 700 || now < autoHoldUntil;
-        if (keep) sideLeftAt = DateTime.MinValue;
-        else if (sideLeftAt == DateTime.MinValue) sideLeftAt = now;
-        else if ((now - sideLeftAt).TotalMilliseconds > 450) SideShow(false);
-      }
-      if (tickN % 10 == 4) {
-        Rect cur = new Rect(side.Left, side.Top, side.Width, side.Height);
-        if (Math.Abs(cur.Right - wa.Right) > 1 || Math.Abs(cur.Height - wa.Height) > 1) PlaceSide();
-        Safe("panneau", SideRefresh);
-        Safe("téléchargements", CheckDownload);
-        if (sideOpen) Safe("maintenant", UpdateNow);
-      }
-      if ((sideOpen || sideWaiting) && replyCard.Visibility == Visibility.Visible) Safe("réponse", SideReply);
-    }
-
-    // couleurs, état de Nox, fraîcheur du presse-papiers
-    void SideRefresh() {
-      Color a = Playing() ? accent : Rgb("#7A90F2");
-      if (a != sideAccent) {
-        sideAccent = a;
-        rimStop.Color = Color.FromArgb(0x55, a.R, a.G, a.B);
-        glowStop.Color = Color.FromArgb(0x2A, a.R, a.G, a.B);
-      }
-      bool fresh = (clipAt != DateTime.MinValue && (DateTime.Now - clipAt).TotalMinutes < 15) || dlShown.Length > 0;
-      if (clipAt != DateTime.MinValue && (DateTime.Now - clipAt).TotalMinutes >= 15) ClearClip();
-      // couleur de l'album adoucie (mêlée de gris, à demi transparente) : un indice, pas un néon
-      Color m = Color.FromArgb(0x9C, (byte)(a.R * 0.4 + 0xA0 * 0.6), (byte)(a.G * 0.4 + 0xA0 * 0.6), (byte)(a.B * 0.4 + 0xA0 * 0.6));
-      sideHandle.Background = fresh ? Br(m) : Br("#59FFFFFF");
-      Hashtable n = G(sync, "nox") as Hashtable;
-      bool ok = n != null && Bool(G(n, "ok"));
-      sideState.Text = ok ? (Bool(G(n, "occupe")) || Bool(G(n, "busy")) ? "au travail" : "en ligne") : "injoignable";
-      sideState.Foreground = ok ? Br("#A4A8AD") : Br("#F07468");
-    }
-    bool NoxReady() {
-      Hashtable n = G(sync, "nox") as Hashtable;
-      if (n != null && Bool(G(n, "ok"))) return true;
-      ShowReply("Nox est injoignable", "Vérifie que Tailscale est lancé, puis réessaie.", null);
-      return false;
-    }
-
-    // ---------- dépôt de fichier ----------
-    void SideDrag(object o, DragEventArgs e) {
-      e.Handled = true;
-      if (!e.Data.GetDataPresent(DataFormats.FileDrop)) { e.Effects = DragDropEffects.None; return; }
-      e.Effects = DragDropEffects.Copy;
-      sideDragAt = DateTime.Now;
-      if (!sideOpen) SideShow(true);
-      DropLook(true);
-    }
-    void DropLook(bool on) {
-      if (on == sideDragOver) return;
-      sideDragOver = on;
-      Color a = sideAccent == Colors.Transparent ? Rgb("#7A90F2") : sideAccent;
-      dropRect.Stroke = on ? Br(a) : Br("#40FFFFFF");
-      dropRect.Fill = on ? Br(Color.FromArgb(0x26, a.R, a.G, a.B)) : Br("#0DFFFFFF");
-      dropTitle.Text = on ? "Lâche, Nox s'en occupe" : "Dépose un PDF ou une photo";
-      dropIcon.Foreground = on ? Br(a) : Br("#A4A8AD");
-      Anim(dropScale, ScaleTransform.ScaleXProperty, on ? 1.03 : 1, 260, 0, Back(0.5));
-      Anim(dropScale, ScaleTransform.ScaleYProperty, on ? 1.03 : 1, 260, 0, Back(0.5));
-    }
-    void SideDrop(object o, DragEventArgs e) {
-      e.Handled = true;
-      sideDragAt = DateTime.Now;
-      DropLook(false);
-      string[] files = e.Data.GetData(DataFormats.FileDrop) as string[];
-      if (files == null || files.Length == 0) return;
-      if (files.Length > 1) Log("panneau : seul le premier fichier est envoyé");
-      Safe("envoi de fichier", delegate { SendFile(files[0], ""); });
-    }
-    void PickFile() {
-      Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog();
-      dlg.Title = "Envoyer un document à Nox";
-      dlg.Filter = "PDF et photos|*.pdf;*.jpg;*.jpeg;*.png;*.webp;*.gif";
-      sideModal = true;
-      bool? res = null;
-      try { res = dlg.ShowDialog(); } finally { sideModal = false; sideLeftAt = DateTime.MinValue; }
-      if (res == true) SendFile(dlg.FileName, "");
-    }
-    // envoie le fichier à Nox (une photo trop lourde est réduite avant l'envoi)
-    void SendFile(string path, string caption) {
-      string ext = System.IO.Path.GetExtension(path).ToLowerInvariant(), name = System.IO.Path.GetFileName(path);
-      if (Array.IndexOf(DropTypes, ext) < 0) { ShowReply("Format non pris en charge", "Nox accepte les PDF et les photos.", null); return; }
-      long size = new System.IO.FileInfo(path).Length;
-      if (size > 4800000) {
-        if (ext == ".pdf" || ext == ".gif") { ShowReply("Fichier trop lourd", name + " dépasse 5 Mo.", null); return; }
-        BitmapImage bi = new BitmapImage();
-        bi.BeginInit(); bi.UriSource = new Uri(path); bi.DecodePixelWidth = 2400; bi.CacheOption = BitmapCacheOption.OnLoad; bi.EndInit();
-        path = SaveJpeg(bi, "nox_photo.jpg");
-      }
-      if (!NoxReady()) return;
-      if (caption.Length == 0) NoxCmd("file:" + path); else NoxCmd("filecap:" + caption + "\u001f" + path);
-      BeginWait(name);
-      DropSent(name);
-    }
-    // « Envoyé » dans la zone de dépôt (3 s), puis retour à l'état normal (4.69 : « Reçu » s'affichait avant la réponse de Nox)
-    DispatcherTimer dropTimer;
-    void DropSent(string name) {
-      dropIcon.Text = "\uE73E"; dropIcon.Foreground = Br("#45C083");
-      dropTitle.Text = "Envoyé à Nox"; dropSub.Text = name;
-      dropRect.Stroke = Br("#8045C083"); dropRect.Fill = Br("#1445C083");
-      if (dropTimer == null) {
-        dropTimer = new DispatcherTimer(DispatcherPriority.Background, win.Dispatcher); dropTimer.Interval = TimeSpan.FromSeconds(3);
-        dropTimer.Tick += delegate {
-          dropTimer.Stop();
-          dropIcon.Text = "\uE898"; dropIcon.Foreground = Br("#A4A8AD");
-          dropTitle.Text = "Dépose un PDF ou une photo"; dropSub.Text = "Nox te propose où le ranger · ou clique ici";
-          dropRect.Stroke = Br("#40FFFFFF"); dropRect.Fill = Br("#0DFFFFFF");
-        };
-      }
-      dropTimer.Stop(); dropTimer.Start();
-      if (!sideOpen) ShowToast("\uE73E", "Document envoyé à Nox", "", Rgb("#45C083"), -1, 2200);
-    }
-    string SaveJpeg(BitmapSource src, string fileName) {
-      BitmapSource b = src;
-      double max = Math.Max(b.PixelWidth, b.PixelHeight);
-      if (max > 2400) b = new TransformedBitmap(b, new ScaleTransform(2400 / max, 2400 / max));
-      if (b.Format != PixelFormats.Bgr24) b = new FormatConvertedBitmap(b, PixelFormats.Bgr24, null, 0);
-      JpegBitmapEncoder enc = new JpegBitmapEncoder(); enc.QualityLevel = 88;
-      enc.Frames.Add(BitmapFrame.Create(b));
-      string p = System.IO.Path.Combine(System.IO.Path.GetTempPath(), fileName);
-      using (System.IO.FileStream fs = new System.IO.FileStream(p, System.IO.FileMode.Create)) enc.Save(fs);
-      return p;
-    }
-
-    // ---------- presse-papiers ----------
-    string clipPhone;     // texte copié, en entier, pour « Vers le téléphone » (null : image ou fichier)
-    int phoneCopies;      // 4.70 : copies arrivées sur le téléphone, déjà annoncées
-    // 4.70 : presse-papiers commun. Un texte envoyé par le téléphone va dans celui du PC ; une copie vers le téléphone est confirmée.
+    // ---------------- presse-papiers commun ----------------
+    // 4.70 : un texte envoyé par le téléphone va dans le presse-papiers du PC (l'autre sens est parti avec le panneau de droite, 5.0)
     void PhoneCopy() {
-      int faites = (int)Num(G(sync, "copieFaite"));
-      if (faites != phoneCopies) {
-        phoneCopies = faites;
-        ShowPeek(null, "\uE73E", "#0F1115", "#45C083", "Presse-papiers", "Copié sur le téléphone", "", 3000, false);
-      }
       System.Collections.Concurrent.ConcurrentQueue<string> q = G(sync, "copies") as System.Collections.Concurrent.ConcurrentQueue<string>;
       string t = null, dernier = null;
       while (q != null && q.TryDequeue(out t)) dernier = t;
@@ -3299,312 +2634,8 @@ namespace Island {
         try { Clipboard.SetText(dernier); rate = null; break; } catch (Exception ex) { rate = ex; System.Threading.Thread.Sleep(40); }
       }
       if (rate != null) { Log("copie du téléphone : " + rate.Message); return; }
-      ShowPeek(null, "\uE8EA", "#0F1115", "#45C083", "Presse-papiers", "Copié depuis le téléphone", "Colle-le où tu veux (Ctrl+V)", 4000, false);
+      ShowPeek(null, "\uE8EA", "#1B1B1F", "#A9D6C2", "Presse-papiers", "Copié depuis le téléphone", "Colle-le où tu veux (Ctrl+V)", 4000, false);
       Log("presse-papiers : texte reçu du téléphone");   // jamais le contenu
-    }
-    void ReadClip() {
-      if (DateTime.Now < ignoreClipUntil) return;   // c'est nous qui venons de copier la réponse de Nox
-      System.Windows.IDataObject d = null;
-      for (int i = 0; i < 3 && d == null; i++) {
-        try { d = Clipboard.GetDataObject(); } catch { System.Threading.Thread.Sleep(40); }
-      }
-      if (d == null) return;
-      clipPhone = null;
-      // contenu marqué « privé » par les gestionnaires de mots de passe : on ne le regarde pas
-      if (d.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || d.GetDataPresent("Clipboard Viewer Ignore")) { ClearClip(); return; }
-      try {
-        if (d.GetDataPresent("CanIncludeInClipboardHistory")) {
-          System.IO.MemoryStream ms = d.GetData("CanIncludeInClipboardHistory") as System.IO.MemoryStream;
-          if (ms != null && ms.Length >= 4 && BitConverter.ToInt32(ms.ToArray(), 0) == 0) { ClearClip(); return; }
-        }
-      } catch { }
-      // fichier copié dans l'Explorateur
-      if (d.GetDataPresent(DataFormats.FileDrop)) {
-        string[] files = d.GetData(DataFormats.FileDrop) as string[];
-        if (files != null && files.Length > 0 && Array.IndexOf(DropTypes, System.IO.Path.GetExtension(files[0]).ToLowerInvariant()) >= 0) {
-          string f = files[0];
-          List<string[]> ch = new List<string[]>();
-          ch.Add(new[] { "Ranger avec Nox", "file:" + f });
-          if (System.IO.Path.GetExtension(f).ToLowerInvariant() == ".pdf") ch.Add(new[] { "Résumer", "filecap:Résume ce document en quelques lignes : de quoi il s'agit, ce qu'on attend de moi et avant quand.\u001f" + f });
-          else ch.Add(new[] { "Que dit cette image ?", "filecap:Que montre cette image ? Résume l'essentiel.\u001f" + f });
-          SetClip("Fichier copié", "", System.IO.Path.GetFileName(f), null, ch);
-        }
-        return;
-      }
-      // capture d'écran (Win+Maj+S) ou image copiée
-      if (d.GetDataPresent(DataFormats.Bitmap)) {
-        BitmapSource bmp = null;
-        try { bmp = Clipboard.GetImage(); } catch { }
-        if (bmp != null) {
-          bmp.Freeze();
-          clipBitmap = bmp;
-          List<string[]> ch = new List<string[]>();
-          ch.Add(new[] { "Ranger avec Nox", "img:" });
-          ch.Add(new[] { "Que dit cette image ?", "img:Que montre cette image ? Résume l'essentiel et dis-moi s'il y a quelque chose à faire." });
-          SetClip("Capture", "", string.Format("Image {0} × {1}", bmp.PixelWidth, bmp.PixelHeight), bmp, ch);
-        }
-        return;
-      }
-      string t = null;
-      try { t = d.GetData(DataFormats.UnicodeText) as string; } catch { }
-      if (t == null) return;
-      t = t.Trim();
-      if (t.Length < 3 || t.Length > 20000 || Sensitive(t)) { ClearClip(); return; }
-      clipPhone = t;
-      Suggest(t);
-    }
-
-    static readonly System.Text.RegularExpressions.RegexOptions RxOpt = System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant;
-    static bool Rx(string s, string pattern) { return System.Text.RegularExpressions.Regex.IsMatch(s, pattern, RxOpt); }
-    static bool Luhn(string digits) {
-      int sum = 0; bool alt = false;
-      for (int i = digits.Length - 1; i >= 0; i--) { int n = digits[i] - '0'; if (alt) { n *= 2; if (n > 9) n -= 9; } sum += n; alt = !alt; }
-      return sum % 10 == 0;
-    }
-    // données sensibles : jamais proposées à Nox
-    static bool Sensitive(string t) {
-      string c = t.Replace(" ", "").Replace("-", "");
-      if (Rx(c, @"^\d{13,19}$") && Luhn(c)) return true;                       // carte bancaire
-      if (Rx(c, @"^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$")) return true;                 // IBAN
-      if (Rx(t, @"^\d{4,8}$")) return true;                                      // code reçu par SMS
-      if (Rx(t, @"(mot de passe|password|passwd|\bmdp\b|api[_ -]?key|secret|token|-----BEGIN|\bsk-[a-z0-9])")) return true;
-      bool single = !Rx(t, @"\s");
-      if (single && t.Length >= 8 && t.Length <= 100 && !Rx(t, @"^https?://") && Rx(t, "[a-z]") && Rx(t, "[A-Z]") && Rx(t, @"\d") && Rx(t, @"[^A-Za-z0-9]")) return true;   // mot de passe probable
-      if (single && t.Length >= 24 && Rx(t, @"^[A-Za-z0-9_\-\.=+/]+$") && Rx(t, "[a-z]") && Rx(t, "[A-Z]") && Rx(t, @"\d")) return true;   // jeton ou clé
-      return false;
-    }
-    static readonly string[] Shops = { "amazon.", "fnac.", "darty.", "boulanger.", "cdiscount.", "ldlc.", "leboncoin.", "vinted.", "ikea.", "decathlon.",
-      "apple.com", "samsung.com", "backmarket.", "rakuten.", "materiel.net", "aliexpress.", "zalando.", "leroymerlin.", "castorama.", "e.leclerc", "carrefour.", "auchan.", "manomano.", "temu.", "shein." };
-
-    void Suggest(string t) {
-      string one = t.Replace("\r", " ").Replace("\n", " ").Trim();
-      string shortT = one.Length > 300 ? one.Substring(0, 300) : one;
-      List<string[]> ch = new List<string[]>();
-      bool single = !Rx(one, @"\s");
-      // numéro de suivi
-      if (single && Rx(one, @"^[A-Z0-9]{10,26}$") && System.Text.RegularExpressions.Regex.Matches(one, @"\d").Count >= 6 && !Rx(one, @"^0[1-9]\d{8}$")) {
-        ch.Add(new[] { "Suivre ce colis", "Suis ce colis : " + one.ToUpperInvariant() });
-        SetClip("Numéro de suivi ?", "", one, null, ch); return;
-      }
-      // lien
-      if (single && Rx(one, @"^https?://\S+$")) {
-        string host = "";
-        try { host = new Uri(one).Host.ToLowerInvariant(); } catch { }
-        bool shop = false;
-        foreach (string s in Shops) if (host.Contains(s)) shop = true;
-        if (shop) ch.Add(new[] { "Surveiller le prix", "Surveille le prix de ce produit et préviens-moi s'il baisse : " + one });
-        ch.Add(new[] { "Résumer la page", "Lis cette page et résume-la-moi en quelques lignes : " + one });
-        SetClip(shop ? "Lien vers un produit" : "Lien", "", host.Length > 0 ? host : one, null, ch); return;
-      }
-      bool addr = Rx(one, @"\b\d{1,4}\s*(bis|ter)?,?\s+(rue|avenue|av\.?|boulevard|bd|chemin|place|all[ée]e|impasse|route|quai|cours|square|rond-point|voie|lieu-dit)\b") && one.Length <= 250;
-      bool date = one.Length <= 800 && Rx(one, @"\b(\d{1,2}[/.]\d{1,2}([/.]\d{2,4})?|\d{1,2}\s?h\s?\d{0,2}|\d{1,2}:\d{2}|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|apr[eè]s-demain|\d{1,2}(er)?\s+(janvier|f[eé]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre))\b");
-      if (date) ch.Add(new[] { "Ajouter à l'agenda", "Ajoute ceci à mon agenda (demande-moi si un détail manque) : « " + shortT + " »" });
-      if (addr) {
-        ch.Add(new[] { "Temps de trajet", "Combien de temps me faut-il pour aller à cette adresse : " + shortT + " ?" });
-        ch.Add(new[] { "Ouvrir le plan", "open:https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(shortT) });
-      }
-      if (date || addr) { SetClip(date && addr ? "Rendez-vous ?" : addr ? "Adresse" : "Date", date ? "" : "", one, null, ch); return; }
-      // texte quelconque
-      if (one.Length <= 160) {
-        if (one.EndsWith("?")) ch.Add(new[] { "Demander à Nox", one });
-        AddWritingChips(ch, t);
-        if (!one.EndsWith("?")) ch.Add(new[] { "Créer une tâche", "Ajoute une tâche : " + one });
-        SetClip("Texte", "", one, null, ch); return;
-      }
-      string body = t.Length > 3500 ? t.Substring(0, 3500) : t;
-      ch.Add(new[] { "Résumer", "Résume ce texte en quelques lignes et dis-moi s'il y a quelque chose à faire : « " + body + " »" });
-      AddWritingChips(ch, t);
-      SetClip("Texte long", "", one, null, ch);
-    }
-
-    void SetClip(string kind, string glyph, string text, BitmapSource img, List<string[]> chips) {
-      clipAt = DateTime.Now;
-      if (img == null) clipBitmap = null;
-      clipEmpty.Visibility = Visibility.Collapsed;
-      ((FrameworkElement)clipIconBox.Parent).Visibility = Visibility.Visible;
-      clipKindTb.Text = kind;
-      clipTextTb.Text = text.Length > 200 ? text.Substring(0, 200) + "…" : text;
-      clipGlyph.Text = glyph; clipGlyph.Visibility = img == null ? Visibility.Visible : Visibility.Collapsed;
-      clipImg.Source = img; clipImg.Visibility = img == null ? Visibility.Collapsed : Visibility.Visible;
-      clipChips.Children.Clear();
-      int i = 0;
-      foreach (string[] c in chips) {
-        if (i >= 5) break;
-        string action = c[1];
-        clipChips.Children.Add(SideChip(c[0], i == 0, delegate { Safe("action", delegate { SideAct(action); }); }));
-        i++;
-      }
-      if (clipPhone != null) clipChips.Children.Add(SideChip("Vers le téléphone", false, delegate { Safe("action", delegate { SideAct("phone:"); }); }));   // 4.70
-      clipChips.Visibility = Visibility.Visible;
-      Log("presse-papiers : " + kind);   // le type seulement, jamais le contenu
-      Safe("panneau", SideRefresh);
-      // la poignée prend la couleur un instant pour signaler qu'il y a quelque chose
-      PulseHandle();
-    }
-    void ClearClip() {
-      clipAt = DateTime.MinValue; clipBitmap = null;
-      clipEmpty.Visibility = Visibility.Visible;
-      ((FrameworkElement)clipIconBox.Parent).Visibility = Visibility.Collapsed;
-      clipChips.Children.Clear(); clipChips.Visibility = Visibility.Collapsed;
-      clipImg.Source = null;
-    }
-
-    Button SideChip(string label, bool primary, RoutedEventHandler click) {
-      Button b = new Button();
-      b.Style = (Style)win.FindResource("Chip");
-      Color a = sideAccent == Colors.Transparent ? Rgb("#7A90F2") : sideAccent;
-      if (primary) b.Background = Br(Color.FromArgb(0x59, a.R, a.G, a.B));
-      b.Margin = new Thickness(0, 0, 6, 6);
-      TextBlock tb = new TextBlock(); tb.Text = label; tb.FontSize = 12; b.Content = tb;
-      b.Click += click;
-      return b;
-    }
-
-    void SideAct(string a) {
-      if (a.StartsWith("open:")) { Run(a.Substring(5)); return; }
-      if (a.StartsWith("file:")) { SendFile(a.Substring(5), ""); return; }
-      if (a.StartsWith("filecap:")) { string[] pp = a.Substring(8).Split('\u001f'); SendFile(pp[1], pp[0]); return; }
-      if (a.StartsWith("img:")) {
-        if (clipBitmap == null) return;
-        string path = SaveJpeg(clipBitmap, "nox_capture.jpg");
-        SendFile(path, a.Substring(4));
-        return;
-      }
-      if (a == "phone:") { if (clipPhone != null) NoxCmd("copie:" + clipPhone); return; }   // 4.70
-      bool write = a.StartsWith("write:");
-      if (write) a = a.Substring(6);
-      if (!NoxReady()) return;
-      NoxCmd("send:" + a);
-      copyMode = write;
-      BeginWait(a.Length > 70 ? a.Substring(0, 70) + "…" : a);
-    }
-
-    // ---------- réponse de Nox ----------
-    void BeginWait(string what) {
-      Hashtable n = G(sync, "nox") as Hashtable;
-      Hashtable last = n == null ? null : G(n, "last") as Hashtable;
-      waitAfterId = last == null ? "" : Str(G(last, "id"));
-      sideWaiting = true; waitSince = DateTime.Now; replyKey = "";
-      ShowReply("Envoyé à Nox · il réfléchit…", what, null);
-      replyText.Foreground = Br("#A4A8AD");
-    }
-    void ShowReply(string head, string text, List<string[]> btns) {
-      replyCard.Visibility = Visibility.Visible;
-      replyHead.Text = head;
-      replyText.Text = text; replyText.Foreground = Brushes.White;
-      string docHead = Safe2(delegate { return DocView(text); });
-      if (docHead != null) replyHead.Text = docHead + head.Replace("Nox", "");
-      replyBtns.Children.Clear();
-      if (btns != null) foreach (string[] b in btns) {
-        string[] bb = b;
-        replyBtns.Children.Add(SideChip(bb[0], replyBtns.Children.Count == 0, delegate { Safe("bouton", delegate { ReplyButton(bb); }); }));
-      }
-      replyBtns.Visibility = replyBtns.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-      if (!sideOpen) return;
-      replyCard.Opacity = 0; Anim(replyCard, UIElement.OpacityProperty, 1, 220, 0, null);
-    }
-    string Safe2(Func<string> f) { try { return f(); } catch (Exception ex) { Log("rangement : " + ex.Message); return null; } }
-    // v4.51 (demande de Mathis) : pour un document à ranger, la destination passe en premier, en gras ;
-    // le résumé de Nox (long) est retiré de la carte (il reste dans la page Nox)
-    static string After(string line, string mark) {
-      int i = line.IndexOf(mark, StringComparison.Ordinal);
-      return i < 0 ? null : line.Substring(i + mark.Length).Trim();
-    }
-    static string Court(string dossier) {
-      return dossier.StartsWith("base de données/") ? dossier.Substring(16) : dossier;
-    }
-    System.Windows.Documents.Run Ligne(string t, string color, double size, bool bold) {
-      System.Windows.Documents.Run r = new System.Windows.Documents.Run(t);
-      r.Foreground = Br(color); r.FontSize = size;
-      if (bold) r.FontWeight = FontWeights.SemiBold;
-      return r;
-    }
-    string DocView(string text) {
-      if (string.IsNullOrEmpty(text)) return null;
-      string[] lines = text.Replace("\r", "").Split('\n');
-      string dossier = null, nom = null, type = null, ech = null, lien = null; bool done = false;
-      foreach (string raw in lines) {
-        string l = raw.Trim();
-        if (l.Length == 0) continue;
-        if (l.StartsWith("\u2705 Rangé :")) { done = true; nom = After(l, "Rangé :"); }
-        else if (After(l, "Dossier :") != null) dossier = After(l, "Dossier :");
-        else if (After(l, "Nom :") != null) nom = After(l, "Nom :");
-        else if (l.StartsWith("\uD83D\uDCC2") && dossier == null) dossier = l.Substring(2).Trim();   // 📂 (message « Rangé »)
-        else if (l.StartsWith("\uD83C\uDFF7")) type = l.Substring(2).TrimStart('\uFE0F', ' ');           // 🏷️
-        else if (l.StartsWith("\u23F0")) ech = l.Substring(1).Replace("(te sera proposée après rangement)", "").Trim();
-        else if (l.StartsWith("\uD83D\uDD17")) lien = l.Substring(2).Trim();                           // 🔗
-      }
-      bool proposal = !done && dossier != null && nom != null && (text.Contains("Document reçu") || text.Contains("Vidéo reçue"));
-      if (!proposal && !(done && dossier != null)) return null;
-      replyText.Inlines.Clear();
-      replyText.Inlines.Add(Ligne(Court(dossier), "#FFFFFF", 14.5, true));
-      replyText.Inlines.Add(new System.Windows.Documents.LineBreak());
-      replyText.Inlines.Add(Ligne(nom ?? "", "#A4A8AD", 12, false));
-      if (ech != null) { replyText.Inlines.Add(new System.Windows.Documents.LineBreak()); replyText.Inlines.Add(Ligne(ech, "#8DA0F5", 11.5, false)); }
-      if (type != null) { replyText.Inlines.Add(new System.Windows.Documents.LineBreak()); replyText.Inlines.Add(Ligne(type, "#A4A8AD", 11.5, false)); }
-      if (lien != null && lien.StartsWith("https://")) {
-        replyText.Inlines.Add(new System.Windows.Documents.LineBreak());
-        System.Windows.Documents.Hyperlink h = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("Ouvrir dans le Drive"));
-        h.Foreground = Br("#8DA0F5"); h.FontSize = 12;
-        string u = lien;
-        h.Click += delegate { try { System.Diagnostics.Process.Start(u); } catch (Exception ex) { Log("lien Drive : " + ex.Message); } };
-        replyText.Inlines.Add(h);
-      }
-      return done ? "Rangé" : "Nox propose de le ranger ici";
-    }
-    void ReplyButton(string[] b) {
-      // b = { libellé, type, valeur, id }
-      if (b[1] == "copy") {
-        ignoreClipUntil = DateTime.Now.AddSeconds(1.5);
-        try { Clipboard.SetText(CleanCopy(replyText.Text)); replyHead.Text = "Copié · colle-le où tu veux (Ctrl+V)"; } catch (Exception ex) { Log("copie : " + ex.Message); }
-        return;
-      }
-      copyMode = false;
-      if (!NoxReady()) return;
-      if (b[1] == "conf") NoxCmd("confirm:" + b[2] + ":" + b[3]);
-      else NoxCmd("bouton:" + b[3] + "\u001f" + b[2]);
-      Hashtable n = G(sync, "nox") as Hashtable;
-      Hashtable last = n == null ? null : G(n, "last") as Hashtable;
-      waitAfterId = last == null ? "" : Str(G(last, "id"));
-      sideWaiting = true; waitSince = DateTime.Now; replyKey = "";
-      replyBtns.Children.Clear(); replyBtns.Visibility = Visibility.Collapsed;
-      replyHead.Text = "Nox s'en occupe…";
-    }
-    void SideReply() {
-      Hashtable n = G(sync, "nox") as Hashtable;
-      if (n == null) return;
-      Hashtable last = G(n, "last") as Hashtable;
-      Hashtable conf = G(n, "confirm") as Hashtable;
-      string id = last == null ? "" : Str(G(last, "id"));
-      if (sideWaiting) {
-        if (id.Length > 0 && id != waitAfterId) {
-          sideWaiting = false;
-          // réponse arrivée panneau fermé : il ressort tout seul pour qu'on puisse cliquer (Ranger…)
-          if (!sideOpen && !hiddenFs) { SideShow(true); autoHoldUntil = DateTime.Now.AddSeconds(12); }
-        }
-        else {
-          if ((DateTime.Now - waitSince).TotalSeconds > 90) { sideWaiting = false; ShowReply("Pas de réponse", "Nox n'a pas répondu à temps. Regarde dans l'onglet Nox de la pilule.", null); }
-          return;
-        }
-      }
-      if (last == null) return;
-      string key = id + "|" + (conf == null ? "" : Str(G(conf, "jeton")));
-      if (key == replyKey) return;
-      replyKey = key;
-      List<string[]> btns = new List<string[]>();
-      if (copyMode && conf == null) btns.Add(new[] { "Copier", "copy", "", "" });
-      if (conf != null) {
-        btns.Add(new[] { "Confirmer", "conf", "1", Str(G(conf, "jeton")) });
-        btns.Add(new[] { "Annuler", "conf", "0", Str(G(conf, "jeton")) });
-      }
-      IEnumerable bs = G(last, "boutons") as IEnumerable;
-      if (bs != null && !(bs is string)) foreach (object o in bs) {
-        Hashtable b = U(o) as Hashtable;
-        if (b != null && btns.Count < 4) btns.Add(new[] { Str(G(b, "l")), "btn", Str(G(b, "a")), id });
-      }
-      string txt = Str(G(last, "texte")).Replace("**", "").Trim();
-      if (txt.Length == 0 && conf != null) txt = Str(G(conf, "description"));
-      ShowReply("Nox · " + NiceTime(Str(G(last, "heure"))), txt, btns);
     }
 
     // ---------------- État du PC : seulement l'alerte « processeur très chargé » ----------------
@@ -3626,7 +2657,7 @@ namespace Island {
       if (!cpuHighSince.HasValue) cpuHighSince = now;
       if ((now - cpuHighSince.Value).TotalSeconds < 30 || now < nextSysAlert || expandedOn) return;
       nextSysAlert = now.AddMinutes(15);
-      ShowToast("\uE7BA", "Processeur très chargé", string.Format("{0:0} %", cpu), Rgb("#F2B705"), -1, 3500);
+      ShowToast("\uE7BA", "Processeur très chargé", string.Format("{0:0} %", cpu), Rgb("#F0D9AE"), -1, 3500);
       Refresh();
     }
 
@@ -3672,18 +2703,18 @@ namespace Island {
         string lettre = dt.ToString("ddd", fr).Replace(".", "");
         lettre = char.ToUpper(lettre[0]) + lettre.Substring(1);
         StackPanel sp = new StackPanel(); sp.HorizontalAlignment = HorizontalAlignment.Center;
-        TextBlock t1 = new TextBlock(); t1.Text = lettre; t1.FontSize = 11; t1.Foreground = Br("#A4A8AD"); t1.HorizontalAlignment = HorizontalAlignment.Center;
-        Border num = new Border(); num.Width = 26; num.Height = 26; num.CornerRadius = new CornerRadius(6); num.Margin = new Thickness(0, 3, 0, 2);
-        num.Background = isToday ? Br("#C98BC0") : (isSel ? Br("#33FFFFFF") : Brushes.Transparent);   // aujourd'hui : prune de Bureau (charte Instrument)
-        TextBlock t2 = new TextBlock(); t2.Text = dt.Day.ToString(); t2.FontSize = 14; t2.FontWeight = FontWeights.SemiBold; if (isToday) t2.Foreground = Br("#0F1115");
+        TextBlock t1 = new TextBlock(); t1.Text = lettre; t1.FontSize = 11; t1.Foreground = Br("#E6FFFFFF"); t1.HorizontalAlignment = HorizontalAlignment.Center;
+        Border num = new Border(); num.Width = 26; num.Height = 26; num.CornerRadius = new CornerRadius(13); num.Margin = new Thickness(0, 3, 0, 2);
+        num.Background = isToday ? Br("#F7F7F9") : (isSel ? Br("#33FFFFFF") : Brushes.Transparent);
+        TextBlock t2 = new TextBlock(); t2.Text = dt.Day.ToString(); t2.FontSize = 14; t2.FontWeight = FontWeights.SemiBold; if (isToday) t2.Foreground = Br("#1B1B1F");
         t2.HorizontalAlignment = HorizontalAlignment.Center; t2.VerticalAlignment = VerticalAlignment.Center;
         num.Child = t2;
         Ellipse dot = new Ellipse(); dot.Width = 4; dot.Height = 4; dot.HorizontalAlignment = HorizontalAlignment.Center;
-        dot.Fill = EventsOf(d).Count > 0 ? (Brush)Br("#A4A8AD") : Brushes.Transparent;
+        dot.Fill = EventsOf(d).Count > 0 ? (Brush)Br("#E6FFFFFF") : Brushes.Transparent;
         sp.Children.Add(t1); sp.Children.Add(num); sp.Children.Add(dot);
         if (isSel && !isToday) num.BorderBrush = Br("#66FFFFFF");
         Border cell = new Border(); cell.Background = Brushes.Transparent; cell.Cursor = Cursors.Hand; cell.Child = sp;
-        cell.CornerRadius = new CornerRadius(6); cell.Padding = new Thickness(0, 2, 0, 2);
+        cell.CornerRadius = new CornerRadius(14); cell.Padding = new Thickness(0, 2, 0, 2);
         if (isSel) cell.Background = Br("#14FFFFFF");
         string target = ds;
         cell.MouseLeftButtonUp += delegate { selDate = target; RenderAgenda(); Refresh(); };
@@ -3694,13 +2725,13 @@ namespace Island {
       E<TextBlock>("AMonth").Text = selDate == today ? "Aujourd'hui · " + m : char.ToUpper(m[0]) + m.Substring(1);
       List<Hashtable> evs = sel == null ? new List<Hashtable>() : EventsOf(sel);
       if (evs.Count == 0) {
-        TextBlock empty = new TextBlock(); empty.Text = "Rien de prévu. Je garde un œil ouvert."; empty.FontSize = 12.5; empty.Foreground = Br("#A4A8AD"); empty.Margin = new Thickness(2, 2, 0, 2);
+        TextBlock empty = new TextBlock(); empty.Text = "Rien de prévu."; empty.FontSize = 12.5; empty.Foreground = Br("#E6FFFFFF"); empty.Margin = new Thickness(2, 2, 0, 2);
         list.Children.Add(empty);
       }
       int shown = 0;
       foreach (Hashtable ev in evs) {
         if (shown == 3) {
-          TextBlock more = new TextBlock(); more.Text = "+ " + (evs.Count - 3) + " autre" + (evs.Count - 3 > 1 ? "s" : ""); more.FontSize = 12; more.Foreground = Br("#A4A8AD"); more.Margin = new Thickness(13, 2, 0, 0);
+          TextBlock more = new TextBlock(); more.Text = "+ " + (evs.Count - 3) + " autre" + (evs.Count - 3 > 1 ? "s" : ""); more.FontSize = 12; more.Foreground = Br("#E6FFFFFF"); more.Margin = new Thickness(13, 2, 0, 0);
           list.Children.Add(more); break;
         }
         shown++;
@@ -3711,7 +2742,7 @@ namespace Island {
         DockPanel.SetDock(bar, Dock.Left);
         StackPanel txt = new StackPanel();
         TextBlock a = new TextBlock(); a.Text = titre; a.FontSize = 13; a.FontWeight = FontWeights.SemiBold; a.TextTrimming = TextTrimming.CharacterEllipsis;
-        TextBlock b = new TextBlock(); b.FontSize = 11.5; b.Foreground = Br("#A4A8AD"); b.TextTrimming = TextTrimming.CharacterEllipsis;
+        TextBlock b = new TextBlock(); b.FontSize = 11.5; b.Foreground = Br("#E6FFFFFF"); b.TextTrimming = TextTrimming.CharacterEllipsis;
         b.Text = (journee ? "Toute la journée" : debut + (fin.Length > 0 ? " – " + fin : "")) + (lieu.Length > 0 ? "  ·  " + lieu : "");
         txt.Children.Add(a); txt.Children.Add(b);
         row.Children.Add(bar); row.Children.Add(txt);
@@ -3738,11 +2769,11 @@ namespace Island {
     bool talking, musicPausedByVoice; DateTime resumeMusicAt = DateTime.MinValue; string voiceState = "";
     void TalkStart() {
       string u = Str(G(sync, "noxUrl"));
-      if (u.Length == 0) { ShowPeek(null, "\uE720", "#FFFFFF", "#F07468", "Nox", "Nox est introuvable", "Vérifie que Tailscale est lancé", 4000, false); Refresh(); return; }
+      if (u.Length == 0) { ShowPeek(null, "\uE720", "#1B1B1F", "#FFB3A3", "Nox", "Nox est introuvable", "Vérifie que Tailscale est lancé", 4000, false); Refresh(); return; }
       talking = true; Hover();
       if (Playing()) { Cmd("play"); musicPausedByVoice = true; }   // on baisse le rideau sur la musique pendant qu'on parle
       resumeMusicAt = DateTime.MaxValue;
-      ((TextBlock)E<Button>("BMic").Content).Foreground = Br("#F07468");
+      ((TextBlock)E<Button>("BMic").Content).Foreground = Br("#FFB3A3");
       voice.PressStart(u);
     }
     void TalkEnd() {
@@ -3759,9 +2790,8 @@ namespace Island {
       if (st == "ecoute") s.Text = "t'écoute…";
       else if (st == "reflechit") s.Text = "réfléchit…";
       else if (st == "parle") s.Text = "parle…";
-      else if (st.StartsWith("erreur:")) { s.Text = "en ligne"; ShowPeek(null, "\uE720", "#FFFFFF", "#F07468", "Nox", "Vocal indisponible", st.Substring(7), 5000, false); Refresh(); }
+      else if (st.StartsWith("erreur:")) { s.Text = "en ligne"; ShowPeek(null, "\uE720", "#1B1B1F", "#FFB3A3", "Nox", "Vocal indisponible", st.Substring(7), 5000, false); Refresh(); }
       else s.Text = "en ligne";
-      squinting = st == "reflechit"; Squint(squinting);
     }
     void ShowVoiceText(string who, string t) {
       E<TextBlock>("NLastTime").Text = who == "Toi" ? "Tu dis" : "Nox répond";
@@ -3775,7 +2805,7 @@ namespace Island {
       resumeMusicAt = DateTime.Now.AddSeconds(1.5);
       if (!expandedOn && said.Length > 0) {
         string t1 = said.Length > 60 ? said.Substring(0, 60).TrimEnd() + "…" : said;
-        ShowPeek(null, "\uE720", "#F7F7F4", "#2A4BD7", "Nox", t1, said.Length > 60 ? (said.Length > 140 ? said.Substring(60, 80).Trim() + "…" : said.Substring(60).Trim()) : "", 7000, false);
+        ShowPeek(null, "\uE720", "#FFFFFF", "nox", "Nox", t1, said.Length > 60 ? (said.Length > 140 ? said.Substring(60, 80).Trim() + "…" : said.Substring(60).Trim()) : "", 7000, false);
         Refresh();
       }
     }
@@ -4095,7 +3125,7 @@ $noxScript = {
   $sync.nox = $state.Clone()
   $nextFind = [DateTime]::MinValue; $nextEquipe = [DateTime]::MinValue; $nextWidget = [DateTime]::MinValue; $nextWeek = [DateTime]::MinValue; $nextHouse = [DateTime]::Now.AddSeconds(5); $houseWas = $false
   $pouls = $null; $f = ''; $needConv = $true; $lastErr = ''; $pending = @()
-  $copie = $null; $p = '0'   # 4.70 : presse-papiers commun : copie en route vers le téléphone, dernier texte reçu de lui
+  $p = '0'   # 4.70 : presse-papiers commun : dernier texte reçu du téléphone
 
   while (-not $sync.stop) {
     try {
@@ -4136,7 +3166,6 @@ $noxScript = {
           NLog ("maison : " + $parts[1] + ' ' + $parts[2])
         }
         elseif ($c -like 'send:*') { $pending += Post-Json '/api/conversation' @{ texte = $c.Substring(5) }; NLog 'message envoyé à Nox' }
-        elseif ($c -like 'copie:*') { $copie = Post-Json '/api/presse-papier' @{ texte = $c.Substring(6); vers = 'telephone' }; $pending += $copie; NLog 'texte copié vers le téléphone' }   # 4.70
         elseif ($c -eq 'rappel') { $pending += Post-Json '/api/telephone/rappel' @{}; NLog 'rappel demandé (Nox appelle le portable)' }   # 4.68
         elseif ($c -like 'smsrep:*') {
           $parts = $c.Substring(7).Split([char]0x1f, 3)
@@ -4162,7 +3191,6 @@ $noxScript = {
               $rep = $ordre.Result.Content.ReadAsStringAsync().Result | ConvertFrom-Json
               # 4.68 : aussi « erreur » sans « ok » (fonction coupée chez Nox) ; le « message » d'un refus (rappel) est affiché
               if ($rep -and ($rep.ok -eq $false -or ($rep.erreur -and $rep.ok -ne $true))) { $refus = [string]$rep.erreur; if (-not $refus) { $refus = [string]$rep.message }; if (-not $refus) { $refus = 'Nox a refusé la demande' } }
-              elseif ([object]::ReferenceEquals($ordre, $copie)) { $sync.copieFaite = [int]$sync.copieFaite + 1 }   # 4.70
             }
           } catch {}
           if ($refus) { $sync.noxEchecTexte = $refus; $sync.noxEchec = [int]$sync.noxEchec + 1; NLog 'envoi non reçu ou refusé par Nox' }
@@ -4362,12 +3390,12 @@ $workers = @(
 )
 if ($WindowsNotifs) { $workers += (Start-Worker $notifScript @($sync, @($NotifIgnore))) }
 
-# ---------- 4.64 : police de Nox, charte Instrument (Archivo large pour l'heure et les titres, Archivo pour le texte) ----------
+# ---------- 5.0 : police de Nox, charte Titane (Albert Sans : texte, titres un peu plus gras, grande heure fine) ----------
 # Fichiers du dossier fonts de ce dépôt (licence OFL), téléchargés une fois ; s'ils manquent, la pilule reste en Segoe.
 $FontDir = Join-Path $Here 'fonts'
 try {
   if (-not (Test-Path $FontDir)) { New-Item -ItemType Directory -Path $FontDir -Force | Out-Null }
-  foreach ($f in @('ArchivoExpanded-SemiBold.ttf', 'Archivo-Regular.ttf', 'Archivo-SemiBold.ttf')) {
+  foreach ($f in @('AlbertSans-Regular.ttf', 'AlbertSans-SemiBold.ttf', 'AlbertSansTitre-Medium.ttf', 'AlbertSansFin-Light.ttf')) {
     $dest = Join-Path $FontDir $f
     if (Test-Path $dest) { continue }
     try {
@@ -4378,8 +3406,9 @@ try {
   }
 } catch { Log "polices : $($_.Exception.Message)" }
 $FontUri = [Security.SecurityElement]::Escape(([Uri]($FontDir.TrimEnd('\') + '\')).AbsoluteUri)
-$TitleFont = "$FontUri#Archivo Expanded, Segoe UI Variable Display Semibold, Segoe UI Semibold"
-$BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
+$TitleFont = "$FontUri#Albert Sans Titre, Segoe UI Variable Display Semibold, Segoe UI Semibold"
+$ThinFont = "$FontUri#Albert Sans Fin, Segoe UI Variable Display Light, Segoe UI Light"
+$BodyFont = "$FontUri#Albert Sans, Segoe UI Variable Text, Segoe UI"
 
 # ============================================================
 #  Interface
@@ -4389,7 +3418,7 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize"
-        Width="520" Height="320" UseLayoutRounding="True" SnapsToDevicePixels="True">
+        Width="600" Height="445" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <Window.Resources>
     <Style x:Key="IconBtn" TargetType="Button">
       <Setter Property="Foreground" Value="White"/>
@@ -4398,7 +3427,7 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="#00FFFFFF" CornerRadius="6" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
+            <Border x:Name="b" Background="#00FFFFFF" CornerRadius="17" Padding="{TemplateBinding Padding}" RenderTransformOrigin="0.5,0.5">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -4420,7 +3449,7 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="12,5">
+            <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="15" Padding="12,5">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
@@ -4432,7 +3461,7 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
       </Setter>
     </Style>
     <Style x:Key="Tab" TargetType="Button">
-      <Setter Property="Foreground" Value="#A4A8AD"/>
+      <Setter Property="Foreground" Value="#B8B8C2"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Focusable" Value="False"/>
@@ -4440,7 +3469,7 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="8,4">
+            <Border Background="{TemplateBinding Background}" CornerRadius="13" Padding="8,4">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
           </ControlTemplate>
@@ -4451,33 +3480,46 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
       <Setter Property="FontFamily" Value="$BodyFont"/>
       <Setter Property="Foreground" Value="White"/>
     </Style>
+    <LinearGradientBrush x:Key="Bureau" StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#5E6A85" Offset="0"/><GradientStop Color="#465069" Offset="1"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Maison" StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#7A6442" Offset="0"/><GradientStop Color="#5F4C2E" Offset="1"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="Finances" StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#54736A" Offset="0"/><GradientStop Color="#3E574D" Offset="1"/></LinearGradientBrush>
   </Window.Resources>
 
-  <Canvas x:Name="Root" Width="520" Height="320" RenderTransformOrigin="0.5,0">
+  <Canvas x:Name="Root" Width="600" Height="440" Margin="0,5,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" RenderTransformOrigin="0.5,0">
     <Canvas.RenderTransform><ScaleTransform/></Canvas.RenderTransform>
 
-    <!-- la forme (dessinée image par image) -->
-    <Path x:Name="Shape"/>
-    <Path x:Name="EarL" Data="M0,0 L12,0 L12,12 A12,12 0 0 0 0,0 Z"><Path.RenderTransform><TranslateTransform/></Path.RenderTransform></Path>
-    <Path x:Name="EarR" Data="M0,0 L12,0 A12,12 0 0 0 0,12 Z"><Path.RenderTransform><TranslateTransform/></Path.RenderTransform></Path>
+    <!-- 5.0 : bande invisible entre le bord de l'écran et le galet, pour l'ouvrir aussi avec la souris tout en haut -->
+    <Rectangle x:Name="TopHit" Canvas.Top="-5" Width="0" Height="6" Fill="#01000000"/>
 
-    <!-- bulle : 2e activité (rendez-vous proche pendant la musique) -->
-    <Border x:Name="Bubble" Canvas.Top="1" Background="#000000" Width="0" Height="0" Visibility="Collapsed">
-      <Border.RenderTransform><TranslateTransform/></Border.RenderTransform>
-      <Grid>
-        <Grid x:Name="BRing" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <Ellipse Width="22" Height="22" Stroke="#33C98BC0" StrokeThickness="2.5"/>
-          <Path x:Name="Ring" Width="22" Height="22" Stroke="#C98BC0" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-          <TextBlock x:Name="RingTxt" FontSize="9" FontFamily="$TitleFont" Foreground="#C98BC0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        </Grid>
-      </Grid>
+    <!-- la forme et son ombre (dessinées image par image) -->
+    <Path x:Name="Ombre3" Fill="#0D000000" IsHitTestVisible="False"/>
+    <Path x:Name="Ombre2" Fill="#17000000" IsHitTestVisible="False"/>
+    <Path x:Name="Ombre1" Fill="#26000000" IsHitTestVisible="False"/>
+    <Path x:Name="Shape"/>
+
+    <!-- second galet : la musique en cours -->
+    <Border x:Name="Galet2" Width="0" Height="34" CornerRadius="17" BorderBrush="#24FFFFFF" BorderThickness="1" Visibility="Collapsed">
+      <StackPanel x:Name="Galet2In" Orientation="Horizontal" HorizontalAlignment="Left" Margin="-1,0,0,0">
+        <Border x:Name="CArtBox" Width="24" Height="24" CornerRadius="12" Background="#24242A" Margin="5,0,0,0" VerticalAlignment="Center"/>
+        <Canvas x:Name="CTitleBox" Height="18" Width="10" ClipToBounds="True" Margin="9,0,9,0" VerticalAlignment="Center">
+          <TextBlock x:Name="CTitle" FontSize="13" Foreground="#F4F4F6">
+            <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
+          </TextBlock>
+        </Canvas>
+        <StackPanel x:Name="CEq" Orientation="Horizontal" Height="14" VerticalAlignment="Center">
+          <Rectangle x:Name="Eq1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.35"/></Rectangle.RenderTransform></Rectangle>
+          <Rectangle x:Name="Eq2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
+          <Rectangle x:Name="Eq3" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
+          <Rectangle x:Name="Eq4" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
+        </StackPanel>      </StackPanel>
     </Border>
 
     <!-- le contenu, découpé à la forme de la pilule -->
-    <Canvas x:Name="ClipHost" Width="520" Height="320">
+    <Canvas x:Name="ClipHost" Width="600" Height="440">
+      <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
 
-      <!-- fond « dégradé vivant » : pochette minuscule agrandie (flou naturel), qui dérive lentement -->
-      <Grid x:Name="Amb" Width="520" Height="320" Opacity="0" IsHitTestVisible="False">
+      <!-- fond « dégradé vivant » : pochette minuscule agrandie (flou naturel), page Musique seulement -->
+      <Grid x:Name="Amb" Width="600" Height="440" Opacity="0" IsHitTestVisible="False">
         <Image x:Name="AmbImg" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin="0.5,0.5">
           <Image.RenderTransform>
             <TransformGroup><ScaleTransform ScaleX="1.25" ScaleY="1.25"/></TransformGroup>
@@ -4486,8 +3528,8 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
         <Rectangle>
           <Rectangle.Fill>
             <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-              <GradientStop Color="#F2000000" Offset="0"/>
-              <GradientStop Color="#B8000000" Offset="0.3"/>
+              <GradientStop Color="#99000000" Offset="0"/>
+              <GradientStop Color="#8C000000" Offset="0.3"/>
               <GradientStop Color="#8C000000" Offset="0.7"/>
               <GradientStop Color="#A6000000" Offset="1"/>
             </LinearGradientBrush>
@@ -4496,50 +3538,15 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
       </Grid>
 
       <!-- COMPACT -->
-      <Grid x:Name="Compact" Height="34">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <Grid Grid.Column="0" Margin="10,0,0,0" VerticalAlignment="Center">
-          <Border x:Name="CArtBox" Width="22" Height="22" CornerRadius="6" Background="#1E2124"/>
-          <Grid x:Name="CRingBox" Width="17" Height="17" Margin="2,0,0,0">
-            <Ellipse Width="17" Height="17" Stroke="#30FFFFFF" StrokeThickness="2.5"/>
-            <Path x:Name="CRing" Width="17" Height="17" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-          </Grid>
+      <StackPanel x:Name="Compact" Height="34" Orientation="Horizontal">
+        <Grid x:Name="CEcl" Margin="4,0,0,0" VerticalAlignment="Center"/>
+        <TextBlock x:Name="CClock" FontFamily="$TitleFont" FontSize="14.5" Margin="10,0,16,0" VerticalAlignment="Center"/>
+        <Grid x:Name="CRingBox" Width="17" Height="17" Margin="-4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+          <Ellipse Width="17" Height="17" Stroke="#33BCC8E0" StrokeThickness="2.5"/>
+          <Path x:Name="CRing" Width="17" Height="17" Stroke="#BCC8E0" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
         </Grid>
-        <Grid Grid.Column="1" VerticalAlignment="Center" Margin="9,0,9,0">
-          <TextBlock x:Name="CClock" FontFamily="$TitleFont" FontSize="14" HorizontalAlignment="Center"/>
-          <TextBlock x:Name="CEvent" FontFamily="$BodyFont" FontWeight="SemiBold" FontSize="12.5" Foreground="#C98BC0" HorizontalAlignment="Center" Visibility="Collapsed"/>
-          <Canvas x:Name="CTitleBox" Height="18" Width="10" ClipToBounds="True" HorizontalAlignment="Left">
-            <TextBlock x:Name="CTitle" FontSize="12.5" Foreground="#ECECE7">
-              <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
-            </TextBlock>
-          </Canvas>
-        </Grid>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
-          <TextBlock x:Name="CClockM" FontFamily="$TitleFont" FontSize="12.5" Foreground="#A4A8AD" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed" Typography.NumeralAlignment="Tabular"/>
-          <StackPanel x:Name="CEq" Orientation="Horizontal" Height="14" VerticalAlignment="Center">
-            <Rectangle x:Name="Eq1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.35"/></Rectangle.RenderTransform></Rectangle>
-            <Rectangle x:Name="Eq2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
-            <Rectangle x:Name="Eq3" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
-            <Rectangle x:Name="Eq4" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
-          </StackPanel>
-          <Grid x:Name="CEyes" Width="16" Height="10" Margin="9,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" Opacity="0.85">
-            <Grid.RenderTransform><RotateTransform/></Grid.RenderTransform>
-            <Border x:Name="EyeMask" Background="Transparent" BorderThickness="0"/>
-            <Canvas x:Name="CPupils" Width="18" Height="11">
-              <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
-              <Grid x:Name="EyeL" Width="7" Height="7" Canvas.Left="1" Canvas.Top="1.5" RenderTransformOrigin="0.5,0.5">
-                <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
-                <Ellipse x:Name="CEyeFillL" Stroke="#ECECE7" StrokeThickness="1.8"/>
-              </Grid>
-              <Grid x:Name="EyeR" Width="7" Height="7" Canvas.Left="9" Canvas.Top="1.5" RenderTransformOrigin="0.5,0.5">
-                <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
-                <Ellipse x:Name="CEyeFillR" Stroke="#ECECE7" StrokeThickness="1.8"/>
-              </Grid>
-            </Canvas>
-          </Grid>
-          <Border x:Name="CVoyant" Width="6" Height="6" CornerRadius="1.5" Background="#7A90F2" Margin="7,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
-        </StackPanel>
-      </Grid>
+        <TextBlock x:Name="CEvent" FontFamily="$BodyFont" FontSize="13" Foreground="#F4F4F6" Margin="8,0,16,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+      </StackPanel>
 
       <!-- TOAST (volume, charge) -->
       <DockPanel x:Name="Toast" Height="34" Width="300">
@@ -4554,21 +3561,22 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
       </DockPanel>
 
       <!-- NOTIFICATION façon iOS -->
-      <Border x:Name="Peek" Padding="16,10,16,14">
+      <Border x:Name="Peek" Padding="14,12,20,13">
         <Grid>
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <Border x:Name="PArtBox" Width="40" Height="40" CornerRadius="6" Background="#2A2E33" VerticalAlignment="Top" Margin="0,2,0,0">
+          <Border x:Name="PArtBox" Width="40" Height="40" CornerRadius="13" Background="#36363D" VerticalAlignment="Top" Margin="0,2,0,0">
             <TextBlock x:Name="PIco" FontFamily="Segoe Fluent Icons" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
+          <Grid x:Name="PEcl" VerticalAlignment="Top" Margin="0,2,0,0" Visibility="Collapsed"/>
           <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Width="300">
             <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Text="maintenant" FontSize="11.5" Foreground="#A4A8AD"/>
-              <TextBlock x:Name="PApp" FontSize="11.5" Foreground="#A4A8AD"/>
+              <TextBlock DockPanel.Dock="Right" Text="maintenant" FontSize="11.5" Foreground="#E0FFFFFF"/>
+              <TextBlock x:Name="PApp" FontSize="11.5" Foreground="#E0FFFFFF"/>
             </DockPanel>
             <TextBlock x:Name="PTitle" FontFamily="$TitleFont" FontSize="14.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
-            <TextBlock x:Name="PSub" FontSize="12.5" Foreground="#A4A8AD" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="PSub" FontSize="12.5" Foreground="#E0FFFFFF" TextTrimming="CharacterEllipsis"/>
             <StackPanel x:Name="PButtons" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
-              <Button x:Name="BPeekOk" Style="{StaticResource Chip}" Background="#7A90F2" Foreground="#0F1115" Margin="0,0,6,0"><TextBlock Text="Confirmer" FontSize="12" Foreground="#0F1115"/></Button>
+              <Button x:Name="BPeekOk" Style="{StaticResource Chip}" Background="#F3DDB4" Foreground="#1B1B1F" Margin="0,0,6,0"><TextBlock Text="Confirmer" FontSize="12" Foreground="#1B1B1F"/></Button>
               <Button x:Name="BPeekNo" Style="{StaticResource Chip}"><TextBlock Text="Annuler" FontSize="12"/></Button>
             </StackPanel>
           </StackPanel>
@@ -4576,78 +3584,93 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
       </Border>
 
       <!-- VUE OUVERTE -->
-      <Border x:Name="Expanded" Width="440" Padding="20,12,20,10">
+      <Border x:Name="Expanded" Width="440" Padding="16,14,16,16">
         <DockPanel LastChildFill="True">
           <!-- 4.63 : la molette passe d'une page à l'autre -->
           <!-- 4.63 : retour à « Maintenant » -->
-          <Button x:Name="BBack" DockPanel.Dock="Top" Style="{StaticResource Tab}" HorizontalAlignment="Left" Margin="-8,0,0,6" Visibility="Collapsed">
+          <Button x:Name="BBack" DockPanel.Dock="Top" Style="{StaticResource Tab}" HorizontalAlignment="Left" Margin="-4,-2,0,6" Visibility="Collapsed">
             <StackPanel Orientation="Horizontal">
-              <TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons" FontSize="10" VerticalAlignment="Center" Foreground="#A4A8AD"/>
-              <TextBlock Text="Maintenant" FontSize="12" Margin="5,0,0,0" Foreground="#A4A8AD"/>
+              <TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons" FontSize="10" VerticalAlignment="Center" Foreground="#E6FFFFFF"/>
+              <TextBlock Text="Maintenant" FontSize="12" Margin="5,0,0,0" Foreground="#E6FFFFFF"/>
             </StackPanel>
           </Button>
           <Grid VerticalAlignment="Center">
 
-            <!-- 4.63 : Maintenant : une vedette, quatre lignes, « Écris à Nox » -->
+            <!-- Maintenant : une vedette, puis une carte par sujet (5.0), « Écris à Nox » -->
             <StackPanel x:Name="PgNow" Visibility="Collapsed">
-              <Grid x:Name="WStar" Background="#00000000" Cursor="Hand">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <Border x:Name="WArt" Width="56" Height="56" CornerRadius="6" Background="#1E2124" Margin="0,0,13,0" VerticalAlignment="Center" Visibility="Collapsed"/>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                  <TextBlock x:Name="WKicker" FontSize="12.5" Foreground="#A4A8AD" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock x:Name="WTitle" FontFamily="$TitleFont" FontSize="18" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="50" Margin="0,1,0,0"/>
-                  <TextBlock x:Name="WSub" FontSize="12.5" Foreground="#A4A8AD" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
-                  <StackPanel x:Name="WBtns" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
-                    <Button x:Name="BWOk" Style="{StaticResource Chip}" Background="#7A90F2" Margin="0,0,6,0"><TextBlock x:Name="BWOkTxt" Text="Confirmer" FontSize="12" Foreground="#0F1115"/></Button>
-                    <Button x:Name="BWNo" Style="{StaticResource Chip}"><TextBlock x:Name="BWNoTxt" Text="Annuler" FontSize="12"/></Button>
+              <Grid Margin="3,0,3,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid x:Name="WStar" Background="#00000000" Cursor="Hand">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Grid Margin="0,0,13,0" VerticalAlignment="Top">
+                    <Grid x:Name="WEcl" Margin="0,3,0,0"/>
+                    <Border x:Name="WArt" Width="50" Height="50" CornerRadius="13" Background="#24242A" Visibility="Collapsed"/>
+                  </Grid>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="WKicker" FontSize="12.5" Foreground="#B8B8C2" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="WTitle" FontFamily="$TitleFont" FontSize="18" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="50"/>
+                    <TextBlock x:Name="WSub" FontSize="12.5" Foreground="#B8B8C2" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                   </StackPanel>
+                </Grid>
+                <StackPanel Grid.Column="1" Margin="14,-3,0,0" VerticalAlignment="Top">
+                  <TextBlock x:Name="WClock" FontFamily="$ThinFont" FontSize="32" LineHeight="34" LineStackingStrategy="BlockLineHeight" HorizontalAlignment="Right"/>
+                  <TextBlock x:Name="WDate" FontSize="12.5" Foreground="#B8B8C2" HorizontalAlignment="Right"/>
                 </StackPanel>
               </Grid>
-              <StackPanel Margin="0,10,0,0">
-                <Border x:Name="WRMusic" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="2,6" Background="#00000000" Cursor="Hand">
-                  <DockPanel>
-                    <TextBlock x:Name="WLMusic" DockPanel.Dock="Right" FontSize="13" Foreground="#ECECE7" TextTrimming="CharacterEllipsis" MaxWidth="290" Margin="12,0,0,0"/>
-                    <TextBlock Text="Musique" FontSize="13" Foreground="#A4A8AD"/>
-                  </DockPanel>
-                </Border>
-                <Border x:Name="WRAgenda" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="2,6" Background="#00000000" Cursor="Hand">
-                  <DockPanel>
-                    <TextBlock x:Name="WLAgenda" DockPanel.Dock="Right" FontSize="13" Foreground="#ECECE7" TextTrimming="CharacterEllipsis" MaxWidth="290" Margin="12,0,0,0"/>
-                    <TextBlock Text="Agenda" FontSize="13" Foreground="#A4A8AD"/>
-                  </DockPanel>
-                </Border>
-                <Border x:Name="WRHouse" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="2,6" Background="#00000000" Cursor="Hand">
-                  <DockPanel>
-                    <TextBlock x:Name="WLHouse" DockPanel.Dock="Right" FontSize="13" Foreground="#ECECE7" TextTrimming="CharacterEllipsis" MaxWidth="290" Margin="12,0,0,0"/>
-                    <TextBlock Text="Maison" FontSize="13" Foreground="#A4A8AD"/>
-                  </DockPanel>
-                </Border>
-                <Border x:Name="WRNotifs" BorderBrush="#14FFFFFF" BorderThickness="0,1,0,0" Padding="2,6" Background="#00000000" Cursor="Hand">
-                  <DockPanel>
-                    <TextBlock x:Name="WLNotifs" DockPanel.Dock="Right" FontSize="13" Foreground="#ECECE7" TextTrimming="CharacterEllipsis" MaxWidth="290" Margin="12,0,0,0"/>
-                    <TextBlock Text="Notifications" FontSize="13" Foreground="#A4A8AD"/>
-                  </DockPanel>
-                </Border>
+              <StackPanel x:Name="WBtns" Orientation="Horizontal" Margin="56,9,0,0" Visibility="Collapsed">
+                <Button x:Name="BWOk" Style="{StaticResource Chip}" Background="#F3DDB4" Margin="0,0,6,0"><TextBlock x:Name="BWOkTxt" Text="Confirmer" FontSize="12.5" FontWeight="SemiBold" Foreground="#1B1B1F"/></Button>
+                <Button x:Name="BWNo" Style="{StaticResource Chip}"><TextBlock x:Name="BWNoTxt" Text="Annuler" FontSize="12.5" FontWeight="SemiBold"/></Button>
               </StackPanel>
-              <Border x:Name="WAsk" Margin="0,8,0,0" CornerRadius="6" Background="#1FFFFFFF" Height="32" Padding="14,0" Cursor="Hand">
-                <TextBlock Text="Écris ou parle à Nox" FontSize="13" Foreground="#A4A8AD" VerticalAlignment="Center"/>
+              <Border x:Name="WRHouse" Margin="0,12,0,0" CornerRadius="18" Padding="13,10,13,12" Background="{StaticResource Maison}" Cursor="Hand">
+                <StackPanel>
+                  <TextBlock x:Name="WLHouse" FontSize="12.5" Foreground="#E6FFFFFF" TextTrimming="CharacterEllipsis"/>
+                  <UniformGrid x:Name="WRooms" Rows="1" Margin="0,8,-6,0" Visibility="Collapsed"/>
+                </StackPanel>
               </Border>
+              <UniformGrid Rows="1" Margin="0,8,-8,0">
+                <Border x:Name="WRAgenda" Margin="0,0,8,0" CornerRadius="18" Padding="14,10,14,11" Background="{StaticResource Bureau}" Cursor="Hand">
+                  <StackPanel>
+                    <TextBlock Text="Agenda" FontSize="12.5" Foreground="#E6FFFFFF"/>
+                    <TextBlock x:Name="WLAgenda" FontFamily="$TitleFont" FontSize="14.5" Foreground="White" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </Border>
+                <Border x:Name="WRMusic" Margin="0,0,8,0" CornerRadius="18" Padding="14,10,14,11" Background="{StaticResource Finances}" Cursor="Hand">
+                  <StackPanel>
+                    <TextBlock Text="Musique" FontSize="12.5" Foreground="#E6FFFFFF"/>
+                    <TextBlock x:Name="WLMusic" FontFamily="$TitleFont" FontSize="14.5" Foreground="White" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </Border>
+              </UniformGrid>
+              <DockPanel Margin="0,8,0,0">
+                <Border x:Name="WRNotifs" DockPanel.Dock="Left" Margin="0,0,8,0" CornerRadius="18" Background="#3B000000" Height="36" Padding="14,0,15,0" Cursor="Hand">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xEA8F;" FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="#C9CAD3" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="WLNotifs" FontSize="13" Foreground="#C9CAD3" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                  </StackPanel>
+                </Border>
+                <Border x:Name="WAsk" CornerRadius="18" Background="#3B000000" Height="36" Padding="16,0" Cursor="Hand">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="&#xE720;" FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="#C9CAD3" VerticalAlignment="Center"/>
+                    <TextBlock Text="Écris ou parle à Nox" FontSize="13" Foreground="#C9CAD3" VerticalAlignment="Center"/>
+                  </DockPanel>
+                </Border>
+              </DockPanel>
             </StackPanel>
 
             <!-- Musique -->
             <StackPanel x:Name="PgMusic">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <Border x:Name="EArtBox" Width="56" Height="56" CornerRadius="6" Background="#1E2124">
-                  <TextBlock x:Name="EArtIco" Text="&#xEC4F;" FontFamily="Segoe Fluent Icons" FontSize="22" Foreground="#4A4F55" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Border x:Name="EArtBox" Width="56" Height="56" CornerRadius="13" Background="#24242A">
+                  <TextBlock x:Name="EArtIco" Text="&#xEC4F;" FontFamily="Segoe Fluent Icons" FontSize="22" Foreground="#8E8F9A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel Grid.Column="1" Margin="13,0,8,0" VerticalAlignment="Center">
                   <TextBlock x:Name="ETitle" FontFamily="$TitleFont" FontSize="16" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock x:Name="EArtist" FontSize="13" Foreground="#A4A8AD" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
-                  <TextBlock x:Name="EApp" FontSize="11" Foreground="#A4A8AD" Margin="0,3,0,0"/>
+                  <TextBlock x:Name="EArtist" FontSize="13" Foreground="#E6FFFFFF" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                  <TextBlock x:Name="EApp" FontSize="11" Foreground="#E6FFFFFF" Margin="0,3,0,0"/>
                 </StackPanel>
                 <Button x:Name="BLike" Grid.Column="2" Style="{StaticResource IconBtn}" Padding="8" VerticalAlignment="Center" Visibility="Collapsed">
-                  <TextBlock x:Name="BLikeIco" Text="&#xE006;" FontFamily="Segoe Fluent Icons" FontSize="17" Foreground="#A4A8AD"/>
+                  <TextBlock x:Name="BLikeIco" Text="&#xE006;" FontFamily="Segoe Fluent Icons" FontSize="17" Foreground="#E6FFFFFF"/>
                 </Button>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Height="16" VerticalAlignment="Top" Margin="0,4,0,0" Visibility="Collapsed">
                   <Rectangle x:Name="Eq5" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
@@ -4657,8 +3680,8 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
                 </StackPanel>
               </Grid>
               <DockPanel x:Name="EProg" Margin="0,10,0,0">
-                <TextBlock x:Name="EPos" DockPanel.Dock="Left" FontSize="12" Foreground="#A4A8AD" Width="38" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
-                <TextBlock x:Name="ELeft" DockPanel.Dock="Right" FontSize="12" Foreground="#A4A8AD" Width="42" Typography.NumeralAlignment="Tabular" TextAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock x:Name="EPos" DockPanel.Dock="Left" FontSize="12" Foreground="#E6FFFFFF" Width="38" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ELeft" DockPanel.Dock="Right" FontSize="12" Foreground="#E6FFFFFF" Width="42" Typography.NumeralAlignment="Tabular" TextAlignment="Right" VerticalAlignment="Center"/>
                 <Grid x:Name="EBarHit" VerticalAlignment="Center" Height="18" Background="#00000000" Cursor="Hand">
                   <!-- reste du morceau : trait fin ; partie écoutée : vague qui ondule pendant la lecture -->
                   <Path x:Name="ERest" StrokeThickness="3" Stroke="#30FFFFFF" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
@@ -4682,12 +3705,12 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
               <Grid x:Name="MBig" Margin="0,12,0,0" Visibility="Collapsed">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <StackPanel>
-                  <TextBlock Text="À suivre" FontSize="11" Foreground="#A4A8AD" Margin="0,0,0,6"/>
+                  <TextBlock Text="À suivre" FontSize="11" Foreground="#E6FFFFFF" Margin="0,0,0,6"/>
                   <StackPanel x:Name="MQueue"/>
-                  <TextBlock x:Name="MQueueEmpty" Text="Rien dans la file" FontSize="12" Foreground="#A4A8AD" Visibility="Collapsed"/>
+                  <TextBlock x:Name="MQueueEmpty" Text="Rien dans la file" FontSize="12" Foreground="#E6FFFFFF" Visibility="Collapsed"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
-                  <TextBlock Text="Tes playlists" FontSize="11" Foreground="#A4A8AD" Margin="0,0,0,6"/>
+                  <TextBlock Text="Tes playlists" FontSize="11" Foreground="#E6FFFFFF" Margin="0,0,0,6"/>
                   <StackPanel x:Name="MLists"/>
                 </StackPanel>
               </Grid>
@@ -4697,70 +3720,52 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
             <StackPanel x:Name="PgNox" Visibility="Collapsed">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <!-- 4.64 : le pictogramme de Nox (deux yeux et un bec, blanc sur carré cobalt), même dessin que dans l'appli (charte Instrument) -->
-                <Viewbox Width="40" Height="40">
-                  <Canvas x:Name="NOwl" Width="64" Height="64" RenderTransformOrigin="0.5,0.5">
-                    <Canvas.RenderTransform><RotateTransform/></Canvas.RenderTransform>
-                    <Border x:Name="NMask" Width="64" Height="64" CornerRadius="6" Background="#2A4BD7" BorderBrush="#F07468" BorderThickness="0"/>
-                    <Canvas x:Name="NPupils" Width="64" Height="64">
-                      <Canvas.RenderTransform><TranslateTransform/></Canvas.RenderTransform>
-                      <Grid x:Name="NEyeL" Width="20" Height="20" Canvas.Left="12.86" Canvas.Top="18.57" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
-                        <Ellipse Stroke="#F7F7F4" StrokeThickness="5.1"/>
-                      </Grid>
-                      <Grid x:Name="NEyeR" Width="20" Height="20" Canvas.Left="31.14" Canvas.Top="18.57" RenderTransformOrigin="0.5,0.5">
-                        <Grid.RenderTransform><ScaleTransform/></Grid.RenderTransform>
-                        <Ellipse Stroke="#F7F7F4" StrokeThickness="5.1"/>
-                      </Grid>
-                    </Canvas>
-                    <Path Data="M28.57,41.14 L35.43,41.14 L32,46.29 Z" Fill="#F7F7F4" Stroke="#F7F7F4" StrokeThickness="5.1" StrokeLineJoin="Round"/>
-                  </Canvas>
-                </Viewbox>
+                <Grid x:Name="NEcl" VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Nox" FontFamily="$TitleFont" FontSize="16"/>
-                    <Rectangle x:Name="NDot" Width="8" Height="8" RadiusX="1.5" RadiusY="1.5" Margin="9,3,0,0" VerticalAlignment="Center" Fill="#A4A8AD"/>
-                    <TextBlock x:Name="NState" FontSize="12.5" Foreground="#A4A8AD" Margin="6,3,0,0" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="NBusy" Text="  · écrit…" FontSize="12.5" Foreground="#8DA0F5" Margin="0,3,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    <Rectangle x:Name="NDot" Width="8" Height="8" RadiusX="4" RadiusY="4" Margin="9,3,0,0" VerticalAlignment="Center" Fill="#B8B8C2"/>
+                    <TextBlock x:Name="NState" FontSize="12.5" Foreground="#B8B8C2" Margin="6,3,0,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="NBusy" Text="  · écrit…" FontSize="12.5" Foreground="#F3DDB4" Margin="0,3,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                   </StackPanel>
-                  <TextBlock x:Name="NAct" FontSize="12.5" Foreground="#A4A8AD" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                  <TextBlock x:Name="NAct" FontSize="12.5" Foreground="#B8B8C2" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                 </StackPanel>
               </Grid>
-              <Border x:Name="NLastBox" Margin="0,10,0,0" Background="#14FFFFFF" CornerRadius="6" Padding="12,7" Visibility="Collapsed">
+              <Border x:Name="NLastBox" Margin="0,10,0,0" Background="#14FFFFFF" CornerRadius="16" Padding="12,7" Visibility="Collapsed">
                 <StackPanel>
-                  <TextBlock x:Name="NLastTime" FontSize="10.5" Foreground="#A4A8AD"/>
-                  <TextBlock x:Name="NLast" FontSize="12.5" Foreground="#ECECE7" TextWrapping="Wrap" MaxHeight="50" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock x:Name="NLastTime" FontSize="10.5" Foreground="#B8B8C2"/>
+                  <TextBlock x:Name="NLast" FontSize="12.5" Foreground="#F4F4F6" TextWrapping="Wrap" MaxHeight="50" TextTrimming="CharacterEllipsis"/>
                   <StackPanel x:Name="NBtns" Orientation="Horizontal" Margin="0,7,0,0" Visibility="Collapsed"/>
                 </StackPanel>
               </Border>
-              <Border x:Name="NConfirm" Margin="0,8,0,0" Background="#247A90F2" CornerRadius="6" Padding="12,8" Visibility="Collapsed">
+              <Border x:Name="NConfirm" Margin="0,8,0,0" Background="#24F3DDB4" CornerRadius="16" Padding="12,8" Visibility="Collapsed">
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                     <Button x:Name="BConfNo" Style="{StaticResource Chip}" Margin="0,0,6,0"><TextBlock Text="Annuler" FontSize="12"/></Button>
-                    <Button x:Name="BConfOk" Style="{StaticResource Chip}" Background="#7A90F2" Foreground="#0F1115"><TextBlock Text="Confirmer" FontSize="12" Foreground="#0F1115"/></Button>
+                    <Button x:Name="BConfOk" Style="{StaticResource Chip}" Background="#F3DDB4" Foreground="#1B1B1F"><TextBlock Text="Confirmer" FontSize="12" Foreground="#1B1B1F"/></Button>
                   </StackPanel>
                   <TextBlock x:Name="NConfText" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </DockPanel>
               </Border>
-              <Border x:Name="NSms" Margin="0,8,0,0" Background="#14FFFFFF" CornerRadius="6" Padding="12,7" Visibility="Collapsed">
+              <Border x:Name="NSms" Margin="0,8,0,0" Background="#14FFFFFF" CornerRadius="16" Padding="12,7" Visibility="Collapsed">
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                    <Button x:Name="BSmsReply" Style="{StaticResource Chip}" Background="#7A90F2" Foreground="#0F1115" Margin="0,0,6,0"><TextBlock Text="Répondre" FontSize="12" Foreground="#0F1115"/></Button>
+                    <Button x:Name="BSmsReply" Style="{StaticResource Chip}" Background="#F3DDB4" Foreground="#1B1B1F" Margin="0,0,6,0"><TextBlock Text="Répondre" FontSize="12" Foreground="#1B1B1F"/></Button>
                     <Button x:Name="BSmsX" Style="{StaticResource Chip}" ToolTip="Ne pas répondre"><TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="10"/></Button>
                   </StackPanel>
                   <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="NSmsWho" FontSize="10.5" Foreground="#A4A8AD" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="NSmsText" FontSize="12.5" Foreground="#ECECE7" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="NSmsWho" FontSize="10.5" Foreground="#B8B8C2" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="NSmsText" FontSize="12.5" Foreground="#F4F4F6" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
                 </DockPanel>
               </Border>
-              <Border Margin="0,10,0,0" CornerRadius="6" Background="#1FFFFFFF" Height="34" Padding="14,0,3,0">
+              <Border Margin="0,10,0,0" CornerRadius="18" Background="#3B000000" Height="36" Padding="14,0,3,0">
                 <DockPanel>
                   <Button x:Name="BSend" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Padding="7"><TextBlock Text="&#xE724;" FontFamily="Segoe Fluent Icons" FontSize="13"/></Button>
                   <Button x:Name="BMic" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Padding="7" ToolTip="Maintiens pour parler à Nox"><TextBlock Text="&#xE720;" FontFamily="Segoe Fluent Icons" FontSize="13"/></Button>
                   <Button x:Name="BCall" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Padding="7" ToolTip="Rappelle-moi : Nox appelle ton portable"><TextBlock Text="&#xE717;" FontFamily="Segoe Fluent Icons" FontSize="13"/></Button>
                   <Grid VerticalAlignment="Center">
-                    <TextBlock x:Name="NPh" Text="Écris à Nox, ou maintiens le micro" FontSize="13" Foreground="#A4A8AD" IsHitTestVisible="False"/>
+                    <TextBlock x:Name="NPh" Text="Écris à Nox, ou maintiens le micro" FontSize="13" Foreground="#B8B8C2" IsHitTestVisible="False"/>
                     <TextBox x:Name="NInput" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" FontSize="13" Padding="-2,0,0,0" FontFamily="$BodyFont"/>
                   </Grid>
                 </DockPanel>
@@ -4770,17 +3775,17 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
             <!-- Maison : routines et pièces (lumières Hue, par Nox) -->
             <StackPanel x:Name="PgHouse" Visibility="Collapsed">
               <DockPanel Margin="2,0,0,8">
-                <TextBlock x:Name="HSummary" DockPanel.Dock="Right" FontSize="12" Foreground="#A4A8AD"/>
+                <TextBlock x:Name="HSummary" DockPanel.Dock="Right" FontSize="12" Foreground="#E6FFFFFF"/>
                 <TextBlock Text="Maison" FontFamily="$TitleFont" FontSize="15"/>
               </DockPanel>
               <WrapPanel x:Name="HRoutines" Margin="0,0,0,10"/>
               <UniformGrid x:Name="HRooms" Columns="3"/>
-              <TextBlock x:Name="HEmpty" Text="Les lumières arrivent…" FontSize="12.5" Foreground="#A4A8AD" Margin="2,2,0,2"/>
+              <TextBlock x:Name="HEmpty" Text="Les lumières arrivent…" FontSize="12.5" Foreground="#E6FFFFFF" Margin="2,2,0,2"/>
             </StackPanel>
 
             <!-- Agenda : les 7 prochains jours, puis les rendez-vous du jour choisi -->
             <StackPanel x:Name="PgAgenda" Visibility="Collapsed">
-              <TextBlock x:Name="AMonth" FontSize="12" Foreground="#A4A8AD" Margin="2,0,0,6"/>
+              <TextBlock x:Name="AMonth" FontSize="12" Foreground="#E6FFFFFF" Margin="2,0,0,6"/>
               <UniformGrid x:Name="ADays" Columns="7" Margin="0,0,0,10"/>
               <StackPanel x:Name="AList"/>
             </StackPanel>
@@ -4795,11 +3800,11 @@ $BodyFont = "$FontUri#Archivo, Segoe UI Variable Text, Segoe UI"
         </DockPanel>
       </Border>
 
-      <!-- pochette qui « voyage » de la pilule réduite vers la vue ouverte -->
-      <Border x:Name="Flyer" Visibility="Collapsed" CornerRadius="6" IsHitTestVisible="False"/>
     </Canvas>
-    <!-- liseré coloré, dessiné par-dessus tout le reste -->
-    <Path x:Name="Edge" IsHitTestVisible="False" StrokeThickness="1" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+    <!-- fin liseré, dessiné par-dessus tout le reste -->
+    <Path x:Name="Edge" IsHitTestVisible="False" Stroke="#24FFFFFF" StrokeThickness="1"/>
+    <!-- pochette qui « voyage » du second galet vers la vue ouverte -->
+    <Border x:Name="Flyer" Visibility="Collapsed" CornerRadius="12" IsHitTestVisible="False"/>
   </Canvas>
 </Window>
 

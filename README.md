@@ -1,8 +1,6 @@
 # Dynamic Island pour Windows 11
 
-Une pilule façon iPhone en haut de l'écran : heure, batterie, musique en cours (couleurs de la pochette), agenda, lumières, notifications, alertes volume/charge et statut de Nox.
-
-Un panneau latéral s'ouvre aussi en approchant la souris du bord droit de l'écran : dépôt d'un fichier pour Nox, actions sur ce que tu viens de copier, « Que faire ici ? ».
+Un galet qui flotte en haut de l'écran : heure, musique en cours (couleurs de la pochette), agenda, lumières, notifications, alertes volume/charge et statut de Nox. Pendant la musique, un second galet s'en détache. Un fichier déposé dessus part à Nox.
 
 ## Installer (ou réparer)
 
