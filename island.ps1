@@ -821,8 +821,8 @@ namespace Island {
       bool anneau = etat == "appel";
       double s = anneau ? 0.74 : (ouvert ? 0.94 : 0.96);
       Va(sc, ScaleTransform.ScaleXProperty, s); Va(sc, ScaleTransform.ScaleYProperty, s);
-      Va(tr, TranslateTransform.XProperty, anneau ? 0 : disc * (ouvert ? -0.27 : -0.15));
-      Va(tr, TranslateTransform.YProperty, anneau ? 0 : disc * (ouvert ? -0.20 : -0.13));
+      Va(tr, TranslateTransform.XProperty, anneau ? 0 : disc * (ouvert ? -0.22 : -0.15));
+      Va(tr, TranslateTransform.YProperty, anneau ? 0 : disc * (ouvert ? -0.17 : -0.13));
       clair1.Color = etat == "panne" ? Hex(0xFFB3A3) : Clair1;
       clair2.Color = etat == "panne" ? Hex(0xB06A5C) : (anneau ? Clair1 : Clair2);
       host.Opacity = etat == "off" ? 0.55 : 1;
@@ -1919,7 +1919,7 @@ namespace Island {
         E<TextBlock>("ETitle").Text = title; E<TextBlock>("EArtist").Text = artist; E<TextBlock>("EApp").Text = app;
         SetMarquee(string.IsNullOrEmpty(artist) ? title : title + " · " + artist);
         Safe("fond", delegate { SetAmbArt(art); });
-        if (G(md, "color") is Color) { accent = (Color)G(md, "color"); AnimColor(accentBrush, SolidColorBrush.ColorProperty, accent, 600); }
+        if (G(md, "color") is Color) { accent = (Color)G(md, "color"); AnimColor(accentBrush, SolidColorBrush.ColorProperty, Fx.Mix(accent, Colors.White, 0.45), 600); }   // éclaircie : lisible sur le galet teinté
         bool sameSong = (title + "|" + artist) == lastSong;
         lastSong = title + "|" + artist;
         if (!firstTrack && !sameSong && Bool(G(sync, "playing")) && !expandedOn) ShowPeek(art, "", "#FFFFFF", "#24242A", app, title, artist, 3000, false);
@@ -3492,9 +3492,9 @@ $BodyFont = "$FontUri#Albert Sans, Segoe UI Variable Text, Segoe UI"
     <Rectangle x:Name="TopHit" Canvas.Top="-5" Width="0" Height="6" Fill="#01000000"/>
 
     <!-- la forme et son ombre (dessinées image par image) -->
-    <Path x:Name="Ombre3" Fill="#0D000000" IsHitTestVisible="False"/>
-    <Path x:Name="Ombre2" Fill="#17000000" IsHitTestVisible="False"/>
-    <Path x:Name="Ombre1" Fill="#26000000" IsHitTestVisible="False"/>
+    <Path x:Name="Ombre3" Fill="#08000000" IsHitTestVisible="False"/>
+    <Path x:Name="Ombre2" Fill="#0D000000" IsHitTestVisible="False"/>
+    <Path x:Name="Ombre1" Fill="#1C000000" IsHitTestVisible="False"/>
     <Path x:Name="Shape"/>
 
     <!-- second galet : la musique en cours -->
