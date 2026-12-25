@@ -4,6 +4,7 @@
 param([string]$Sortie = (Join-Path $env:TEMP 'captures'))
 $ErrorActionPreference = 'Stop'
 $racine = Split-Path -Parent $PSScriptRoot
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 2 } catch { Write-Host "résolution inchangée : $($_.Exception.Message)" }   # écran assez grand pour Sillon
 $fichier = Join-Path $racine 'island.ps1'
 $script:echecs = @()
 function Verifier($quoi, [bool]$ok, $detail = '') {
