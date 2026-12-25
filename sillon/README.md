@@ -1,0 +1,35 @@
+# Sillon
+
+Lecteur Spotify perso pour Windows 11, au style Titane : écoute, bibliothèque, recherche, lecteur réduit toujours au-dessus. Appli personnelle, non éditée par Spotify. Il faut Spotify Premium.
+
+## Installer (ou réparer)
+
+Dans PowerShell :
+
+```powershell
+$sha = (irm https://api.github.com/repos/Mathis-4/dynamic-island/commits/main).sha; iex ((irm "https://raw.githubusercontent.com/Mathis-4/dynamic-island/$sha/sillon/installer.ps1").TrimStart([char]0xFEFF))
+```
+
+Vérifier (doit afficher la version) :
+
+```powershell
+Get-Content "$env:LOCALAPPDATA\Sillon\app\sillon\version.txt"
+```
+
+La fenêtre s'ouvre sur les deux réglages à faire une fois : relier le compte, puis installer le lecteur de ce PC.
+
+## Comment ça marche
+
+- `sillon.ps1` : sert la page à une fenêtre Edge, sur ce PC seulement, et fait tourner **Soloist**, le lecteur officiel de Spotify. Tout s'arrête quand la fenêtre se ferme.
+- `appli/` : la page. `spotify.js` parle à Spotify, `appli.js` dessine.
+- Soloist n'est pas dans ce dépôt (Spotify l'interdit) : il est téléchargé depuis Spotify, et remplacé tout seul au bout de 45 jours (chaque version expire à 90).
+- Mises à jour de Sillon : cherchées au démarrage, posées à la fermeture. Si une version ne s'ouvre pas, la précédente revient.
+
+## Désinstaller
+
+Fermer Sillon, puis :
+
+```powershell
+Remove-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Sillon.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Sillon.lnk') -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $env:LOCALAPPDATA 'Sillon') -Recurse -Force
+```
