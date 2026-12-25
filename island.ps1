@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '5.3'
+$Version = '5.4'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -1999,8 +1999,8 @@ namespace Island {
         parKey = key; parT = null; parL = null; parBusy = false; parTries = 0;
         parAt = title.Length > 0 && artist.Length > 0 ? now.AddSeconds(1.5) : DateTime.MaxValue;   // Windows met un instant à donner la nouvelle durée
       }
-      // durée corrigée après coup par Windows : on redemande
-      if (parL == null && !parBusy && parTries > 0 && parTries < 4 && parAt == DateTime.MaxValue && Math.Abs(end - parEnd) > 3) parAt = now;
+      // durée corrigée après coup par Windows : on redemande, même si des paroles sont déjà là (5.4 : elles seraient celles d'une autre version)
+      if (!parBusy && parTries > 0 && parTries < 4 && parAt == DateTime.MaxValue && Math.Abs(end - parEnd) > 3) parAt = now;
       if (now >= parAt && !parBusy) { parAt = DateTime.MaxValue; parBusy = true; parTries++; parEnd = end; LoadParoles(key, title, artist, end); }
       bool on = parL != null;
       if (on) {
@@ -3049,7 +3049,7 @@ $mediaScript = {
   $http.Timeout = [TimeSpan]::FromSeconds(10)
   $http.DefaultRequestHeaders.UserAgent.ParseAdd('MathisDynamicIsland/1.0')
   $updNext = [DateTime]::Now.AddSeconds(15)
-  $trackKey = ''; $artTries = 0; $artNext = [DateTime]::MinValue
+  $trackKey = ''; $artSig = ''; $artTries = 0; $artNext = [DateTime]::MinValue
   $likeTask = $null; $likeNext = $null; $likeN = 0
   # cœur Spotify : demandé à Nox (API Spotify), sans bloquer la boucle
   function Send-Like($c) {
@@ -3143,17 +3143,17 @@ $mediaScript = {
           $p = Await ($sess.TryGetMediaPropertiesAsync()) $tProps
           if ($p -and $p.Title) {
             $key = "$($p.Title)|$($p.Artist)|$($sess.SourceAppUserModelId)"
-            # pochette pas encore prête (fréquent juste après un démarrage) : on réessaie toutes les 2 s, 10 fois
+            # pochette pas encore prête, ou encore celle du titre précédent (5.4) : on la relit toutes les 2 s, 10 fois
             $retryArt = ($key -eq $trackKey -and $artTries -gt 0 -and [DateTime]::Now -ge $artNext)
             if ($key -ne $trackKey -or $retryArt) {
               if ($key -ne $trackKey) { $artTries = 10 }
               $trackKey = $key
-              $art = $null; $col = $fallback
+              $art = $null; $col = $fallback; $sig = ''
               try {
                 if ($p.Thumbnail) {
                   $ras = Await ($p.Thumbnail.OpenReadAsync()) $tStream
                   if ($ras) {
-                    $bytes = [Island.Img]::ReadAll($ras)
+                    $bytes = [Island.Img]::ReadAll($ras); $sig = [Convert]::ToBase64String($bytes)
                     $ms2 = New-Object System.IO.MemoryStream (,$bytes)
                     $bmp = [System.Windows.Media.Imaging.BitmapImage]::new()
                     $bmp.BeginInit(); $bmp.CacheOption = 'OnLoad'; $bmp.DecodePixelWidth = 160; $bmp.StreamSource = $ms2; $bmp.EndInit(); $bmp.Freeze()
@@ -3162,9 +3162,10 @@ $mediaScript = {
                   }
                 }
               } catch { BLog ("pochette : " + $_.Exception.Message) }
-              if ($art) { $artTries = 0 } else { $artTries--; $artNext = [DateTime]::Now.AddSeconds(2) }
-              if ($retryArt -and -not $art) { } else {
-              $sync.media = @{ key = $key + $(if ($art) { '|a' } else { '' }); title = [string]$p.Title; artist = [string]$p.Artist; app = [string]$sess.SourceAppUserModelId; art = $art; color = $col }
+              $artTries--; $artNext = [DateTime]::Now.AddSeconds(2)
+              if ($retryArt -and (-not $art -or $sig -eq $artSig)) { } else {
+              $artSig = $sig
+              $sync.media = @{ key = $key + '|' + $artTries; title = [string]$p.Title; artist = [string]$p.Artist; app = [string]$sess.SourceAppUserModelId; art = $art; color = $col }
               }
             }
             $tl = $sess.GetTimelineProperties()
