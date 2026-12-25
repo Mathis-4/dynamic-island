@@ -1,8 +1,8 @@
 ﻿# Sillon : lecteur Spotify perso. Ce programme sert la page à la fenêtre Edge et fait tourner Soloist,
-# le lecteur officiel de Spotify. Il n'écoute que sur ce PC (127.0.0.1). Rien n'est envoyé ailleurs qu'à Spotify et GitHub (mises à jour).
+# le lecteur officiel de Spotify. Il n'écoute que sur ce PC (127.0.0.1). Rien n'est envoyé ailleurs qu'à Spotify, GitHub (mises à jour) et LRCLIB (titre, artiste et durée, pour les paroles).
 param([int]$Port = 47821, [string]$Base = (Join-Path $env:LOCALAPPDATA 'Sillon'), [switch]$SansFenetre, [switch]$SansMaj, [int]$Duree = 0)
 $ErrorActionPreference = 'Stop'
-$Version = '1.1.0'
+$Version = '1.2.0'
 $Ici = $PSScriptRoot
 $Url = "http://127.0.0.1:$Port/"
 $ZipSoloist = 'https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip'
@@ -74,7 +74,7 @@ public static class SillonServeur {
   static readonly Regex Nom = new Regex(@"^[A-Za-z0-9-]+\.(html|css|js|svg|ico|ttf|woff2)$");
   static readonly Dictionary<string, string> Types = new Dictionary<string, string> {
     { ".html", "text/html; charset=utf-8" }, { ".css", "text/css; charset=utf-8" }, { ".js", "text/javascript; charset=utf-8" }, { ".svg", "image/svg+xml" }, { ".ico", "image/x-icon" }, { ".ttf", "font/ttf" }, { ".woff2", "font/woff2" } };
-  const string Csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com ws://127.0.0.1:*; media-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  const string Csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://lrclib.net ws://127.0.0.1:*; media-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
   public static void Demarrer(int port) {
     hote = "127.0.0.1:" + port; origine = "http://" + hote;

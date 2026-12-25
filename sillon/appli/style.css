@@ -61,6 +61,11 @@ h1,h2{font-family:"Mona Sans","Albert Sans",sans-serif;font-weight:500;letter-sp
 .su .vig{width:52px;height:52px}.su:disabled:hover{background:var(--voile)}.su b,.su small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.su b{font-weight:600}.su small{font-size:14px}
 .goutte{width:52px;height:52px;display:grid;place-items:center}.goutte i{width:42px;height:42px;border-radius:46% 54% 52% 48%/52% 44% 56% 48%;background:linear-gradient(150deg,#fff,oklch(.8 calc(var(--c)*1.8) var(--h)) 34%,oklch(.55 calc(var(--c)*2) calc(var(--h) + 50)));animation:goutte 5s ease-in-out infinite alternate}@keyframes goutte{to{border-radius:56% 44% 44% 56%/44% 56% 46% 54%;rotate:14deg}}
 
+/* Paroles : posées sur la lumière, entre l'avancement et « Après ce titre » ; le trait de lecture s'interrompt pour elles */
+.par{position:absolute;left:44px;right:calc(var(--col) + 40px);bottom:152px;height:106px;display:flex;flex-direction:column;justify-content:center;pointer-events:none;text-shadow:0 1px 6px oklch(.2 var(--c) var(--h)/.6)}.par p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 24px 8px 8px;margin:0 0 0 -8px}.par p:first-child{font:600 42px/1.1 "Mona Sans","Albert Sans",sans-serif;font-stretch:88%;letter-spacing:-.02em}.par p:last-child{font-size:20px;font-weight:500;opacity:.92}.par p:empty{display:none}
+.ec.avec .li{background:linear-gradient(0deg,#fff 146px,transparent 0 264px,#fff 0)}
+@media(max-width:999px),(max-height:719px){.par{display:none}.ec.avec .li{background:#fff}}
+
 /* Écran calme */
 nav,.outils,.gestes,.bas,.hv,.mg,.mchoix,.maia .dit,.tour .li{transition:opacity .35s}.veille :is(nav,.outils,.gestes,.bas,.hv,.mg,.mchoix,.maia .dit){opacity:0;transition-duration:1.4s}.veille .tour .li{opacity:.35;transition-duration:1.4s}.veille,.veille *{cursor:none!important}
 
