@@ -7,6 +7,7 @@ sillon/appli/appli.js
 sillon/appli/spotify.js
 sillon/appli/maree.js
 sillon/appli/trouvailles.js
+sillon/appli/paroles.js
 sillon/appli/logo.svg
 sillon/appli/sillon.ico
 fonts/AlbertSans-Regular.ttf
