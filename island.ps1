@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '5.2'
+$Version = '5.3'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -2012,7 +2012,9 @@ namespace Island {
         b = j < parL.Length ? parL[j] : "";
         ParLine("CPar1", a); ParLine("CPar2", b); ParLine("EPar1", a); ParLine("EPar2", b);
       }
-      if (on != parOn) { parOn = on; Vis("CParBox", on); Vis("CTitleBox", !on); Vis("EPar", on); }
+      Vis("EPar", on);
+      if (sillon) on = false;   // 5.3 : Sillon devant montre déjà les paroles : le galet garde le titre
+      if (on != parOn) { parOn = on; Vis("CParBox", on); Vis("CTitleBox", !on); }
     }
     void ParLine(string n, string t) {
       TextBlock x = E<TextBlock>(n);
