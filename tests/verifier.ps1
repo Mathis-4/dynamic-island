@@ -71,8 +71,14 @@ $faux = {
     $lrc = '[00:20.00]Première phrase inventée\n[01:00.00]Phrase en cours, inventée pour l''essai\n[02:00.00]Phrase suivante, inventée aussi\n[03:00.00]'
     if ($chemin -eq '/api/get' -and $q -like '*track_name=Chanson d''essai&artist_name=Artiste inventé&duration=200*') { $t = '{"duration":200.0,"syncedLyrics":"' + $lrc + '"}' }
     if ($chemin -eq '/api/search') { $t = '[]'; if ($q -like '*track_name=Autre titre&artist_name=Premier') { $t = '[{"duration":150.0,"syncedLyrics":"[00:01.00]Mauvaise version\n[00:02.00]Non"},{"duration":201.4,"syncedLyrics":"' + $lrc + '"}]' } }
+    # 5.2 : fausse fenêtre Sillon : titre, son muet et infos de lecture, comme la vraie
+    $type = 'application/json'
+    if ($chemin -eq '/sillon') {
+      $type = 'text/html'
+      $t = '<!DOCTYPE html><meta charset="utf-8"><title>Sillon</title><body style="background:#222"><script>const n=80000,b=new DataView(new ArrayBuffer(44+n)),t=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));t(0,"RIFF");b.setUint32(4,36+n,true);t(8,"WAVEfmt ");b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,8000,true);b.setUint32(28,8000,true);b.setUint16(32,1,true);b.setUint16(34,8,true);t(36,"data");b.setUint32(40,n,true);for(let i=44;i<44+n;i++)b.setUint8(i,128);const a=new Audio(URL.createObjectURL(new Blob([b],{type:"audio/wav"})));a.loop=true;a.play();const m=navigator.mediaSession;m.metadata=new MediaMetadata({title:"Chanson d\u0027essai",artist:"Artiste inventé",album:"Album"});m.playbackState="playing";m.setActionHandler("pause",()=>{});m.setPositionState({duration:200,position:61,playbackRate:1})</script>'
+    }
     if (-not $t) { $c.Response.StatusCode = 404; $t = '{}' }
-    $b = [Text.Encoding]::UTF8.GetBytes($t); $c.Response.ContentType = 'application/json; charset=utf-8'
+    $b = [Text.Encoding]::UTF8.GetBytes($t); $c.Response.ContentType = "$type; charset=utf-8"
     $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
   }
 }
@@ -184,6 +190,35 @@ Verifier 'paroles : second essai, et titre pendant l''introduction' ((Lignes 'EP
 Appeler 'SetExpanded' @($false); $sync.playing = $false; Attendre 900
 Appeler 'ShowPeek' @($null, [string][char]0xE787, '#FFFFFF', '#33FFFFFF', 'Agenda', 'Exemple de rendez-vous', 'dans 15 min', 3000, $false); Appeler 'Refresh' @(); Attendre 1100; Capturer '08-agenda'
 Appeler 'ShowPeek' @($null, '', '#FFFFFF', 'nox', 'Nox · feu vert', 'Envoyer ce message d''exemple ?', $null, 3000, $true); Appeler 'Refresh' @(); Attendre 1100; Capturer '09-accord'
+
+# 5.2 : Sillon devant (vrai Edge, fausse page) : la pilule se range en haut à gauche, puis revient
+$edge = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe').'(default)'
+$ecran = [Windows.SystemParameters]::WorkArea
+function Centre { return $win.Left + $win.Width / 2 }
+Attendre 4000
+Verifier 'sans Sillon : pilule au milieu' ([Math]::Abs((Centre) - $ecran.Width / 2) -lt 2) (Centre)
+$sync.media = $null; $sync.timeline = $null
+$lecture = [scriptblock]::Create((Code '$mediaScript').Substring('$mediaScript = {'.Length).TrimEnd('}').Replace('$updNext = [DateTime]::Now.AddSeconds(15)', '$updNext = [DateTime]::Now.AddDays(1)'))
+$null = Start-Worker $lecture @($sync)
+$null = Start-Process $edge "--app=http://localhost:$port/sillon", '--no-first-run', '--autoplay-policy=no-user-gesture-required', "--user-data-dir=$Here\edge", '--window-position=0,0', "--window-size=$([int]$ecran.Width),$([int]$ecran.Height)"
+$fin = [DateTime]::Now.AddSeconds(40)
+while ([DateTime]::Now -lt $fin -and -not (Champ 'sillon')) { Attendre 500 }
+Attendre 1500; Capturer '12-sillon'
+Verifier 'Sillon devant : pilule en haut à gauche' ((Champ 'sillon') -and [Math]::Abs((Centre) - 268) -lt 12 -and (Champ 'topTarget') -lt 12) "$(Centre) ; $(Champ 'topTarget')"
+Attendre 6000; Capturer '13-sillon-paroles'
+if ($sync.media) {
+  Write-Host "session vue par Windows : $($sync.media.app) | $($sync.media.title) | $($sync.media.artist) | $($sync.timeline.pos) / $($sync.timeline.end)"
+  Verifier 'paroles pendant Sillon' ((Lignes 'CPar') -eq $attendu) (Lignes 'CPar')
+} else { Write-Host 'NON VU  paroles pendant Sillon : Windows ne donne aucune session de lecture ici' }
+$forme = $win.FindName('Shape').Data.Bounds
+Verifier 'Sillon : la pilule ne sort pas de l''écran' ($win.Left + $forme.Left -ge 0) ($win.Left + $forme.Left)
+Appeler 'SetExpanded' @($true); Attendre 1500; Capturer '14-sillon-ouverte'
+Verifier 'Sillon : vue ouverte dans l''écran' ($win.Left + $win.FindName('Shape').Data.Bounds.Left -ge 0) ($win.Left + $win.FindName('Shape').Data.Bounds.Left)
+Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*pilule-test*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Attendre 1500
+Verifier 'Sillon fermé pendant l''usage : la vue ouverte ne bouge pas' ([Math]::Abs((Centre) - 268) -lt 12) (Centre)
+Appeler 'SetExpanded' @($false); Attendre 2500
+Verifier 'Sillon quitté : pilule revenue au milieu' ([Math]::Abs((Centre) - $ecran.Width / 2) -lt 2) (Centre)
 
 # ---------- 6. journal ----------
 $journal = Get-Content $LogPath -Encoding UTF8

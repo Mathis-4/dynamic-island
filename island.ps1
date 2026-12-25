@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '5.1'
+$Version = '5.2'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -244,6 +244,22 @@ namespace Island {
       if (r.L > x || r.R < x || r.T > y || r.B < y + 200) return false;
       top = r.T; return true;
     }
+    // 5.2 : Sillon (fenêtre Edge sans onglets, titre « Sillon ») au premier plan et sous la pilule : vrai + coin haut gauche.
+    // Son lecteur réduit porte le même titre : trop petit, il ne compte pas.
+    public static bool SillonUnder(int x, int y, out int left, out int top) {
+      left = 0; top = 0;
+      IntPtr h = GetForegroundWindow();
+      if (h == IntPtr.Zero || IsIconic(h)) return false;
+      System.Text.StringBuilder sb = new System.Text.StringBuilder(64); GetClassName(h, sb, 64);
+      if (sb.ToString() != "Chrome_WidgetWin_1") return false;
+      GetWindowText(h, sb, 64);
+      if (sb.ToString() != "Sillon") return false;
+      RECT r; if (!GetWindowRect(h, out r) || r.L > x || r.R < x || r.T > y || r.B < y + 200) return false;
+      left = r.L; top = r.T; return true;
+    }
+    public static bool IsForeground(IntPtr h) { return GetForegroundWindow() == h; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+    public static bool SillonOpen() { return FindWindow("Chrome_WidgetWin_1", "Sillon") != IntPtr.Zero; }
     // v4.54 : plusieurs écrans
     [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
@@ -1132,9 +1148,15 @@ namespace Island {
       if (!first && !hiddenFs) { root.BeginAnimation(UIElement.OpacityProperty, null); root.Opacity = 0; Anim(root, UIElement.OpacityProperty, 1, 260, 0, null); }
       Log("écran : " + (curWa.IsEmpty ? "principal" : string.Format("{0:0},{1:0} {2:0}x{3:0}", wa.Left, wa.Top, wa.Width, wa.Height)));
     }
-    void Place() {
+    // 5.2 (demande de Mathis) : Sillon devant : la pilule se range en haut à gauche, dans sa barre de titre, pour laisser son menu libre
+    bool sillon; double sillonLeft; DateTime slideUntil = DateTime.MinValue;
+    double LeftTarget() {
       Rect wa = WorkArea();
-      win.Left = wa.Left + (wa.Width - win.Width) / 2;
+      return sillon ? sillonLeft + (big ? 388 : 268) - win.Width / 2 : wa.Left + (wa.Width - win.Width) / 2;
+    }
+    void Place() {
+      win.BeginAnimation(Window.LeftProperty, null);
+      win.Left = LeftTarget();
       win.Top = topTarget - (floating ? Bord : 0);   // sur la barre d'adresse, le galet garde sa hauteur exacte
     }
 
@@ -1142,19 +1164,28 @@ namespace Island {
     // juste sous les onglets ; elle remonte dès qu'on quitte Chrome.
     void CheckBrowser() {
       if (hwnd == IntPtr.Zero) return;
-      bool want = false; double top = WorkArea().Top;
+      bool want = false, si = false; double top = WorkArea().Top, siLeft = 0;
       if (Bool(G(cfg, "chromeShift")) && !hiddenFs) {
         double sx = 1, sy = 1;
         PresentationSource ps = PresentationSource.FromVisual(win);
         if (ps != null && ps.CompositionTarget != null) { Matrix mx = ps.CompositionTarget.TransformToDevice; sx = mx.M11; sy = mx.M22; }
         Rect wa = WorkArea();
-        int px = (int)Math.Round((win.Left + win.Width / 2) * sx), py = (int)Math.Round((wa.Top + 17) * sy);
-        int t; bool zoomed;
-        if (Win.BrowserUnder(hwnd, px, py, out t, out zoomed)) {
+        int px = (int)Math.Round((wa.Left + wa.Width / 2) * sx), py = (int)Math.Round((wa.Top + 17) * sy);
+        int t, l; bool zoomed;
+        if (Win.SillonUnder(px, py, out l, out t)) {
+          want = si = true; siLeft = Math.Max(wa.Left, l / sx); top = Math.Max(wa.Top, t / sy) + 2;
+        } else if (Win.BrowserUnder(hwnd, px, py, out t, out zoomed)) {
           double off = Num(G(cfg, "chromeOffset")); if (off <= 0) off = 46;
           double winTop = zoomed ? wa.Top : Math.Max(wa.Top, t / sy);
           want = true; top = winTop + off + (zoomed ? 0 : 8);
         }
+      }
+      if (si != sillon || (si && Math.Abs(siLeft - sillonLeft) > 0.5)) {
+        if (expandedOn || typing || talking || Win.IsForeground(hwnd)) return;   // jamais de côté pendant qu'on s'en sert
+        sillon = si; sillonLeft = siLeft; slideUntil = DateTime.Now.AddMilliseconds(400);
+        DoubleAnimation g = new DoubleAnimation(LeftTarget(), TimeSpan.FromMilliseconds(260));
+        g.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
+        win.BeginAnimation(Window.LeftProperty, g);
       }
       if (want == floating && Math.Abs(top - topTarget) < 0.5) return;
       floating = want; topTarget = top;
@@ -1540,8 +1571,7 @@ namespace Island {
         Safe("nox", UpdateNox);
         Safe("réponse SMS", UpdateSmsReply);
         Safe("plein écran", CheckFullscreen);
-        Rect wa = WorkArea();
-        if (Math.Abs(win.Left - (wa.Left + (wa.Width - win.Width) / 2)) > 1) Place();
+        if (now > slideUntil && Math.Abs(win.Left - LeftTarget()) > 1) Place();
       }
       if (G(sync, "updated") != null && !restartPending) {
         restartPending = true; restartAt = now.AddSeconds(4);
@@ -1616,7 +1646,7 @@ namespace Island {
       // 5.0 : pendant la musique, un second galet se détache (pochette, titre, égaliseur) ; il reste là quand le volume change
       if (playing && (name == "Compact" || name == "Toast")) {
         double tw = E<FrameworkElement>("CTitleBox").Width;
-        if (parOn) { tw = Math.Max(120, Math.Min(240, WinW - 106 - w)); E<FrameworkElement>("CParBox").Width = tw; }   // paroles : largeur fixe, sans déborder de la fenêtre
+        if (parOn) { tw = Math.Max(120, Math.Min(240, (sillon ? 520 : WinW - 24) - 82 - w)); E<FrameworkElement>("CParBox").Width = tw; }   // paroles : largeur fixe, sans déborder de la fenêtre
         g2 = 76 + tw;
         E<FrameworkElement>("Galet2In").Width = g2;
         string gk = accent.ToString();
@@ -1963,7 +1993,8 @@ namespace Island {
     void UpdateParoles(Hashtable md, double cur, double end) {
       DateTime now = DateTime.Now;
       string title = "", artist = "", key = "";
-      if (md != null && AppName(Str(G(md, "app"))) == "Spotify") { title = Str(G(md, "title")); artist = Str(G(md, "artist")); key = title + "|" + artist; }
+      string app = md == null ? "" : AppName(Str(G(md, "app")));
+      if (app == "Spotify" || (app == "Edge" && Win.SillonOpen())) { title = Str(G(md, "title")); artist = Str(G(md, "artist")); key = title + "|" + artist; }
       if (key != parKey) {
         parKey = key; parT = null; parL = null; parBusy = false; parTries = 0;
         parAt = title.Length > 0 && artist.Length > 0 ? now.AddSeconds(1.5) : DateTime.MaxValue;   // Windows met un instant à donner la nouvelle durée
