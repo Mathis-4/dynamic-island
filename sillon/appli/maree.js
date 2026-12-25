@@ -7,11 +7,13 @@ export const okl = (L, C, h) => {
 };
 
 const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+// Le hasard vient d'une image G tirée d'avance (chaque point y range aussi ses trois voisins) : le calculer avec sin()
+// donne des blocs aux bords nets sur certaines cartes graphiques, qui n'arrondissent pas pareil d'un point à l'autre.
 // p : avancement, v : hauteur, n : niveau sonore, t : temps, A B C : lumières, D : nuit
 const FRAG = `precision highp float;
-uniform vec2 T;uniform float p,v,n,t;uniform vec3 A,B,C,D;
+uniform vec2 T;uniform float p,v,n,t;uniform vec3 A,B,C,D;uniform sampler2D G;
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
-float b(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float b(vec2 q){vec2 i=floor(q),f=q-i;f=f*f*(3.-2.*f);vec4 g=texture2D(G,(i+.5)/256.);return mix(mix(g.r,g.g,f.x),mix(g.b,g.a,f.x),f.y);}
 float F(vec2 q){return b(q)*.6+b(q*2.1+7.)*.28+b(q*4.3+3.)*.12;}
 void main(){
  vec2 u=gl_FragCoord.xy/T;vec2 q=vec2(u.x*T.x/T.y,u.y);float calme=smoothstep(.02,.3,v);
@@ -42,6 +44,10 @@ export function maree(cv) {
   if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(P)); gl.useProgram(P);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const a = gl.getAttribLocation(P, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  const N = 256, r = new Uint8Array(N * N), g = new Uint8Array(N * N * 4); let x = 2463534242; for (let i = 0; i < r.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; r[i] = x >>> 24; }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = (i + 1) % N, e = (j + 1) % N; g.set([r[j * N + i], r[j * N + d], r[e * N + i], r[e * N + d]], (j * N + i) * 4); }
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, g);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); // hors de l'image, elle se répète
   const u = Object.fromEntries(['T', 'p', 'v', 'n', 't', 'A', 'B', 'C', 'D'].map(k => [k, gl.getUniformLocation(P, k)]));
   return (o, ech) => {
     const w = Math.max(1, Math.round(cv.clientWidth * ech)), h = Math.max(1, Math.round(cv.clientHeight * ech));

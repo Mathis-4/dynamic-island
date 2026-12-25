@@ -40,6 +40,8 @@
 - Aucun secret ici : connexion PKCE (le Client ID est saisi dans la page), la clé Soloist est tapée dans la fenêtre de Soloist et ne passe jamais par Sillon.
 - Ne pas redistribuer Soloist. Ne pas l'exposer ailleurs que sur 127.0.0.1 : son API n'a pas de mot de passe. L'ordre `/local` exige l'en-tête `X-Sillon` et l'adresse exacte.
 - Quand Soloist joue, aucune demande de lecture au Web : la limite de demandes de l'accès « Personal » n'est pas publiée. Recherche : 10 résultats par type au plus.
+- Lecteur réduit : vraie fenêtre WPF (`sillon/mini.cs`, C# 5), ouverte tant que la page garde `GET /local/mini` ; une fenêtre d'Edge garderait sa barre d'adresse. Elle se lance en compilant au démarrage ; en cas d'échec, le reste de Sillon marche.
+- Lumière (`maree.js`) : le hasard est lu dans une image, jamais calculé avec `sin()` (blocs aux bords nets sur la carte Intel Arc de Mathis, vus le 25/12/2026).
 - Pochettes : jamais rognées, floutées ni recouvertes, coins de 4 ou 8 px (règles de Spotify). Tout nom venu de Spotify passe par `esc()`.
 - `/local/niveau` envoie le niveau de sortie de Windows (un octet, 30 fois par seconde), seulement pendant la lecture sur ce PC. Trouvailles : règles simples, jamais d'IA ni de profil d'écoute (conditions de Spotify). Pas de paroles dans Sillon (mêmes conditions) : un bouton ouvre Spotify.
 - Contrôles : `sillon/tests/page.mjs` (faux Spotify, faux Soloist) et `sillon/tests/verifier.ps1` (Windows). Ils ne voient ni le vrai compte, ni le son, ni la pilule.

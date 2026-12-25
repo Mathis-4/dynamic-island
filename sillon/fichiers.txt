@@ -1,5 +1,6 @@
 sillon/version.txt
 sillon/sillon.ps1
+sillon/mini.cs
 sillon/appli/index.html
 sillon/appli/style.css
 sillon/appli/appli.js
