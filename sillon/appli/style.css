@@ -33,7 +33,7 @@ h1,h2{font-family:"Mona Sans","Albert Sans",sans-serif;font-weight:500;letter-sp
 
 /* La marée : sans carte graphique, une lumière fixe la remplace */
 .tour{position:absolute;inset:0;--p:0%}.tour:has(:focus-visible) .tps{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:8px}
-.tour input{appearance:none;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}.tour input::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+.tour input{appearance:none;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:default;margin:0}.tour input::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
 .plat{position:absolute;left:0;bottom:0;width:var(--p);height:calc(var(--v,1)*100%);overflow:hidden;pointer-events:none}.plat i{position:absolute;inset:0;background:linear-gradient(120deg,oklch(.62 calc(var(--c)*1.8) var(--h)),oklch(.46 calc(var(--c)*1.6) calc(var(--h) + 30)));border-top:2px solid var(--plein)}
 /* Pas de trait : c'est le bord de la lumière qui montre où on en est. Le temps le suit, juste au-dessus de la vague. */
 .li{position:absolute;left:var(--p);top:0;bottom:0;width:0;pointer-events:none}.li p{position:absolute;left:14px;white-space:nowrap}.li.g p{left:auto;right:14px;text-align:right}
@@ -53,7 +53,7 @@ h1,h2{font-family:"Mona Sans","Albert Sans",sans-serif;font-weight:500;letter-sp
 .ec .li{top:calc(var(--hc) + 44px)}.ec .li p{bottom:clamp(274px,calc(var(--cr,.4)*100dvh + 26px),calc(100% - 90px));transition:bottom .35s cubic-bezier(.22,1,.36,1)}.ec .pos{top:calc(var(--hc) + 44px);height:calc(100% - var(--hc) - 44px)}
 .tps{display:block;font:500 44px/1 "Mona Sans",sans-serif;font-stretch:85%}.t1{display:block;margin-top:6px;font-size:15px}
 .hv{position:absolute;right:0;bottom:0;width:var(--col);height:86dvh;--v:.5}.hv p{position:absolute;right:20px;bottom:calc(var(--v)*100%);translate:0 50%;text-align:right;pointer-events:none;display:grid;justify-items:end;gap:9px}.hv b{font:500 28px/1 "Mona Sans",sans-serif;font-stretch:85%}.hv p{transition:right .4s}.fin .hv p{right:150px}.fin .hv i{margin-right:0}.hv i{width:64px;height:2px;background:#fff;margin-right:-20px}
-.hv input{appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ns-resize;writing-mode:vertical-lr;direction:rtl}.hv input::-webkit-slider-thumb{appearance:none;width:100%;height:1px}.hv:has(:focus-visible) i{height:5px}
+.hv input{appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:default;writing-mode:vertical-lr;direction:rtl}.hv input::-webkit-slider-thumb{appearance:none;width:100%;height:1px}.hv:has(:focus-visible) i{height:5px}
 .b{height:46px;padding:0 19px;border-radius:23px;background:var(--voile);display:inline-flex;align-items:center;gap:10px;font-weight:500;white-space:nowrap;transition:background .15s,scale .12s}.b:hover{background:var(--haut)}.b:active{scale:.96}.b.pr{background:var(--plein);color:var(--sur)}.b.pr:hover{background:#fff}.b[aria-pressed=true]:not(.pr){background:none}
 .bas{align-self:end;display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,2.6vw,44px);align-items:end;position:relative;margin-right:10px}
 .cmd{display:flex;align-items:center;gap:4px}.pl{width:76px;height:76px;border-radius:38px;background:#fff;color:var(--sur);display:grid;place-items:center;margin:0 6px;transition:scale .14s,background .15s}.pl:hover{background:var(--plein)}.pl:active{scale:.94}.pl svg{width:32px;height:32px}
