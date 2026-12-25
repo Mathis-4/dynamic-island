@@ -28,9 +28,5 @@ export function parolesDe(p, pret) {
   }
   return v.l;
 }
-// La phrase du moment (vide pendant un passage sans paroles) et la suivante.
-export function phrases(l, s) {
-  let i = -1; while (i + 1 < l.length && l[i + 1].t <= s + .25) i++;
-  let j = i + 1; const a = l[i]?.x || ''; while (j < l.length && !l[j].x && !a) j++;
-  return [a, l[j]?.x || ''];
-}
+// Le numéro de la phrase du moment, -1 avant la première.
+export function rangDe(l, s) { let i = -1; while (i + 1 < l.length && l[i + 1].t <= s + .25) i++; return i; }
