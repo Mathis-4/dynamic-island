@@ -18,10 +18,10 @@ float F(vec2 q){return b(q)*.6+b(q*2.1+7.)*.28+b(q*4.3+3.)*.12;}
 void main(){
  vec2 u=gl_FragCoord.xy/T;vec2 q=vec2(u.x*T.x/T.y,u.y);float calme=smoothstep(.02,.3,v);
  float ht=v+(.014*sin(q.x*5.+t*.9)+.010*sin(q.x*11.-t*1.4)+n*.028*sin(q.x*15.-t*5.)*exp(-abs(u.x-p)*7.))*mix(.35,1.,calme);
- float dx=smoothstep(-.7,.7,(p-u.x)*T.x),dy=smoothstep(-1.,1.,(ht-u.y)*T.y);
+ float dx=smoothstep(-1.5,1.5,(p-u.x)*T.x),dy=smoothstep(-1.,1.,(ht-u.y)*T.y);
  vec3 fo=D*(.75+.35*u.y);
  fo+=A*.20*exp(-max(0.,u.x-p)*5.)*smoothstep(ht+.3,ht-.1,u.y)*mix(.5,1.,calme);
- fo+=A*.16*exp(-max(0.,u.y-ht)*5.)*dx*mix(.4,1.,calme);
+ fo+=A*.16*exp(-max(0.,u.y-ht)*5.)*smoothstep(-.16,.1,p-u.x)*mix(.4,1.,calme);
  fo+=D*.55*dy*(1.-dx);
  vec3 c=fo;
  if(dx*dy>0.){

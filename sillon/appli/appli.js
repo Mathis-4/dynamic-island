@@ -25,9 +25,9 @@ const speciales = [['aimes', 'Titres aimés', '/me/tracks?limit=40'], ['mois', '
   .map(([id, nom, url]) => ({ id, nom, url, genre: 'pl', sous: id === 'aimes' ? '' : id === 'mois' ? 'Le plus écouté sur 4 semaines' : 'Historique' }));
 const deListe = p => ({ id: p.uri, uri: p.uri, nom: p.name, genre: 'pl', sous: '', total: (p.items || p.tracks)?.total, img: sp.vignettes.plusGrande(p.images), vig: sp.vignettes.petite(p.images), url: `/playlists/${p.id}/items?limit=40&additional_types=track,episode` });
 const deAlbum = a => ({ id: a.uri, uri: a.uri, nom: a.name, genre: 'al', sous: (a.artists || []).map(x => x.name).join(', '), total: a.total_tracks, img: sp.vignettes.plusGrande(a.images), vig: sp.vignettes.petite(a.images), url: `/albums/${a.id}/tracks?limit=40`, album: a });
-const deArtiste = a => ({ id: a.uri, uri: a.uri, nom: a.name, genre: 'ar', sous: 'Artiste', img: sp.vignettes.plusGrande(a.images), vig: sp.vignettes.petite(a.images), url: `/artists/${a.id}/albums?include_groups=album,single&limit=10`, albums: true });
+const deArtiste = a => ({ id: a.uri, uri: a.uri, nom: a.name, genre: 'ar', sous: 'Artiste', img: sp.vignettes.plusGrande(a.images), vig: sp.vignettes.petite(a.images), art: a.id, rayons: {} });
 const cols = new Map(speciales.map(c => [c.id, c]));
-const garder = c => { if (!cols.has(c.id)) cols.set(c.id, c); return cols.get(c.id); };
+const garder = c => { const x = cols.get(c.id); if (!x) cols.set(c.id, c); else if (!x.img && c.img) { x.img = c.img; x.vig = c.vig; } return x || c; };
 async function toutes(url, f) { const l = []; let u = url; for (let i = 0; u && i < 10; i++) { const d = await sp.api('GET', u); l.push(...(d.items || []).filter(Boolean).map(f)); u = d.next && d.next.replace('https://api.spotify.com/v1', ''); } return l; }
 async function chargerBiblio() {
   if (B.enCours) return; B.enCours = true;
@@ -38,10 +38,10 @@ async function chargerBiblio() {
 async function charger(c) {
   if (c.enCours || c.fini) return; c.enCours = true; c.l ||= [];
   try {
-    const d = await sp.api('GET', c.suite || c.url), n = c.l.length;
+    const rep = await sp.api('GET', c.suite || c.url), d = rep.tracks || rep, n = c.l.length;
     const neuf = (d.items || []).map(x => c.albums ? garder(deAlbum(x)) : sp.piste('item' in x ? x.item : 'track' in x ? x.track : x, c.album)).map((p, i) => p && { ...p, n: n + i, ctx: d.items[i].context?.uri });
-    c.l.push(...neuf); if (d.total != null && !c.albums) c.total = d.total;
-    c.suite = d.next && d.next.replace('https://api.spotify.com/v1', ''); c.fini = !c.suite; c.erreur = '';
+    c.l.push(...neuf); if (d.total != null) c.total = d.total;
+    c.suite = !c.une && d.next && d.next.replace('https://api.spotify.com/v1', ''); c.fini = !c.suite; c.erreur = '';
     if (!c.albums) savoirAimes(neuf);
   } catch (e) { c.fini = true; c.erreur = e.message; if (e.code === 'connexion') souci(e); }
   c.enCours = false; maj();
@@ -64,7 +64,7 @@ function visibles(c) {
 async function toutCharger() { const c = S.col; while (c === S.col && (S.cherche || S.tri) && !c.fini) { if (c.enCours) await new Promise(f => setTimeout(f, 150)); else await charger(c); } }
 const lireTri = i => { const l = visibles(S.col).slice(i).filter(p => p.jouable).map(p => p.uri).slice(0, 100); if (!l.length) throw new sp.Souci('Aucun titre à lire ici.'); return sp.jouer({ uris: l }, false); };
 const rangs = (nom, l) => { listes[nom] = l; return l.map((p, i) => rang(p, nom, i)).join(''); };
-const attente = c => c.erreur ? `<p class="attente">${esc(c.erreur)}</p>` : c.fini ? '' : '<p class="attente" data-suite>Chargement…</p>';
+const attente = c => c.erreur ? `<p class="attente">${esc(c.erreur)}</p>` : c.fini ? '' : `<p class="attente" data-suite="${c.l?.length || 0}">Chargement…</p>`;
 // L'avancement : toute la largeur de la fenêtre se clique et se glisse.
 const tour = () => `<div class="tour"><div class="plat" hidden><i></i></div><div class="vise" hidden><span></span></div><div class="li"><p><span class="tps"></span><span class="t1"></span></p></div><input type="range" class="pos" min="0" max="1000" aria-label="Position dans le morceau"></div>`;
 const vol = () => `<label class="vol" title="Volume (molette ou glisser)"><i></i>${ic('son')}<span class="vv"></span><input type="range" class="vo" min="0" max="100" aria-label="Volume"></label>`;
@@ -78,6 +78,7 @@ const squelettes = {
   maia: () => `<div class="maia"><div data-r="mhaut"></div><section class="mchoix" data-r="mchoix"></section><div class="mbas" data-r="mbas"></div></div>`,
   idees: () => `<div class="tr" data-r="idees"></div>`,
   biblio: () => `<div class="bib"><section class="carte"><div class="seg" data-r="filtres"></div><div class="liste" data-r="cols"></div></section><section class="carte"><div data-r="tete" style="flex:none"></div><div class="tri" id="tri"><label class="champ">${ic('cherche')}<input id="fl" type="search" placeholder="Chercher dans cette liste" autocomplete="off" spellcheck="false" aria-label="Chercher dans cette liste"></label><select id="ordre" aria-label="Trier">${TRIS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div><div class="liste" data-r="titres"></div></section></div>`,
+  artiste: () => `<div class="res arti"><section class="carte"><div data-r="artete"></div><div class="liste" data-r="artitres"></div></section><section class="carte"><div class="seg" data-r="rayons"></div><div class="liste" data-r="disques"></div></section></div>`,
   cherche: () => `<div class="rech"><label class="champ">${ic('cherche')}<input id="q" type="text" placeholder="Un titre, un artiste, un album" autocomplete="off" spellcheck="false" value="${esc(S.q)}" aria-label="Rechercher"></label><div data-r="res" style="display:grid;min-height:0"></div></div>`,
   regl: () => `<div class="reg" data-r="regl"></div>`
 };
@@ -88,7 +89,7 @@ const souvenirDe = p => { const l = (TR.souvenirs || []).filter(x => x.uri !== p
 const heure = d => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
 const morceaux = {
   haut: () => { const p = E.piste; if (!p) return `${cov('', 'cov')}<div class="id"><h1 id="gt">Rien en lecture</h1><p class="qui">Lance Maia, ou choisis un titre dans la Bibliothèque.</p><div class="gestes"><button class="b pr" data-a="maia">${ic('lire')}Lancer Maia</button><button class="b" data-a="tiroir">${ic('file')}Écoutés récemment</button></div></div>`;
-    return `${p.img ? `<img class="cov" src="${esc(p.img)}" alt="Pochette de ${esc(p.album)}">` : cov('', 'cov')}<div class="id"><h1 id="gt" title="${esc(p.nom)}">${esc(p.nom)}</h1><p class="qui" title="${esc(p.artistes)}">${maia() ? 'Choisi par DJ Maia : ' : ''}${esc(p.artistes)}</p>${p.album && p.album !== p.nom && p.album !== p.artistes ? `<p class="qui alb" title="${esc(p.album)}">Album : ${p.albumUri ? `<button data-a="album">${esc(p.album)}</button>` : esc(p.album)}</p>` : ''}<div class="gestes">${coeur(p.uri)}${sansParoles ? `<button class="b" data-a="ouvrir" title="Pas de paroles calées pour ce titre : l’ouvrir dans Spotify">${ic('paroles')}Paroles dans Spotify</button>` : `<button class="b" data-a="paroles" aria-pressed="${avecParoles}">${ic('paroles')}Paroles</button>`}<button class="b" data-a="tiroir" aria-pressed="${S.tiroir}">${ic('file')}File d’attente</button></div></div>`; },
+    return `${p.img ? `<img class="cov" src="${esc(p.img)}" alt="Pochette de ${esc(p.album)}">` : cov('', 'cov')}<div class="id"><h1 id="gt" title="${esc(p.nom)}">${esc(p.nom)}</h1><p class="qui" title="${esc(p.artistes)}">${maia() ? 'Choisi par DJ Maia : ' : ''}${noms(p.qui, p.artistes)}</p>${p.album && p.album !== p.nom && p.album !== p.artistes ? `<p class="qui alb" title="${esc(p.album)}">Album : ${p.albumUri ? `<button data-a="album">${esc(p.album)}</button>` : esc(p.album)}</p>` : ''}<div class="gestes">${coeur(p.uri)}${sansParoles ? `<button class="b" data-a="ouvrir" title="Pas de paroles calées pour ce titre : l’ouvrir dans Spotify">${ic('paroles')}Paroles dans Spotify</button>` : `<button class="b" data-a="paroles" aria-pressed="${avecParoles}">${ic('paroles')}Paroles</button>`}<button class="b" data-a="tiroir" aria-pressed="${S.tiroir}">${ic('file')}File d’attente</button></div></div>`; },
   suites: () => { const p = E.piste, f = faceDe(p), so = souvenirDe(p), c = p?.albumUri && cols.get(p.albumUri);
     return tuile('tiroir', E.file[0], 'File d’attente', p ? 'Rien ensuite' : 'Rien pour l’instant') + tuile('glisser', f, 'Face cachée', !p ? 'Rien en lecture' : !c?.fini ? 'Je regarde le disque…' : 'Rien d’autre sur ce disque', f && S.mis.has(f.uri), 'face') + tuile('glisser', so, 'Retrouvailles', TR.souvenirs ? 'Pas encore de souvenirs' : 'Je cherche…', so && S.mis.has(so.uri), 'souvenir')
       + `<button class="su" data-a="maiaApres" aria-pressed="${!!S.maiaApres}" ${maia() ? 'disabled' : ''}><span class="goutte"><i></i></span><span><small>${maia() ? 'Aux commandes' : 'Passer la main'}</small><b>DJ Maia</b></span></button>`; },
@@ -110,8 +111,12 @@ const morceaux = {
   app: () => { const n = E.app ? E.app.local ? 'Ce PC' : E.app.nom : 'Où écouter'; return `<button class="app" data-a="pop" title="Où écouter">${ic(icApp(E.app))}<span>${esc(n)}</span></button>`; },
   filtres: () => [['tout', 'Tout'], ['pl', 'Playlists'], ['al', 'Albums']].map(([k, n]) => `<button data-a="g" data-v="${k}" aria-pressed="${S.g === k}">${n}</button>`).join(''),
   cols: () => { const l = [...(S.g !== 'al' ? [...speciales, ...(B.listes || [])] : []), ...(S.g !== 'pl' ? B.albums || [] : [])]; return l.map(c => `<button class="col" data-a="col" data-v="${esc(c.id)}" aria-current="${c === S.col}">${vigCol(c)}<span><b>${esc(c.nom)}</b><small>${esc(c.genre === 'al' ? 'Album · ' + c.sous : c.total != null ? c.total + ' titres' : c.sous || 'Playlist')}</small></span></button>`).join('') + (B.listes && B.albums ? '' : B.enCours ? '<p class="attente">Chargement…</p>' : ''); },
-  tete: () => { const c = S.col; if (!c) return ''; const im = c.img || c.l?.find(p => p?.img)?.img; return `<div class="tete">${cov(im, 'cov')}<div><h2 title="${esc(c.nom)}">${esc(c.nom)}</h2><p>${esc([c.sous, !c.albums && c.total != null && c.total + (c.total > 1 ? ' titres' : ' titre')].filter(Boolean).join(' · '))}</p><div class="bs"><button class="b pr" data-a="lireCol">${ic('lire')}Lire</button>${c.albums ? '' : `<button class="b" data-a="melCol">${ic('alea')}Mélanger</button>`}</div></div></div>`; },
-  titres: () => { const c = S.col; if (!c) return ''; return (c.albums ? (c.l || []).map(a => `<button class="col" data-a="col" data-v="${esc(a.id)}">${cov(a.vig, 'vig')}<span><b>${esc(a.nom)}</b><small>${esc(a.sous)}</small></span></button>`).join('') : rangs('col', visibles(c))) + (S.cherche && c.fini && c.l.length && !listes.col.length ? '<p class="attente">Aucun titre ne correspond.</p>' : '') + (c.fini && !c.erreur && !c.l.length ? '<p class="attente">C’est vide pour l’instant.</p>' : attente(c)); },
+  tete: () => { const c = S.col; if (!c) return ''; const im = c.img || c.l?.find(p => p?.img)?.img; return `<div class="tete">${cov(im, 'cov')}<div><h2 title="${esc(c.nom)}">${esc(c.nom)}</h2><p>${[c.genre === 'al' ? noms(c.album.artists, c.sous) : esc(c.sous), c.genre === 'al' && (c.album.release_date || '').slice(0, 4), c.total != null && c.total + (c.total > 1 ? ' titres' : ' titre')].filter(Boolean).join(' · ')}</p><div class="bs"><button class="b pr" data-a="lireCol">${ic('lire')}Lire</button><button class="b" data-a="melCol">${ic('alea')}Mélanger</button></div></div></div>`; },
+  titres: () => { const c = S.col; if (!c) return ''; return rangs('col', visibles(c)) + (S.cherche && c.fini && c.l.length && !listes.col.length ? '<p class="attente">Aucun titre ne correspond.</p>' : '') + (c.fini && !c.erreur && !c.l.length ? '<p class="attente">C’est vide pour l’instant.</p>' : attente(c)); },
+  artete: () => { const c = S.ar; return `<div class="tete">${cov(c.img, 'cov')}<div><h2 title="${esc(c.nom)}">${esc(c.nom)}</h2><div class="bs"><button class="b pr" data-a="lireArtiste">${ic('lire')}Lire</button></div></div></div>`; },
+  artitres: () => { const x = rayon(S.ar, 'titres'); return rangs('artiste', (x.l || []).filter(p => p?.qui.some(a => a.id === S.ar.art))) + (x.fini && !x.erreur && !listes.artiste.length ? '<p class="attente">Aucun titre trouvé.</p>' : attente(x)); },
+  rayons: () => RAYONS.map(([k, n]) => `<button data-a="rayon" data-v="${k}" aria-pressed="${rayonVu(S.ar) === k}">${n}</button>`).join(''),
+  disques: () => { const x = rayon(S.ar, rayonVu(S.ar)); return `<div class="disques">${disques(x).map(a => `<button data-a="col" data-v="${esc(a.id)}" title="${esc(a.nom)}">${cov(a.img, 'cov')}<b>${esc(a.nom)}</b><small>${esc(quel(a))}</small></button>`).join('')}</div>${vide(x) ? '<p class="attente">Rien ici pour cet artiste.</p>' : attente(x)}`; },
   res: () => resultats(),
   bou: () => { const p = E.piste; return p ? `${cov(p.vig, 'vig')}<span><b title="${esc(p.nom)}">${esc(p.nom)}</b><small>${esc(p.artistes)}</small></span>` : `${cov('', 'vig')}<span><b>Rien en lecture</b><small>Choisis un titre</small></span>`; },
   bbt: () => jeu('rond'),
@@ -124,7 +129,23 @@ const suiteDe = () => {
   const c = t === 'album' ? albumDe(E.piste) : cols.get('recents'); if (!c.l) charger(c); return rangs('onglet', c.l || []) + attente(c);
 };
 const ongletVu = () => S.tab === 'file' && !E.piste ? 'recents' : S.tab;
-const albumDe = p => { const id = p.albumUri.split(':')[2]; return garder({ id: p.albumUri, uri: p.albumUri, nom: p.album, genre: 'al', sous: p.artistes, img: p.img, vig: p.vig, url: `/albums/${id}/tracks?limit=40`, album: { name: p.album, uri: p.albumUri, images: [{ url: p.img, width: 640 }, { url: p.vig, width: 100 }] } }); };
+const albumDe = p => { const id = p.albumUri.split(':')[2]; return garder({ id: p.albumUri, uri: p.albumUri, nom: p.album, genre: 'al', sous: p.artistes, img: p.img, vig: p.vig, url: `/albums/${id}/tracks?limit=40`, album: { name: p.album, uri: p.albumUri, artists: p.qui, images: [{ url: p.img, width: 640 }, { url: p.vig, width: 100 }] } }); };
+
+/* ---------- Artiste : ses titres et sa discographie, un rayon à la fois ---------- */
+const RAYONS = [['album', 'Albums'], ['single', 'Singles et EP'], ['compilation', 'Compilations'], ['appears_on', 'Apparaît sur']];
+// Spotify ne donne plus les titres populaires d'un artiste : sa recherche en propose dix.
+const rayon = (c, k) => c.rayons[k] ||= k === 'titres' ? { une: true, url: '/search?' + new URLSearchParams({ q: `artist:"${c.nom.replace(/"/g, '')}"`, type: 'track', limit: 10 }) } : { albums: true, url: `/artists/${c.art}/albums?include_groups=${k}&limit=10` };
+const vide = x => x.fini && !x.erreur && !x.l.length;
+const rayonVu = c => S.rayon || (vide(rayon(c, 'album')) ? 'single' : 'album');
+const ouvrirRayon = (c, k) => { const x = rayon(c, k); if (x.erreur) delete c.rayons[k]; if (x.erreur || !x.l) return charger(rayon(c, k)); };
+async function ouvrirArtiste(c) {
+  vue(() => { S.v = 'artiste'; S.ar = c; S.rayon = ''; });
+  ouvrirRayon(c, 'titres'); if (!c.img) sp.api('GET', '/artists/' + c.art).then(a => { garder(deArtiste(a)); maj(); }).catch(() => {});
+  await ouvrirRayon(c, 'album'); if (S.ar === c && rayonVu(c) === 'single') ouvrirRayon(c, 'single');
+}
+const disques = x => { const deja = new Set(); return (x.l || []).filter(a => { const k = simple(a.nom) + a.total + (a.album.release_date || '').slice(0, 4); return !deja.has(k) && deja.add(k); }).sort((a, b) => (b.album.release_date || '').localeCompare(a.album.release_date || '')); };
+const quel = a => [(a.album.release_date || '').slice(0, 4), a.album.album_type === 'single' ? a.total > 3 ? 'EP' : 'Single' : a.total && a.total + (a.total > 1 ? ' titres' : ' titre')].filter(Boolean).join(' · ');
+const noms = (l, sinon) => l?.length && l.every(a => a.id && a.name) ? l.map(a => `<button data-a="col" data-v="${esc(garder(deArtiste(a)).id)}" title="Voir ${esc(a.name)}">${esc(a.name)}</button>`).join(', ') : esc(sinon);
 
 /* ---------- Recherche ---------- */
 let td, nq = 0;
@@ -135,8 +156,8 @@ function resultats() {
   if (!r) { const a = B.artistes; if (!a) { artistes(); return '<section class="carte"><p class="attente">Chargement…</p></section>'; } return `<section class="carte"><h2>Tes artistes du mois</h2>${a.length ? `<div class="art">${a.map(x => `<button data-a="col" data-v="${esc(x.id)}">${cov(x.img, 'cov')}<span><b>${esc(x.nom)}</b></span></button>`).join('')}</div>` : '<p class="attente">Spotify n’a pas encore assez d’écoutes pour les afficher.</p>'}</section>`; }
   if (r.erreur) return `<section class="carte"><p class="vide">${esc(r.erreur)}</p></section>`;
   const l = r[S.qt], t = r.top; if (!['track', 'album', 'artist', 'playlist'].some(k => r[k].length)) return `<section class="carte"><p class="vide">Rien trouvé pour « ${esc(r.q)} ».</p></section>`;
-  listes.top = [t]; const estPiste = t && !t.url;
-  return `<div class="res"><section class="carte top"><p class="doux">Meilleur résultat</p>${t ? `${cov(t.img, 'cov')}<div><h2 style="font-size:32px">${esc(t.nom)}</h2><p class="doux">${esc(estPiste ? t.artistes : t.sous || 'Playlist')}</p></div><div class="bs">${estPiste ? `<button class="b pr" data-a="jouer" data-v="top:0">${ic('lire')}Lire</button>${t.albumUri ? '<button class="b" data-a="albumTop">Voir l’album</button>' : ''}` : `<button class="b pr" data-a="col" data-v="${esc(t.id)}">Ouvrir</button>`}</div>` : ''}</section><section class="carte"><div class="seg">${[['track', 'Titres'], ['album', 'Albums'], ['artist', 'Artistes'], ['playlist', 'Playlists']].map(([k, n]) => `<button data-a="qt" data-v="${k}" aria-pressed="${S.qt === k}">${n}</button>`).join('')}</div><div class="liste">${S.qt === 'track' ? rangs('res', l) : l.map(c => `<button class="col" data-a="col" data-v="${esc(c.id)}">${cov(c.vig, 'vig')}<span><b>${esc(c.nom)}</b><small>${esc(c.sous || 'Playlist')}</small></span></button>`).join('')}${l.length ? '' : '<p class="attente">Rien de ce type.</p>'}</div></section></div>`;
+  listes.top = [t]; const estPiste = t && !t.genre;
+  return `<div class="res"><section class="carte top"><p class="doux">Meilleur résultat</p>${t ? `${cov(t.img, 'cov')}<div><h2 style="font-size:32px">${esc(t.nom)}</h2><p class="doux">${esc(estPiste ? t.artistes : t.sous || 'Playlist')}</p></div><div class="bs">${estPiste ? `<button class="b pr" data-a="jouer" data-v="top:0">${ic('lire')}Lire</button>${t.albumUri ? '<button class="b" data-a="albumTop">Voir l’album</button>' : ''}` : `<button class="b pr" data-a="col" data-v="${esc(t.id)}">${t.genre === 'ar' ? 'Voir sa discographie' : 'Ouvrir'}</button>`}</div>` : ''}</section><section class="carte"><div class="seg">${[['track', 'Titres'], ['album', 'Albums'], ['artist', 'Artistes'], ['playlist', 'Playlists']].map(([k, n]) => `<button data-a="qt" data-v="${k}" aria-pressed="${S.qt === k}">${n}</button>`).join('')}</div><div class="liste">${S.qt === 'track' ? rangs('res', l) : l.map(c => `<button class="col" data-a="col" data-v="${esc(c.id)}">${cov(c.vig, 'vig')}<span><b>${esc(c.nom)}</b><small>${esc(c.sous || 'Playlist')}</small></span></button>`).join('')}${l.length ? '' : '<p class="attente">Rien de ce type.</p>'}</div></section></div>`;
 }
 async function artistes() { if (artistes.va) return; artistes.va = true; try { B.artistes = ((await sp.api('GET', '/me/top/artists?time_range=short_term&limit=8')).items || []).map(a => garder(deArtiste(a))); } catch (e) { S.res = { q: '', erreur: e.message }; if (e.code === 'connexion') souci(e); } artistes.va = false; maj(); }
 
@@ -154,7 +175,7 @@ function reglages() {
 function vue(f) { f?.(); S.pop = false; batir(); }
 let bati = '';
 function batir() {
-  $('header').innerHTML = `<div class="marque"><svg viewBox="0 0 26 24" aria-hidden="true"><path fill="currentColor" opacity=".55" d="M0 13c5-3 8 2 12.500.3 1.700-.7 2.600-1 3.500-1V24H0Z"/><path fill="currentColor" d="M16 1h2.500v23H16z"/></svg>Sillon <small class="doux">avec Spotify</small></div><nav aria-label="Écrans">${[['ecoute', 'Écoute'], ['maia', 'DJ Maia'], ['idees', 'Trouvailles'], ['biblio', 'Bibliothèque']].map(([k, t]) => `<button data-a="v" data-v="${k}" aria-current="${S.v === k}">${t}</button>`).join('')}</nav><div class="outils">${bt('v', 'cherche', 'Rechercher (Ctrl K)', 'rond', `data-v="cherche" aria-pressed="${S.v === 'cherche'}"`)}${S.v === 'ecoute' ? '' : vol()}<span data-r="app" style="display:contents"></span>${bt('mini', 'mini', 'Lecteur réduit')}${bt('v', 'regl', 'Réglages', 'rond', `data-v="regl" aria-pressed="${S.v === 'regl'}"`)}</div>`;
+  $('header').innerHTML = `<div class="marque"><svg viewBox="0 0 26 24" aria-hidden="true"><path fill="currentColor" opacity=".55" d="M0 13c5-3 8 2 12.500.3 1.700-.7 2.600-1 3.500-1V24H0Z"/><path fill="currentColor" d="M16 1h2.500v23H16z"/></svg>Sillon <small class="doux">avec Spotify</small></div><nav aria-label="Écrans">${[['ecoute', 'Écoute'], ['maia', 'DJ Maia'], ['idees', 'Trouvailles'], ['biblio', 'Bibliothèque']].map(([k, t]) => `<button data-a="v" data-v="${k}" aria-current="${S.v === k}">${t}</button>`).join('')}</nav><div class="outils">${bt('v', 'cherche', 'Rechercher (Ctrl K)', 'rond', `data-v="cherche" aria-pressed="${S.v === 'cherche' || S.v === 'artiste'}"`)}${S.v === 'ecoute' ? '' : vol()}<span data-r="app" style="display:contents"></span>${bt('mini', 'mini', 'Lecteur réduit')}${bt('v', 'regl', 'Réglages', 'rond', `data-v="regl" aria-pressed="${S.v === 'regl'}"`)}</div>`;
   const v = $('#vue'), pied = $('.pied'); v.className = 'v-' + S.v; v.innerHTML = squelettes[S.v]();
   if (bati !== S.v) { v.style.animation = 'none'; v.offsetWidth; v.style.animation = ''; bati = S.v; }
   pied.hidden = S.v === 'ecoute' || S.v === 'maia'; pied.innerHTML = pied.hidden ? '' : `${tour()}<button class="ou" data-a="v" data-v="ecoute" title="Ouvrir Écoute" data-r="bou"></button><div class="cmd" data-r="bbt"></div>`;
@@ -169,18 +190,17 @@ function maj() { if (prevu) return; prevu = 1; queueMicrotask(() => { prevu = 0;
 function dessiner() {
   document.querySelectorAll('[data-r]').forEach(e => {
     const n = e.dataset.r, h = morceaux[n](); if (vus.get(e) === h) return;
-    const f = document.activeElement, dedans = f && e.contains(f), a = dedans && f.dataset.a, v = dedans && f.dataset.v, cid = dedans && f.id === 'cid' ? f.value : null, haut = e.scrollTop, avant = e.dataset.quoi, quoi = n === 'titres' ? S.col?.id : '', dl = [...e.querySelectorAll('.liste,.barres,.souv')].map(x => x.scrollTop), cle = n === 'tiroir' ? ongletVu() + (ongletVu() === 'file' ? E.piste?.uri : '') : n === 'idees' ? String(TR.n) : ''; const pareil = e.dataset.cle === cle; e.dataset.cle = cle;
+    const f = document.activeElement, dedans = f && e.contains(f), a = dedans && f.dataset.a, v = dedans && f.dataset.v, cid = dedans && f.id === 'cid' ? f.value : null, haut = e.scrollTop, avant = e.dataset.quoi, quoi = n === 'titres' ? S.col?.id : n === 'disques' ? S.ar.id + rayonVu(S.ar) : '', dl = [...e.querySelectorAll('.liste,.barres,.souv')].map(x => x.scrollTop), cle = n === 'tiroir' ? ongletVu() + (ongletVu() === 'file' ? E.piste?.uri : '') : n === 'idees' ? String(TR.n) : ''; const pareil = e.dataset.cle === cle; e.dataset.cle = cle;
     const saisie = $('#cid', e)?.value; e.innerHTML = h; vus.set(e, h); e.dataset.quoi = quoi; e.scrollTop = avant === quoi ? haut : 0; if (pareil) e.querySelectorAll('.liste,.barres,.souv').forEach((x, i) => { x.scrollTop = dl[i] || 0; });
     if (saisie) $('#cid', e).value = saisie;
     if (cid !== null) $('#cid', e)?.focus(); else if (a) [...e.querySelectorAll('[data-a]')].find(x => x.dataset.a === a && x.dataset.v === v)?.focus({ preventScroll: true });
   });
-  const tri = $('#tri'); if (tri) tri.hidden = !!S.col?.albums;
   document.querySelectorAll('[data-suite]').forEach(e => voir.observe(e));
   volumes(); changement(); petits(); peindre(); teinte(); media(); niveau(); majMini(); reveil = 60;
   if (E.piste && !aimes.has(E.piste.uri)) savoirAimes([E.piste]);
 }
-const voir = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; voir.unobserve(x.target); const c = S.v === 'biblio' ? S.col : S.tab === 'album' && E.piste?.albumUri ? albumDe(E.piste) : cols.get('recents'); if (c && !c.fini) charger(c); }), { rootMargin: '400px', scrollMargin: '400px' });
-const volumes = () => { document.querySelectorAll('.vol').forEach(e => e.style.setProperty('--l', E.vol + '%')); document.querySelectorAll('.vv').forEach(e => { e.textContent = e.closest('.hv') ? E.vol : E.vol + ' %'; }); document.querySelectorAll('.hv').forEach(e => e.style.setProperty('--v', E.vol / 100)); document.querySelectorAll('.plat').forEach(e => e.style.setProperty('--v', S.v === 'ecoute' ? E.vol / 100 * HAUT : 1)); document.querySelectorAll('.vo').forEach(e => { e.value = E.vol; }); };
+const voir = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; voir.unobserve(x.target); const c = S.v === 'biblio' ? S.col : S.v === 'artiste' ? rayon(S.ar, rayonVu(S.ar)) : S.tab === 'album' && E.piste?.albumUri ? albumDe(E.piste) : cols.get('recents'); if (c && !c.fini) charger(c); }), { rootMargin: '400px', scrollMargin: '400px' });
+const volumes = () => { document.querySelectorAll('.ec .li').forEach(e => e.style.setProperty('--cr', E.vol / 100 * HAUT)); document.querySelectorAll('.vol').forEach(e => e.style.setProperty('--l', E.vol + '%')); document.querySelectorAll('.vv').forEach(e => { e.textContent = e.closest('.hv') ? E.vol : E.vol + ' %'; }); document.querySelectorAll('.hv').forEach(e => e.style.setProperty('--v', E.vol / 100)); document.querySelectorAll('.plat').forEach(e => e.style.setProperty('--v', S.v === 'ecoute' ? E.vol / 100 * HAUT : 1)); document.querySelectorAll('.vo').forEach(e => { e.value = E.vol; }); };
 
 // Couleurs : les deux teintes les plus présentes de la pochette, adoucies (jamais fluo). Une pochette d'une seule couleur, ou grise, n'en donne qu'une.
 const teintes = new Map();
@@ -340,7 +360,7 @@ let td2; function dit(m) { const e = $('#dit'); if (!e) return; e.textContent = 
 function souci(e) { if (!(e instanceof sp.Souci)) console.error(e); if (e.code === 'connexion' && S.v !== 'regl') vue(() => { S.v = 'regl'; }); setTimeout(() => dit(e instanceof sp.Souci ? e.message : 'Quelque chose n’a pas marché. Réessaie.'), 60); }
 const trouver = v => { const i = v.lastIndexOf(':'); return [v.slice(0, i), +v.slice(i + 1)]; };
 const lireCol = (c, i = 0, mel = false) => {
-  if (c.uri) return sp.jouer({ context_uri: c.uri, ...(i && !mel ? { offset: { position: c.l[i].n } } : {}) }, c.albums ? undefined : mel);
+  if (c.uri) return sp.jouer({ context_uri: c.uri, ...(i && !mel ? { offset: { position: c.l[i].n } } : {}) }, mel);
   const l = (c.l || []).slice(i).filter(p => p?.jouable).map(p => p.uri); if (!l.length) throw new sp.Souci('Cette liste est vide.'); return sp.jouer({ uris: l.slice(0, 100) }, mel);
 };
 const act = {
@@ -353,13 +373,15 @@ const act = {
   recompo: () => { recomposer(); maj(); }, disque: () => { TR.n++; maj(); },
   lancePile: async () => { const u = TR.compo.r.map(p => p.uri); if (E.rep !== 'off') { E.rep = 'track'; await sp.repeter(); } await sp.jouer({ uris: u }, false); S.pile = u; vue(() => { S.v = 'ecoute'; }); dit('Fin prévue à ' + heure(new Date(Date.now() + TR.compo.s))); }, mini: reduire, lec: () => sp.lecture(), av: () => sp.suivant(), arr: () => sp.precedent(), alea: () => sp.aleatoire(), rep: () => sp.repeter(),
   tab: k => { S.tab = k; maj(); }, g: k => { S.g = k; maj(); }, qt: k => { S.qt = k; maj(); },
-  col: id => { const c = cols.get(id); const f = () => { S.col = c; S.cherche = S.tri = ''; if (!c.l) charger(c); }; if (S.v === 'biblio') { f(); $('#fl').value = $('#ordre').value = ''; maj(); } else vue(() => { S.v = 'biblio'; f(); }); },
+  col: id => { const c = cols.get(id); if (c.genre === 'ar') { ouvrirArtiste(c); return; } const f = () => { S.col = c; S.cherche = S.tri = ''; if (!c.l) charger(c); }; if (S.v === 'biblio') { f(); $('#fl').value = $('#ordre').value = ''; maj(); } else vue(() => { S.v = 'biblio'; f(); }); },
   album: () => act.col(albumDe(E.piste).id), albumTop: () => act.col(albumDe(S.res.top).id),
+  rayon: k => { S.rayon = k; ouvrirRayon(S.ar, k); maj(); }, lireArtiste: () => sp.jouer({ context_uri: S.ar.uri }),
   lireCol: () => S.tri || S.cherche ? lireTri(0) : lireCol(S.col), melCol: () => lireCol(S.col, 0, true),
   jouer: async v => {
     const [n, i] = trouver(v), p = listes[n][i]; if (n === 'file') return sp.sauter(i);
     if (n === 'maia') { await sp.jouer({ uris: [p.uri] }, false); if (E.soloLogue) { S.maiaApres = p.uri; dit('Maia reprendra après ce titre'); } return; }
     if (n === 'col') return S.tri ? lireTri(i) : lireCol(S.col, S.col.l.indexOf(p));
+    if (n === 'artiste') return sp.jouer({ uris: listes.artiste.slice(i).filter(x => x.jouable).map(x => x.uri) }, false);
     if (n === 'face') return lireCol(albumDe(TR.disques[TR.n % TR.disques.length]), i);
     if (n === 'onglet') return ongletVu() === 'album' ? lireCol(albumDe(E.piste), i) : lireCol(cols.get('recents'), i);
     return sp.jouer(p.albumUri ? { context_uri: p.albumUri, offset: { uri: p.uri } } : { uris: [p.uri] });
@@ -374,12 +396,13 @@ const act = {
   ordre: async o => { E.local = await sp.local(o); maj(); if (o === 'cle') dit('Colle ta clé dans la fenêtre noire, puis Entrée.'); }
 };
 const faire = async (a, v) => { try { await act[a](v); } catch (e) { souci(e); } };
+let finVise; // le temps visé suit la souris, et s'efface quand elle s'arrête
 function ecouter(d) {
   d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) return faire(b.dataset.a, b.dataset.v); if (S.pop && !e.target.closest('.pop')) { S.pop = false; maj(); } });
   d.addEventListener('input', e => { const i = e.target; if (i.classList.contains('pos')) { glisse = 1; E.pos = i.value / 1000 * (E.piste?.duree || 0); E.t = performance.now(); reveil = 30; peindre(); } else if (i.classList.contains('vo')) { sp.volume(+i.value); volumes(); reveil = 60; } else if (i.id === 'q') { S.q = i.value; chercher(); } else if (i.id === 'fl') { S.cherche = i.value; toutCharger(); maj(); } else if (i.id === 'min') { TR.min = +i.value; i.style.setProperty('--l', (TR.min - 10) / .8 + '%'); $('#dm').textContent = TR.min + ' min'; $('#hf').textContent = heure(new Date(Date.now() + TR.min * 6e4)); } });
   d.addEventListener('change', async e => { if (e.target.id === 'ordre') { S.tri = e.target.value; toutCharger(); return maj(); } if (e.target.id === 'min') { recomposer(); maj(); queueMicrotask(() => $('#min')?.focus()); return; } if (e.target.classList.contains('pos')) { glisse = 0; if (E.piste) try { await sp.aller(e.target.value / 1000 * E.piste.duree); } catch (x) { souci(x); } } });
   d.addEventListener('wheel', e => { if (e.target.closest('.vol,.hv') || S.v === 'ecoute' && d === document && !e.target.closest('.tiroir,.pop') && document.documentElement.scrollHeight <= innerHeight + 1) { e.preventDefault(); sp.volume(E.vol - Math.sign(e.deltaY) * 4); volumes(); reveil = 60; } }, { passive: false });
-  d.addEventListener('pointermove', e => { const t = e.target.classList?.contains('pos') && E.piste ? e.target.parentNode : null; d.querySelectorAll('.vise').forEach(x => { x.hidden = x.parentNode !== t || !!glisse; }); if (!t) return; const b = t.getBoundingClientRect(), p = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)), x = t.querySelector('.vise'); x.style.left = p * 100 + '%'; x.classList.toggle('g', p > .9); x.firstChild.textContent = mn(p * E.piste.duree); });
+  d.addEventListener('pointermove', e => { const t = e.target.classList?.contains('pos') && E.piste ? e.target.parentNode : null; d.querySelectorAll('.vise').forEach(x => { x.hidden = x.parentNode !== t || !!glisse; }); if (!t) return; const b = t.getBoundingClientRect(), p = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)), x = t.querySelector('.vise'); x.style.left = Math.max(34, Math.min(b.width - 34, e.clientX - b.left)) + 'px'; x.style.top = e.clientY - b.top + 'px'; x.firstChild.textContent = mn(p * E.piste.duree); clearTimeout(finVise); finVise = setTimeout(() => { x.hidden = true; }, 1500); });
   d.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.v !== 'cherche') { S.v = 'cherche'; S.pop = false; batir(); } $('#q').focus(); return $('#q').select(); }
     if (e.key === 'Escape' && (S.pop || S.tiroir)) { S.pop = S.tiroir = false; return maj(); }

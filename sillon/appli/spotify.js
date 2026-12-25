@@ -81,7 +81,7 @@ const plusGrande = l => [...(l || [])].sort((a, b) => (b.width || 0) - (a.width 
 const petite = l => { const t = [...(l || [])].sort((a, b) => (a.width || 9e3) - (b.width || 9e3)); return (t.find(i => i.width >= 100) || t[0])?.url || ''; };
 export const piste = (t, alb) => t && {
   uri: t.uri, nom: t.name || '', duree: t.duration_ms || 0, jouable: t.is_playable !== false && !t.is_local,
-  artistes: t.artists ? t.artists.map(a => a.name).join(', ') : t.show?.name || '',
+  artistes: t.artists ? t.artists.map(a => a.name).join(', ') : t.show?.name || '', qui: (t.artists || []).map(a => ({ id: a.id, uri: a.uri, name: a.name })),
   album: (t.album || t.show || alb)?.name || '', albumTotal: (t.album || alb)?.total_tracks || 0, albumUri: (t.album || alb)?.uri || '',
   img: plusGrande((t.album || alb)?.images || t.images || t.show?.images), vig: petite((t.album || alb)?.images || t.images || t.show?.images)
 };
@@ -94,7 +94,8 @@ const imgSolo = l => {
 const pisteSolo = e => {
   if (!e?.uri) return null;
   const d = e.decorations || {}, p = d.parent?.entity, [img, vig] = imgSolo(d.visual_identity?.cover || p?.decorations?.visual_identity?.cover);
-  return { uri: e.uri, nom: d.identity?.name || '', duree: d.playback?.duration_ms || 0, jouable: true, artistes: (d.creators || []).map(c => c.entity?.decorations?.identity?.name).filter(Boolean).join(', ') || p?.decorations?.identity?.name || '', album: p?.decorations?.identity?.name || '', albumUri: p?.entity_type === 'album' ? p.uri : '', img, vig };
+  return { uri: e.uri, nom: d.identity?.name || '', duree: d.playback?.duration_ms || 0, jouable: true, artistes: (d.creators || []).map(c => c.entity?.decorations?.identity?.name).filter(Boolean).join(', ') || p?.decorations?.identity?.name || '', album: p?.decorations?.identity?.name || '', albumUri: p?.entity_type === 'album' ? p.uri : '', img, vig,
+    qui: (d.creators || []).map(c => ({ uri: c.entity?.uri, id: /^spotify:artist:(\w+)$/.exec(c.entity?.uri)?.[1], name: c.entity?.decorations?.identity?.name })) };
 };
 
 /* ---------- Lecture : Soloist quand il joue, sinon l'appareil en cours ---------- */
