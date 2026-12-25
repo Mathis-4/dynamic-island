@@ -7,7 +7,7 @@ if (Test-Path $base) { Remove-Item $base -Recurse -Force }
 $n = 0; function Ok($c, $t) { if (-not $c) { throw "ÉCHEC : $t" }; $script:n++; Write-Host "ok $script:n $t" }
 foreach ($f in 'sillon.ps1', 'installer.ps1') { $e = $null; [void][Management.Automation.Language.Parser]::ParseFile("$rac\sillon\$f", [ref]$null, [ref]$e); Ok (-not $e) "$f : syntaxe $e"; $o = [IO.File]::ReadAllBytes("$rac\sillon\$f"); Ok ($o[0] -eq 0xEF -and $o[1] -eq 0xBB) "$f : accents (BOM)" }
 $v = (Get-Content "$rac\sillon\version.txt" -Raw).Trim()
-Ok (Select-String "$rac\sillon\sillon.ps1" -SimpleMatch "`$Version = '$v'" -Quiet) "version $v identique aux deux endroits"
+Ok (Select-String -Path "$rac\sillon\sillon.ps1" -SimpleMatch -Pattern "`$Version = '$v'" -Quiet) "version $v identique aux deux endroits"
 $l = Get-Content "$rac\sillon\fichiers.txt" | Where-Object { $_ }; foreach ($f in $l) { if (-not (Test-Path "$rac\$f")) { throw "fichier manquant : $f" } }
 foreach ($f in Get-ChildItem "$rac\sillon\appli") { if ("sillon/appli/$($f.Name)" -notin $l) { throw "oublié dans fichiers.txt : $($f.Name)" } }; Ok $true 'liste des fichiers complète'
 
