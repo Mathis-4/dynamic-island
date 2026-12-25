@@ -30,3 +30,22 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: sillon-page, path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
+  captures:
+    name: Ranger les captures (branche « captures-sillon »)
+    needs: windows
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: sillon-windows, path: captures }
+      - name: Remplacer la branche captures-sillon (images seules, données inventées)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd captures
+          git init -q -b captures-sillon
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -q -m "Captures de Sillon"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" captures-sillon
