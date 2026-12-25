@@ -7,7 +7,6 @@ const calme = matchMedia('(prefers-reduced-motion: reduce)');
 const mn = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
 const S = { v: 'ecoute', tab: 'file', g: 'tout', col: null, q: '', qt: 'track', pop: false, res: null, tiroir: false, mis: new Set(), maiaApres: '', pile: null };
 const aimes = new Map();
-let pip = null;
 
 /* ---------- Icônes ---------- */
 const P = { ecoute: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8"/>', biblio: '<path d="M5 4v16M10 4v16M14.5 4.6l4.6 15"/>', cherche: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', mini: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><rect x="11.5" y="12" width="6.5" height="4.5" rx="1.2" fill="currentColor"/>', regl: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', aime: '<path d="M12 20S4 15.2 4 9.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.4C20 15.2 12 20 12 20Z"/>', alea: '<path d="M3 7h3.5c5 0 6 10 11 10H21M18 14l3 3-3 3M3 17h3.5c1.6 0 2.7-1 3.6-2.4M13.5 9.4C14.5 8 15.7 7 17.5 7H21M18 4l3 3-3 3"/>', rep: '<path d="M4 12V9.5A3.500 3.500 0 0 1 7.500 6H20M17 3l3 3-3 3M20 12v2.500a3.500 3.500 0 0 1-3.500 3.500H4M7 21l-3-3 3-3"/>', plus: '<path d="M4 7h11M4 12h7M4 17h7M17 12v8M13 16h8"/>', ouvrir: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', pc: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M8 20h8"/>', tel: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>', ench: '<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/>' };
@@ -80,7 +79,7 @@ const souvenirDe = p => { const l = (TR.souvenirs || []).filter(x => x.uri !== p
 const heure = d => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
 const morceaux = {
   haut: () => { const p = E.piste; if (!p) return `${cov('', 'cov')}<div class="id"><h1 id="gt">Rien en lecture</h1><p class="qui">Lance Maia, ou choisis un titre dans la Bibliothèque.</p><div class="gestes"><button class="b pr" data-a="maia">${ic('lire')}Lancer Maia</button><button class="b" data-a="tiroir">${ic('file')}Écoutés récemment</button></div></div>`;
-    return `${p.img ? `<img class="cov" src="${esc(p.img)}" alt="Pochette de ${esc(p.album)}">` : cov('', 'cov')}<div class="id"><h1 id="gt" title="${esc(p.nom)}">${esc(p.nom)}</h1><p class="qui" title="${esc(p.artistes + ', ' + p.album)}">${maia() ? 'Choisi par DJ Maia : ' : ''}${esc(p.artistes)}${p.album && p.album !== p.artistes ? ', ' + (p.albumUri ? `<button data-a="album">${esc(p.album)}</button>` : esc(p.album)) : ''}</p><div class="gestes">${coeur(p.uri)}<button class="b" data-a="ouvrir" title="Ouvre ce titre dans Spotify, là où sont les paroles">${ic('paroles')}Paroles dans Spotify</button><button class="b" data-a="tiroir" aria-pressed="${S.tiroir}">${ic('file')}File d’attente</button></div></div>`; },
+    return `${p.img ? `<img class="cov" src="${esc(p.img)}" alt="Pochette de ${esc(p.album)}">` : cov('', 'cov')}<div class="id"><h1 id="gt" title="${esc(p.nom)}">${esc(p.nom)}</h1><p class="qui" title="${esc(p.artistes)}">${maia() ? 'Choisi par DJ Maia : ' : ''}${esc(p.artistes)}</p>${p.album && p.album !== p.nom && p.album !== p.artistes ? `<p class="qui alb" title="${esc(p.album)}">Album : ${p.albumUri ? `<button data-a="album">${esc(p.album)}</button>` : esc(p.album)}</p>` : ''}<div class="gestes">${coeur(p.uri)}<button class="b" data-a="ouvrir" title="Ouvre ce titre dans Spotify, là où sont les paroles">${ic('paroles')}Paroles dans Spotify</button><button class="b" data-a="tiroir" aria-pressed="${S.tiroir}">${ic('file')}File d’attente</button></div></div>`; },
   suites: () => { const p = E.piste, f = faceDe(p), so = souvenirDe(p), c = p?.albumUri && cols.get(p.albumUri);
     return tuile('tiroir', E.file[0], 'File d’attente', p ? 'Rien ensuite' : 'Rien pour l’instant') + tuile('glisser', f, 'Face cachée', !p ? 'Rien en lecture' : !c?.fini ? 'Je regarde le disque…' : 'Rien d’autre sur ce disque', f && S.mis.has(f.uri), 'face') + tuile('glisser', so, 'Retrouvailles', TR.souvenirs ? 'Pas encore de souvenirs' : 'Je cherche…', so && S.mis.has(so.uri), 'souvenir')
       + `<button class="su" data-a="maiaApres" aria-pressed="${!!S.maiaApres}" ${maia() ? 'disabled' : ''}><span class="goutte"><i></i></span><span><small>${maia() ? 'Aux commandes' : 'Passer la main'}</small><b>DJ Maia</b></span></button>`; },
@@ -157,19 +156,19 @@ function batir() {
 const vus = new WeakMap(); let prevu = 0;
 function maj() { if (prevu) return; prevu = 1; queueMicrotask(() => { prevu = 0; dessiner(); }); }
 function dessiner() {
-  for (const d of [document, pip?.document]) d?.querySelectorAll('[data-r]').forEach(e => {
+  document.querySelectorAll('[data-r]').forEach(e => {
     const n = e.dataset.r, h = morceaux[n](); if (vus.get(e) === h) return;
-    const f = d.activeElement, dedans = f && e.contains(f), a = dedans && f.dataset.a, v = dedans && f.dataset.v, cid = dedans && f.id === 'cid' ? f.value : null, haut = e.scrollTop, avant = e.dataset.quoi, quoi = n === 'titres' ? S.col?.id : '', dl = [...e.querySelectorAll('.liste,.barres,.souv')].map(x => x.scrollTop), cle = n === 'tiroir' ? ongletVu() + (ongletVu() === 'file' ? E.piste?.uri : '') : n === 'idees' ? String(TR.n) : ''; const pareil = e.dataset.cle === cle; e.dataset.cle = cle;
+    const f = document.activeElement, dedans = f && e.contains(f), a = dedans && f.dataset.a, v = dedans && f.dataset.v, cid = dedans && f.id === 'cid' ? f.value : null, haut = e.scrollTop, avant = e.dataset.quoi, quoi = n === 'titres' ? S.col?.id : '', dl = [...e.querySelectorAll('.liste,.barres,.souv')].map(x => x.scrollTop), cle = n === 'tiroir' ? ongletVu() + (ongletVu() === 'file' ? E.piste?.uri : '') : n === 'idees' ? String(TR.n) : ''; const pareil = e.dataset.cle === cle; e.dataset.cle = cle;
     const saisie = $('#cid', e)?.value; e.innerHTML = h; vus.set(e, h); e.dataset.quoi = quoi; e.scrollTop = avant === quoi ? haut : 0; if (pareil) e.querySelectorAll('.liste,.barres,.souv').forEach((x, i) => { x.scrollTop = dl[i] || 0; });
     if (saisie) $('#cid', e).value = saisie;
     if (cid !== null) $('#cid', e)?.focus(); else if (a) [...e.querySelectorAll('[data-a]')].find(x => x.dataset.a === a && x.dataset.v === v)?.focus({ preventScroll: true });
   });
   document.querySelectorAll('[data-suite]').forEach(e => voir.observe(e));
-  volumes(); changement(); petits(); peindre(); teinte(); media(); niveau(); reveil = 60;
+  volumes(); changement(); petits(); peindre(); teinte(); media(); niveau(); majMini(); reveil = 60;
   if (E.piste && !aimes.has(E.piste.uri)) savoirAimes([E.piste]);
 }
 const voir = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; voir.unobserve(x.target); const c = S.v === 'biblio' ? S.col : S.tab === 'album' && E.piste?.albumUri ? albumDe(E.piste) : cols.get('recents'); if (c && !c.fini) charger(c); }), { rootMargin: '400px', scrollMargin: '400px' });
-const volumes = () => { for (const d of [document, pip?.document]) { d?.querySelectorAll('.vol').forEach(e => e.style.setProperty('--l', E.vol + '%')); d?.querySelectorAll('.vv').forEach(e => { e.textContent = e.closest('.hv') ? E.vol : E.vol + ' %'; }); d?.querySelectorAll('.hv').forEach(e => e.style.setProperty('--v', E.vol / 100)); d?.querySelectorAll('.plat').forEach(e => e.style.setProperty('--v', S.v === 'ecoute' ? E.vol / 100 * HAUT : 1)); d?.querySelectorAll('.vo').forEach(e => { e.value = E.vol; }); } };
+const volumes = () => { document.querySelectorAll('.vol').forEach(e => e.style.setProperty('--l', E.vol + '%')); document.querySelectorAll('.vv').forEach(e => { e.textContent = e.closest('.hv') ? E.vol : E.vol + ' %'; }); document.querySelectorAll('.hv').forEach(e => e.style.setProperty('--v', E.vol / 100)); document.querySelectorAll('.plat').forEach(e => e.style.setProperty('--v', S.v === 'ecoute' ? E.vol / 100 * HAUT : 1)); document.querySelectorAll('.vo').forEach(e => { e.value = E.vol; }); };
 
 // Couleur : la teinte dominante de la pochette, adoucie (jamais fluo).
 const teintes = new Map();
@@ -185,7 +184,7 @@ let teinteDe = null, H = 262, C = .03;
 const fondDe = (h, c) => Math.min(.062, c) * (h > 75 && h < 140 ? .32 : 1);
 // Part de la fenêtre que la lumière remplit à plein volume.
 const HAUT = .86;
-function poser(h, c) { H = h; C = c; for (const d of [document, pip?.document]) { const a = d && $('#app', d); if (a) { a.style.setProperty('--h', h.toFixed(1)); a.style.setProperty('--c', fondDe(h, c).toFixed(3)); } } plats(); reveil = 60; }
+function poser(h, c) { H = h; C = c; const a = $('#app'); a.style.setProperty('--h', h.toFixed(1)); a.style.setProperty('--c', fondDe(h, c).toFixed(3)); plats(); reveil = 60; majMini(); }
 function teinte() { const u = E.piste?.vig || ''; if (u === teinteDe) return; teinteDe = u; if (!u) return poser(262, .03); teinteDeImage(u).then(([h, c]) => { if (u === teinteDe) poser(h, c); }); }
 
 /* ---------- La marée ---------- */
@@ -209,11 +208,11 @@ function apres(avant, u) {
 // Le titre prend la plus grande taille qui tient dans son espace.
 function ajuste() {
   const g = $('#gt'); if (!g) return; const b = g.parentNode, W = b.clientWidth; if (!W) return; g.classList.remove('neuf');
-  const reste = Math.max(60, parseFloat(getComputedStyle(b).minHeight) - b.querySelector('.qui').offsetHeight - b.querySelector('.gestes').offsetHeight - 32);
+  const reste = Math.max(60, parseFloat(getComputedStyle(b).minHeight) - [...b.querySelectorAll('.qui')].reduce((x, e) => x + e.offsetHeight, 0) - b.querySelector('.gestes').offsetHeight - 32);
   for (let t = innerWidth <= 560 ? 44 : Math.min(104, innerHeight * .115); t >= 26; t -= 2) { g.style.setProperty('--gt', t + 'px'); if (g.scrollWidth <= W + 1 && g.scrollHeight <= Math.max(reste, t * 1.15)) break; }
 }
-// Lumière sans relief : lecteur réduit, et partout si la carte graphique ne suit pas.
-function plats() { for (const d of [document, pip?.document]) d?.querySelectorAll('.plat').forEach(e => { e.hidden = d === document && !!M; }); }
+// Lumière sans relief, si la carte graphique ne suit pas.
+function plats() { document.querySelectorAll('.plat').forEach(e => { e.hidden = !!M; }); }
 const teintees = new WeakSet();
 function petits() { document.querySelectorAll('.bande [data-u]').forEach(e => { if (teintees.has(e)) return; teintees.add(e); teinteDeImage(e.dataset.u).then(([h, c]) => { e.style.setProperty('--g', h.toFixed(0)); e.style.setProperty('--k', fondDe(h, c).toFixed(3)); }); }); }
 
@@ -237,16 +236,16 @@ function vibration(dt) {
 
 function peindre() {
   const D = E.piste?.duree || 0, pos = sp.position(), p = D ? pos / D : 0;
-  for (const d of [document, pip?.document]) d?.querySelectorAll('.tour').forEach(o => {
+  document.querySelectorAll('.tour').forEach(o => {
     const [t, f, i, l] = ['.tps', '.t1', '.pos', '.li'].map(x => o.querySelector(x)), a = D ? mn(pos) : '', b = D ? 'sur ' + mn(D) : '';
-    if (t.textContent !== a) t.textContent = a; if (f.textContent !== b) f.textContent = b; l.hidden = !D; l.classList.toggle('g', p > .72); o.style.setProperty('--p', (p * 100).toFixed(3) + '%'); o.style.setProperty('--x', Math.round(p * o.clientWidth) + 'px');
+    if (t.textContent !== a) t.textContent = a; if (f.textContent !== b) f.textContent = b; l.hidden = !D; l.classList.toggle('g', p > .72); o.parentNode.classList.toggle('fin', o.clientWidth * (1 - p) < 110); o.style.setProperty('--p', (p * 100).toFixed(3) + '%'); o.style.setProperty('--x', Math.round(p * o.clientWidth) + 'px');
     if (!glisse) { const v = String(Math.round(p * 1000)); if (i.value !== v) { i.value = v; i.setAttribute('aria-valuetext', mn(pos)); } }
   });
 }
 const vers = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 // Dessin en continu seulement quand quelque chose bouge et que la fenêtre se voit, 30 images par seconde hors geste (batterie).
 function image(t) {
-  (pip || window).requestAnimationFrame(image); const dt = Math.min(.05, (t - av) / 1000); if (dt < (glisse || reveil > 30 ? .012 : .028)) return; av = t;
+  requestAnimationFrame(image); const dt = Math.min(.05, (t - av) / 1000); if (dt < (glisse || reveil > 30 ? .012 : .028)) return; av = t;
   if (E.joue) peindre(); if (!M || document.hidden) return;
   const doux = !calme.matches, k = doux ? 1 - Math.exp(-dt * 7) : 1; niv += (Math.min(1, vibration(dt) + elan * .6) - niv) * Math.min(1, dt * 18); elan *= Math.exp(-dt * 1.8); if (elan < .01) elan = 0;
   if (doux) tps += dt * (E.joue ? 1 + elan : .3);
@@ -274,21 +273,31 @@ function media() {
 for (const [a, f] of [['play', () => E.joue || act.lec()], ['pause', () => E.joue && act.lec()], ['nexttrack', () => act.av()], ['previoustrack', () => act.arr()], ['seekto', d => sp.aller(d.seekTime * 1000)]]) navigator.mediaSession?.setActionHandler(a, async d => { try { await f(d); } catch (e) { souci(e); } });
 
 /* ---------- Lecteur réduit, toujours au-dessus ---------- */
-async function reduire() {
-  if (pip) { pip.close(); return; }
-  if (!window.documentPictureInPicture) return dit('Le lecteur réduit demande une version récente d’Edge.');
-  const w = await documentPictureInPicture.requestWindow({ width: 430, height: 172 }); pip = w;
-  w.document.documentElement.lang = 'fr'; w.document.title = 'Sillon';
-  const l = w.document.createElement('style'); l.textContent = (await (await fetch('/style.css')).text()).replace(/url\(polices/g, `url(${location.origin}/polices`); w.document.head.append(l); w.document.body.className = 'pip';
-  w.document.body.innerHTML = `<div id="app"><section class="mn" aria-label="Lecteur réduit"><div data-r="mcov"></div><div><div data-r="mnom"></div>${tour()}<div class="cmd" data-r="mbt"></div></div></section></div>`;
-  ecouter(w.document); w.addEventListener('pagehide', () => { pip = null; requestAnimationFrame(image); });
-  poser(H, C); dessiner(); dit('Tu peux maintenant réduire cette fenêtre.');
+// Une vraie petite fenêtre Windows, dessinée par le programme (mini.cs) : une fenêtre d'Edge garderait sa barre d'adresse.
+// La page lui dit ce qui joue ; elle renvoie un ordre par ligne tant que la demande reste ouverte.
+let petite = null, vuMini = '', posMini = 0, le = 0;
+const hex = c => c.map(x => Math.round(Math.min(1, x) ** (1 / 2.2) * 255).toString(16).padStart(2, '0')).join('');
+function etatMini() {
+  const p = E.piste, kaki = H > 75 && H < 140 ? .6 : 1, c = C * kaki;
+  return Object.entries({ titre: p?.nom, artistes: p?.artistes, img: p?.img, duree: p?.duree || 0, joue: E.joue ? 1 : 0, aime: p && aimes.get(p.uri) ? 1 : 0, nuit: hex(okl(.27, fondDe(H, C) * .7, H)), a: hex(okl(.56, Math.max(.05, c * 1.6), H)), b: hex(okl(.46, Math.max(.05, c * 1.6), H + 40 * kaki)), clair: hex(okl(.88, Math.max(.03, c), H + 18)) }).map(([k, v]) => k + '=' + encodeURIComponent(v ?? '')).join('&');
 }
-Object.assign(morceaux, {
-  mcov: () => cov(E.piste?.img, 'cov'),
-  mnom: () => `<b title="${esc(E.piste?.nom)}">${esc(E.piste?.nom || 'Rien en lecture')}</b><small>${esc(E.piste?.artistes || 'Choisis un titre')}</small>`,
-  mbt: () => jeu('rond') + (E.piste ? coeur(E.piste.uri, 'rond aime der') : '')
-});
+const versMini = (e, x) => { vuMini = e; posMini = sp.position(); le = Date.now(); return fetch(`/local/mini?${e}&pos=${Math.round(posMini)}`, { headers: { 'X-Sillon': '1' }, cache: 'no-store', ...x }); };
+function majMini() {
+  if (!petite) return; const e = etatMini(), prevu = posMini + (E.joue ? Date.now() - le : 0);
+  if (e !== vuMini || Math.abs(sp.position() - prevu) > 1200) versMini(e, { method: 'POST' }).catch(() => {});
+}
+async function reduire() {
+  if (petite) { petite.abort(); return; }
+  const f = petite = new AbortController();
+  try {
+    const r = await versMini(etatMini(), { signal: f.signal }); if (!r.ok) throw new sp.Souci('Le lecteur réduit n’a pas pu s’ouvrir. Ferme Sillon et rouvre-le.');
+    dit('Tu peux maintenant réduire cette fenêtre.'); const texte = new TextDecoder(); let reste = '';
+    for (const l = r.body.getReader(); ;) {
+      const { done, value } = await l.read(); if (done) break; const o = (reste + texte.decode(value, { stream: true })).split('\n'); reste = o.pop();
+      for (const x of o) { if (x === 'grand' || x === 'ferme') f.abort(); else if (x.startsWith('va:')) sp.aller(+x.slice(3)).then(majMini).catch(souci); else if (x === 'aime') { if (E.piste) faire('aime', E.piste.uri); } else if (['arr', 'lec', 'av'].includes(x)) faire(x); }
+    }
+  } catch (e) { if (!f.signal.aborted) souci(e); } finally { petite = null; }
+}
 
 /* ---------- Actions ---------- */
 let td2; function dit(m) { const e = $('#dit'); if (!e) return; e.textContent = m; e.classList.add('on'); clearTimeout(td2); td2 = setTimeout(() => e.classList.remove('on'), 3200); }

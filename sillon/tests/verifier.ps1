@@ -28,6 +28,15 @@ try {
 
   $q = [Net.HttpWebRequest]::Create("$u/local/niveau"); $q.Headers['X-Sillon'] = '1'; $q.Timeout = 5000; $rep = $q.GetResponse(); $fl = $rep.GetResponseStream(); $fl.ReadTimeout = 3000; $lus = 0; while ($lus -lt 20) { if ($fl.ReadByte() -lt 0) { break }; $lus++ }; $q.Abort()
   Ok ($lus -eq 20 -and (Code '/local/niveau') -eq 403) 'niveau sonore envoyé en continu, à la page seulement'
+  # Lecteur réduit : la vraie fenêtre, d'abord par le serveur, puis dessinée ici pour la capture.
+  $m = '/local/mini?titre=Papier%20calque%20%C3%A9t%C3%A9&artistes=Ana%20Sol%2C%20Le%20Quai&duree=200000&pos=90000&joue=1&aime=1&nuit=1b2030&a=6f7fc4&b=7a5fa8&clair=dfe4ff'
+  $q = [Net.HttpWebRequest]::Create("$u$m"); $q.Headers['X-Sillon'] = '1'; $q.Timeout = 15000; $rep = $q.GetResponse(); $fl = $rep.GetResponseStream(); $fl.ReadTimeout = 9000; $o1 = $fl.ReadByte(); $o2 = $fl.ReadByte()
+  $w = New-Object Net.WebClient; $w.Headers['X-Sillon'] = '1'; $r2 = $w.UploadString("$u$m", ''); $q.Abort()
+  Ok ($o1 -eq 10 -and $o2 -eq 10 -and $r2 -eq '{}' -and (Code '/local/mini') -eq 403) 'lecteur réduit ouvert, à la demande de la page seulement'
+  Add-Type -Path "$rac\sillon\mini.cs" -ReferencedAssemblies WindowsBase, PresentationCore, PresentationFramework, System.Xaml
+  [SillonMini]::Polices = "$rac\fonts"; [SillonMini]::Memoire = "$base\mini.txt"
+  $d = [Delegate]::CreateDelegate([Action[IO.Stream, string]], [SillonMini].GetMethod('Servir')); $mem = New-Object IO.MemoryStream; $a = $d.BeginInvoke($mem, $m.Split('?')[1], $null, $null); Start-Sleep 3
+  Ok ([SillonMini]::Capturer("$Sortie\lecteur-reduit.png")) 'lecteur réduit visible, toujours au-dessus'
   # Faux Soloist : écrit ws.port, ou sort avec le code demandé dans code.txt ; setup-api-key réussit.
   New-Item -ItemType Directory -Force "$base\soloist" | Out-Null
   Add-Type -OutputAssembly "$base\soloist\soloist.exe" -OutputType ConsoleApplication -TypeDefinition 'using System; using System.IO; using System.Threading; public static class P { public static int Main(string[] a) { if (a[0] == "setup-api-key") return 0; string d = a[Array.IndexOf(a, "--data-dir") + 1]; File.WriteAllLines(Path.Combine(d, "args.txt"), a); string c = Path.Combine(d, "code.txt"); if (File.Exists(c)) return int.Parse(File.ReadAllText(c)); File.WriteAllText(Path.Combine(d, "ws.port"), "50123"); Thread.Sleep(600000); return 0; } }'

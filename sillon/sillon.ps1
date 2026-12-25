@@ -2,7 +2,7 @@
 # le lecteur officiel de Spotify. Il n'écoute que sur ce PC (127.0.0.1). Rien n'est envoyé ailleurs qu'à Spotify et GitHub (mises à jour).
 param([int]$Port = 47821, [string]$Base = (Join-Path $env:LOCALAPPDATA 'Sillon'), [switch]$SansFenetre, [switch]$SansMaj, [int]$Duree = 0)
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.1'
+$Version = '1.0.2'
 $Ici = $PSScriptRoot
 $Url = "http://127.0.0.1:$Port/"
 $ZipSoloist = 'https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip'
@@ -69,6 +69,7 @@ public static class SillonServeur {
   public static volatile int Ws, Silence, Attend;
   public static volatile bool Fin, Vu, Joue;
   public static ConcurrentQueue<string> Ordres = new ConcurrentQueue<string>();
+  public static Action<Stream, string> Mini;   // le lecteur réduit (mini.cs)
   static TcpListener ecoute; static string hote, origine;
   static readonly Regex Nom = new Regex(@"^[A-Za-z0-9-]+\.(html|css|js|svg|ico|ttf|woff2)$");
   static readonly Dictionary<string, string> Types = new Dictionary<string, string> {
@@ -93,7 +94,7 @@ public static class SillonServeur {
       for (int i = 1; i < l.Length; i++) { int d = l[i].IndexOf(':'); if (d > 0) h[l[i].Substring(0, d)] = l[i].Substring(d + 1).Trim(); }
       string v; if (p.Length < 3 || !h.TryGetValue("Host", out v) || v != hote) { Repondre(s, "403 Forbidden", "text/plain", new byte[0]); return; }
       string chemin = p[1].Split('?')[0];
-      if (chemin == "/local" || chemin.StartsWith("/local/")) { Local(s, p[0], chemin, h); return; }
+      if (chemin == "/local" || chemin.StartsWith("/local/")) { Local(s, p[0], chemin, p[1].IndexOf('?') < 0 ? "" : p[1].Substring(p[1].IndexOf('?') + 1), h); return; }
       if (p[0] != "GET") { Repondre(s, "405 Method Not Allowed", "text/plain", new byte[0]); return; }
       string nom = chemin == "/" || chemin == "/retour" ? "index.html" : chemin.Substring(1), dossier = Racine;
       if (nom.StartsWith("polices/")) { nom = nom.Substring(8); dossier = Polices; }
@@ -103,10 +104,14 @@ public static class SillonServeur {
     } } } catch { }
   }
   // Réservé à la page de Sillon : un autre site ne peut pas envoyer cet en-tête (pas de CORS).
-  static void Local(NetworkStream s, string m, string chemin, Dictionary<string, string> h) {
+  static void Local(NetworkStream s, string m, string chemin, string requete, Dictionary<string, string> h) {
     string v; bool ok = h.TryGetValue("X-Sillon", out v) && v == "1"; if (h.TryGetValue("Origin", out v) && v != origine) ok = false;
     if (!ok) { Repondre(s, "403 Forbidden", "text/plain", new byte[0]); return; }
     if (chemin == "/local/niveau") { Niveau(s); return; }
+    if (chemin == "/local/mini") {
+      if (Mini == null) { Repondre(s, "404 Not Found", "text/plain", new byte[0]); return; }
+      if (m == "GET") { Flux(s); Mini(s, requete); } else { Mini(null, requete); Repondre(s, "200 OK", "application/json", Encoding.ASCII.GetBytes("{}")); }
+      return; }
     Silence = 0; Joue = h.TryGetValue("X-Joue", out v) && v == "1";
     if (chemin == "/local/fin" && m == "POST") Fin = true;
     else { Fin = false; Vu = true;
@@ -118,13 +123,15 @@ public static class SillonServeur {
   // Niveau de la sortie audio de Windows (comme la barre du mélangeur), 30 fois par seconde, un octet à chaque fois.
   // Rien n'est enregistré ni analysé : ce chiffre fait seulement onduler la lumière à l'écran.
   static void Niveau(NetworkStream s) {
-    byte[] t = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n");
-    s.Write(t, 0, t.Length); ICompteur m = null; byte[] un = new byte[1];
+    Flux(s); ICompteur m = null; byte[] un = new byte[1];
     for (int i = 0; ; i++) {
       if (i % 90 == 0) { m = null; try { ISortie d; object o; Guid g = typeof(ICompteur).GUID; if (((ISorties)new Sorties()).GetDefaultAudioEndpoint(0, 1, out d) == 0 && d != null && d.Activate(ref g, 23, IntPtr.Zero, out o) == 0) m = (ICompteur)o; } catch { } }
       float v = 0; try { if (m != null) m.GetPeakValue(out v); } catch { m = null; }
       un[0] = (byte)Math.Max(0, Math.Min(255, v * 255)); s.Write(un, 0, 1); Thread.Sleep(33);
     }
+  }
+  static void Flux(NetworkStream s) {
+    byte[] t = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"); s.Write(t, 0, t.Length);
   }
   static void Repondre(NetworkStream s, string code, string type, byte[] corps) {
     byte[] t = Encoding.ASCII.GetBytes("HTTP/1.1 " + code + "\r\nContent-Type: " + type + "\r\nContent-Length: " + corps.Length + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: " + Csp + "\r\nConnection: close\r\n\r\n");
@@ -136,6 +143,12 @@ public static class SillonServeur {
 [SillonServeur]::Racine = Join-Path $Ici 'appli'
 [SillonServeur]::Polices = Join-Path (Split-Path $Ici) 'fonts'
 [SillonServeur]::Version = $Version
+# Lecteur réduit : s'il ne se compile pas, le reste de Sillon marche quand même.
+try {
+  Add-Type -Path (Join-Path $Ici 'mini.cs') -ReferencedAssemblies WindowsBase, PresentationCore, PresentationFramework, System.Xaml
+  [SillonMini]::Polices = [SillonServeur]::Polices; [SillonMini]::Memoire = Join-Path $Base 'mini.txt'
+  [SillonServeur]::Mini = [Delegate]::CreateDelegate([Action[IO.Stream, string]], [SillonMini].GetMethod('Servir'))
+} catch { Noter "lecteur réduit : $_" }
 try { [SillonServeur]::Demarrer($Port) } catch {
   Noter "port $Port occupé : $_"
   if (-not $SansFenetre) { (New-Object -ComObject WScript.Shell).Popup("Sillon ne peut pas démarrer : un autre programme utilise son adresse ($Port). Redémarre le PC et réessaie.", 0, 'Sillon', 48) | Out-Null }
