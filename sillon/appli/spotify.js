@@ -105,6 +105,16 @@ export const surChangement = (f, g, h) => { avertir = f; dire = g; perdu = h; };
 export const position = () => Math.min(E.piste?.duree || 0, E.pos + (E.joue ? performance.now() - E.t : 0));
 const caler = (ms, joue = E.joue) => { E.pos = Math.max(0, ms); E.t = performance.now(); E.joue = joue; };
 
+// Soloist annonce souvent un titre avec la durée d'un autre (vu le 25/12/2026) : l'avancement et les paroles étaient faux.
+// La bonne vient donc de la fiche du titre, demandée une seule fois.
+const fiches = new Map();
+function poserPiste(item) {
+  const p = pisteSolo(item); if (!p) return;
+  E.piste = p; const id = /^spotify:track:(\w+)$/.exec(p.uri)?.[1], f = fiches.get(p.uri); if (!id) return;
+  if (f && f !== 'attend') return void Object.assign(p, f);
+  p.attend = true; if (f) return; if (fiches.size > 500) fiches.clear(); fiches.set(p.uri, 'attend');
+  api('GET', '/tracks/' + id).then(t => { fiches.set(p.uri, { duree: t.duration_ms, qui: piste(t).qui }); }, () => { fiches.delete(p.uri); }).then(() => { if (E.piste?.uri === p.uri) { Object.assign(E.piste, fiches.get(p.uri), { attend: false }); avertir(); } });
+}
 let ws, minuteur;
 const envoi = (command, x) => { if (ws?.readyState !== 1) throw new Souci('Le lecteur de ce PC ne répond pas.'); ws.send(JSON.stringify({ type: 'command', command, ...x })); };
 function ouvrirSolo(port) {
@@ -128,8 +138,8 @@ function recu(d) {
   const pos = p => { if (p) { const v = p.speed ?? 0; caler(p.position_ms + (v ? Math.max(0, Date.now() - p.timestamp_ms) * v : 0), v > 0 || E.joue); } };
   const options = o => { if (o) { E.alea = !!o.shuffle; E.rep = o.repeat || 'off'; } };
   switch (d.type) {
-    case 'playback_state': E.piste = pisteSolo(d.item) || E.piste; E.ctx = d.context?.uri || ''; pos(d.position); caler(E.pos, d.status === 'playing'); if (d.volume != null) E.vol = Math.round(d.volume); options(d.options); break;
-    case 'track_changed': E.piste = pisteSolo(d.item) || E.piste; if (d.position) pos(d.position); else caler(0); break;
+    case 'playback_state': poserPiste(d.item); E.ctx = d.context?.uri || ''; pos(d.position); caler(E.pos, d.status === 'playing'); if (d.volume != null) E.vol = Math.round(d.volume); options(d.options); break;
+    case 'track_changed': poserPiste(d.item); if (d.position) pos(d.position); else caler(0); break;
     case 'context_changed': E.ctx = d.context?.uri || ''; break;
     case 'playback_changed': caler(position(), d.status === 'playing'); break;
     case 'position_sync': pos(d.position); break;

@@ -20,7 +20,8 @@ async function chercher(p) {
 // undefined : pas encore de réponse ; null : ce titre n'en a pas ; sinon ses phrases. « pret » est appelé à l'arrivée de la réponse.
 export function parolesDe(p, pret) {
   if (!p?.uri.startsWith('spotify:track:') || !p.nom || !p.duree) return null;
-  let v = vues.get(p.uri); if (!v) { if (vues.size > 200) vues.clear(); vues.set(p.uri, v = { essais: 0, apres: 0 }); }
+  if (p.attend) return undefined; const cle = p.uri + Math.round(p.duree / 1000);
+  let v = vues.get(cle); if (!v) { if (vues.size > 200) vues.clear(); vues.set(cle, v = { essais: 0, apres: 0 }); }
   if (v.l === undefined && !v.enCours && v.essais < 3 && Date.now() >= v.apres) {
     v.enCours = true; v.essais++;
     chercher(p).then(l => { v.l = l; pret(); }, () => { v.apres = Date.now() + 2e4; }).finally(() => { v.enCours = false; });
