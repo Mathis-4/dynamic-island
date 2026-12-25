@@ -55,7 +55,7 @@ async function savoirAimes(l) {
 /* ---------- Morceaux d'écran ---------- */
 const coeur = (u, cl = 'rond aime') => bt('aime', 'aime', aimes.get(u) ? 'Retirer des titres aimés' : 'Ajouter aux titres aimés', cl, `data-v="${esc(u)}" aria-pressed="${!!aimes.get(u)}"`);
 const listes = {};
-const rang = (p, liste, i) => p ? `<div class="rg ${p.uri === E.piste?.uri ? 'on' : ''} ${p.jouable ? '' : 'non'}">${cov(p.vig, 'vig')}<div><b title="${esc(p.nom)}">${esc(p.nom)}</b><small class="qui" title="${esc(p.artistes)}">${noms(p.qui, p.artistes)}</small></div>${p.jouable ? `<button class="go" data-a="jouer" data-v="${liste}:${i}" aria-label="Lire ${esc(p.nom)}, ${esc(p.artistes)}"></button><span class="act">${coeur(p.uri, 'aime')}${bt('ajouter', 'plus', 'Ajouter à la file', '', `data-v="${liste}:${i}"`)}</span>` : '<span></span>'}<small class="dur">${mn(p.duree)}</small></div>` : '';
+const rang = (p, liste, i) => p ? `<div class="rg ${p.uri === E.piste?.uri ? 'on' : ''} ${p.jouable ? '' : 'non'}" data-l="${liste}:${i}">${cov(p.vig, 'vig')}<div><b title="${esc(p.nom)}">${esc(p.nom)}</b><small class="qui" title="${esc(p.artistes)}">${noms(p.qui, p.artistes)}</small></div>${p.jouable ? `<button class="go" data-a="jouer" data-v="${liste}:${i}" aria-label="Lire ${esc(p.nom)}, ${esc(p.artistes)}"></button><span class="act">${coeur(p.uri, 'aime')}${bt('ajouter', 'plus', 'Ajouter à la file', '', `data-v="${liste}:${i}"`)}</span>` : '<span></span>'}<small class="dur">${mn(p.duree)}</small></div>` : '';
 // Chercher et trier dans la liste ouverte : tout se fait ici, une fois la liste entière chargée.
 const TRIS = [['', 'Ordre de la liste'], ['nom', 'Par titre'], ['artistes', 'Par artiste'], ['duree', 'Par durée']], simple = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function visibles(c) {
@@ -102,7 +102,7 @@ const morceaux = {
     const c = TR.compo, ec = Math.round((TR.min * 6e4 - c.s) / 1000), d = TR.disques[TR.n % (TR.disques.length || 1)], a = d && albumDe(d); if (a && !a.l) charger(a);
     const t = (a?.l || []).filter(Boolean); listes.face = t; const long = Math.max(1, ...t.map(p => p.duree)), gris = t.filter(p => aimes.get(p.uri) === false).length;
     return `<section class="carte pile"><div class="l1"><div><h2>Pile à l’heure</h2><p>Dis quand tu dois partir. Tes titres sont assemblés pour que le dernier finisse juste à temps, puis la musique s’arrête.</p></div><div class="heure"><small>${!c.r.length ? 'Pas assez de titres aimés' : ec <= 1 ? 'Fin à la seconde près' : ec < 60 ? 'Fin ' + ec + ' secondes avant' : 'Fin un peu avant'}</small><span id="hf">${heure(new Date(Date.now() + TR.min * 6e4))}</span></div></div>
-<div class="bande ${c.r.length > 14 ? 'serre' : ''}" role="group" aria-label="${c.r.length} titres mis bout à bout">${c.r.map(p => `<span data-u="${esc(p.vig)}" style="width:${(p.duree / c.s * 100).toFixed(2)}%" title="${esc(p.nom + ', ' + p.artistes)}">${cov(p.img, 'vig')}<b>${esc(p.nom)}</b><small>${esc(p.artistes)}</small></span>`).join('')}</div>
+<div class="bande ${c.r.length > 14 ? 'serre' : ''}" role="group" aria-label="${c.r.length} titres mis bout à bout">${c.r.map((p, i) => `<span data-t="${i}" data-u="${esc(p.vig)}" style="width:${(p.duree / c.s * 100).toFixed(2)}%" title="${esc(p.nom + ', ' + p.artistes)}">${cov(p.img, 'vig')}<b>${esc(p.nom)}</b><small>${esc(p.artistes)}</small></span>`).join('')}</div>
 <div class="regle"><label class="gl"><span>Dans <b id="dm">${TR.min} min</b></span><input class="r" type="range" id="min" min="10" max="90" step="5" value="${TR.min}" style="--l:${(TR.min - 10) / .8}%"></label><button class="b" data-a="recompo">${ic('autre')}Autres titres</button><button class="b pr" data-a="lancePile" ${c.r.length ? '' : 'disabled'}>${ic('lire')}Lancer</button></div></section>
 <section class="carte"><div class="tl"><h2>Face cachée</h2>${TR.disques.length > 1 ? `<button class="b" data-a="disque">${ic('autre')}Un autre disque</button>` : ''}</div>${a ? `<p>En clair, ce que tu aimes sur « ${esc(a.nom)} ». En sombre, ${gris ? 'ce que tu as laissé de côté' : 'le reste du disque'}.</p><div class="fl">${cov(a.img, 'cov')}<div class="barres" data-quoi="${esc(a.id)}">${t.map((p, i) => `<button class="ba ${aimes.get(p.uri) ? 'oui' : ''}" data-a="jouer" data-v="face:${i}" ${p.jouable ? '' : 'disabled'} title="${esc(p.nom)}"><b>${esc(p.nom)}</b><span class="lg"><i style="width:${(p.duree / long * 100).toFixed(1)}%"></i></span><small class="dur">${mn(p.duree)}</small></button>`).join('') || `<p class="doux">${esc(a.erreur || 'Chargement…')}</p>`}</div></div>` : '<p>Aime un titre d’un album pour voir ce que tu as laissé de côté.</p>'}</section>
 <section class="carte"><h2>Retrouvailles</h2><p>${esc(TR.quand || 'Je remonte dans tes titres aimés…')}</p><div class="souv">${rangs('souv', TR.souvenirs || [])}</div></section>`;
@@ -133,19 +133,35 @@ const versArtistes = l => (l || []).filter(a => a.id && a.name).slice(0, 4).map(
 let moi = '';
 const miennes = () => (B.listes || []).filter(c => c.commune || moi && c.a === moi);
 function contenuMenu({ p, c, etape }) {
-  if (c) return `<h3>${esc(c.nom)}</h3>${ligne('lireAlbum', 'lire', 'Lire', c.id)}${ligne('albumFile', 'plus', 'Ajouter l’album à la file', c.id)}${versArtistes(c.album.artists)}`;
+  if (c) {
+    const ouvert = S.v === 'biblio' && S.col === c || S.v === 'artiste' && S.ar === c, voirC = ouvert ? '' : ligne('col', c.genre === 'ar' ? 'ecoute' : 'biblio', { al: 'Voir l’album', ar: 'Voir sa discographie', pl: 'Voir les titres' }[c.genre], c.id);
+    return `<h3>${esc(c.nom)}</h3>${ligne('mLire', 'lire', 'Lire', c.id)}${c.genre === 'pl' ? ligne('mMel', 'alea', 'Mélanger', c.id) : ''}${c.genre === 'al' ? ligne('albumFile', 'plus', 'Ajouter l’album à la file', c.id) : ''}${voirC}${c.genre === 'al' ? versArtistes(c.album.artists) : ''}`;
+  }
   if (etape === 'neuf') return `<h3>Nouvelle playlist</h3><label class="champ"><input id="npl" type="text" maxlength="100" placeholder="Son nom" autocomplete="off" aria-label="Nom de la playlist"></label>${ligne('creer', 'dossier', 'Créer et y ranger le titre')}`;
   if (etape === 'liste') return `<h3>Ajouter à une playlist</h3>${sp.peutRanger() ? `${ligne('mNeuf', 'dossier', 'Nouvelle playlist')}<div class="defile">${miennes().map(x => `<button data-a="ranger" data-v="${esc(x.id)}">${vigCol(x)}<span>${esc(x.nom)}</span></button>`).join('')}</div>${B.listes && moi ? '' : `<p>${esc(S.menu.erreur || 'Chargement…')}</p>`}` : `<p>Spotify demande ton accord pour que Sillon modifie tes playlists. C’est à faire une seule fois.</p>${ligne('accord', 'ouvrir', 'Donner mon accord')}`}`;
-  return `<h3>${esc(p.nom)}</h3>${ligne('mFile', 'plus', 'Ajouter à la file')}${ligne('mMix', 'mix', 'Mix de ce titre')}${ligne('mListe', 'dossier', 'Ajouter à une playlist')}${ligne('mAime', 'aime', aimes.get(p.uri) ? 'Retirer des titres aimés' : 'Ajouter aux titres aimés')}${p.albumUri ? ligne('mAlbum', 'biblio', 'Voir l’album') : ''}${versArtistes(p.qui)}`;
+  return `<h3>${esc(p.nom)}</h3>${p.jouable ? ligne('mFile', 'plus', 'Ajouter à la file') + ligne('mMix', 'mix', 'Mix de ce titre') : ''}${ligne('mListe', 'dossier', 'Ajouter à une playlist')}${ligne('mAime', 'aime', aimes.get(p.uri) ? 'Retirer des titres aimés' : 'Ajouter aux titres aimés')}${p.albumUri ? ligne('mAlbum', 'biblio', 'Voir l’album') : ''}${versArtistes(p.qui)}`;
 }
 // Le menu s'ouvre sous la souris, et reste toujours entier dans la fenêtre.
 function placer() { const m = $('.menu'); if (!m) return; m.style.left = Math.max(8, Math.min(S.menu.x, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, Math.min(S.menu.y, innerHeight - m.offsetHeight - 8)) + 'px'; }
+// Ce que montre l'endroit cliqué : un titre, ou une collection (album, playlist, artiste). Partout où il y a de la musique.
+function vise(t) {
+  const pres = s => t.closest(s), l = pres('.rg')?.dataset.l || pres('[data-a=jouer]')?.dataset.v;
+  if (l) { const [n, i] = trouver(l); return listes[n][i]; }
+  if (pres('[data-t]')) return TR.compo.r[pres('[data-t]').dataset.t];
+  const s = pres('.su'); if (s) return s.dataset.a === 'tiroir' ? E.file[0] : s.dataset.a === 'glisser' ? (s.dataset.v === 'face' ? faceDe : souvenirDe)(E.piste) : null;
+  if (pres('[data-a=col]')) return cols.get(pres('[data-a=col]').dataset.v);
+  if (pres('.haut [data-a=album]')) return albumDe(E.piste);
+  if (pres('.res .top')) return S.res?.top; if (pres('[data-r=tete]')) return S.col; if (pres('[data-r=artete]')) return S.ar;
+  if (pres('.fl')) { const d = TR.disques[TR.n % (TR.disques.length || 1)]; return d && albumDe(d); }
+  return pres('.ec,.pied') || pres('.maia') && maia() ? E.piste : null;
+}
+function menuSur(x, X, Y) {
+  if (!x || !x.genre && !x.uri.startsWith('spotify:track:')) return;
+  S.pop = S.nuit = false; S.menu = { ...(x.genre ? { c: x } : { p: x }), x: X, y: Y, de: document.activeElement }; if (!x.genre) savoirAimes([x]); dessiner(); $('.menu button').focus({ preventScroll: true });
+}
 function ouvrirMenu(e) {
   const t = e.target; if (t.closest('.fond,.menu')) { if (!t.closest('input')) e.preventDefault(); if (t.closest('.fond')) act.clore(); return; } if (t.matches('input:not([type=range])')) return;
-  const v = t.closest('.rg')?.querySelector('.go')?.dataset.v || t.closest('[data-a=jouer]')?.dataset.v, c = cols.get(t.closest('[data-a=col]')?.dataset.v); let p = null;
-  if (v) { const [n, i] = trouver(v); p = listes[n][i]; } else if (t.closest('.haut,.ou,.mt') && !(c?.genre === 'ar')) p = E.piste;
-  const quoi = p ? p.uri.startsWith('spotify:track:') && { p } : c?.genre === 'al' && { c }; if (!quoi) return;
-  e.preventDefault(); S.pop = S.nuit = false; S.menu = { ...quoi, x: e.clientX, y: e.clientY, de: document.activeElement }; if (p) savoirAimes([p]); dessiner(); $('.menu button').focus({ preventScroll: true });
+  e.preventDefault(); menuSur(vise(t), e.clientX, e.clientY);
 }
 const suiteDe = () => {
   const t = ongletVu(); if (t === 'file') return rangs('file', E.file.slice(0, 40), E.file.findIndex(q => q.source === 'autoplay')) || '<p class="attente">Rien après ce titre. Ajoute-en depuis la Bibliothèque.</p>';
@@ -376,7 +392,9 @@ async function reduire() {
     dit('Tu peux maintenant réduire cette fenêtre.'); const texte = new TextDecoder(); let reste = '';
     for (const l = r.body.getReader(); ;) {
       const { done, value } = await l.read(); if (done) break; const o = (reste + texte.decode(value, { stream: true })).split('\n'); reste = o.pop();
-      for (const x of o) { if (x === 'grand' || x === 'ferme') f.abort(); else if (x.startsWith('va:')) sp.aller(+x.slice(3)).then(majMini).catch(souci); else if (x === 'aime') { if (E.piste) faire('aime', E.piste.uri); } else if (['arr', 'lec', 'av'].includes(x)) faire(x); }
+      for (const x of o) { if (x === 'grand' || x === 'ferme') f.abort(); else if (x.startsWith('va:')) sp.aller(+x.slice(3)).then(majMini).catch(souci); else if (x === 'aime') { if (E.piste) faire('aime', E.piste.uri); } else if (x === 'mix') { if (E.piste) faire('mixer', E.piste); } else if (['arr', 'lec', 'av'].includes(x)) faire(x);
+        // Ces trois-là ont besoin de la grande fenêtre, que le programme vient de ramener devant.
+        else if (['liste', 'album', 'artiste'].includes(x)) { f.abort(); const p = E.piste, a = p?.qui?.find(q => q.id && q.name); if (x === 'liste') { menuSur(p, innerWidth / 2 - 145, innerHeight / 4); if (S.menu) faire('mListe'); } else if (x === 'album' && p?.albumUri) faire('album'); else if (x === 'artiste' && a) faire('col', garder(deArtiste(a)).id); } }
     }
   } catch (e) { if (!f.signal.aborted) souci(e); } finally { petite = null; }
 }
@@ -414,8 +432,9 @@ const act = {
   },
   clore: () => { const m = S.menu; S.menu = null; maj(); m?.de?.focus?.({ preventScroll: true }); return m?.p; },
   mFile: async () => { const p = act.clore(); await sp.ajouter(p); dit(p.nom + ' : ajouté à la file'); }, mAime: () => act.aime(act.clore().uri), mAlbum: () => act.col(albumDe(S.menu.p).id),
-  mMix: () => {
-    const p = S.menu.p; sp.mixer(p.uri); act.clore(); dit('Mix de ' + p.nom); if (S.v === 'ecoute') { S.tiroir = true; S.tab = 'file'; }
+  mMix: () => act.mixer(act.clore()),
+  mixer: p => {
+    sp.mixer(p.uri); dit('Mix de ' + p.nom); if (S.v === 'ecoute') { S.tiroir = true; S.tab = 'file'; }
     setTimeout(() => { if (E.piste?.uri === p.uri && !E.file.some(q => q.source === 'autoplay')) dit('Spotify n’a pas encore annoncé la suite. Elle se décide parfois à la fin du titre.'); }, 12000);
   },
   mListe: async () => { const m = S.menu; m.etape = 'liste'; maj(); if (!sp.peutRanger()) return; try { moi ||= (await sp.api('GET', '/me')).id; if (!B.listes) await chargerBiblio(); if (!B.listes) m.erreur = 'Tes playlists n’ont pas pu être lues. Réessaie dans un instant.'; } catch (e) { m.erreur = e.message; } maj(); },
@@ -425,7 +444,7 @@ const act = {
     await sp.api('POST', `/playlists/${id.split(':')[2]}/items`, { uris: [p.uri] }); Object.assign(c, { l: null, suite: '', fini: false, total: (c.total || 0) + 1 }); if (S.v === 'biblio' && S.col === c) charger(c); maj(); dit(`${p.nom} : rangé dans ${c.nom}`);
   },
   creer: async () => { const nom = $('#npl').value.trim(); if (!nom) return $('#npl').focus(); const p = act.clore(), c = garder(deListe(await sp.api('POST', '/me/playlists', { name: nom, public: false }))); c.total = 0; B.listes?.unshift(c); await act.ranger(c.id, p); },
-  lireAlbum: id => { act.clore(); return sp.jouer({ context_uri: id }, false); },
+  mLire: async (id, mel = false) => { if (S.menu) act.clore(); const c = cols.get(id); if (!c.uri && !c.l) await charger(c); return lireCol(c, 0, mel); }, mMel: id => act.mLire(id, true),
   albumFile: async id => {
     const c = cols.get(id); if (S.menu) act.clore(); if (c.enFile) return; c.enFile = true; dit('J’ajoute ' + c.nom + ' à la file…');
     try { if (c.erreur) Object.assign(c, { l: null, suite: '', fini: false }); while (!c.fini) { if (c.enCours) await new Promise(f => setTimeout(f, 150)); else await charger(c); } if (c.erreur) throw new sp.Souci(c.erreur); const l = c.l.filter(p => p?.jouable); await sp.ajouterTout(l); dit(`${c.nom} : ${l.length} titre${l.length > 1 ? 's ajoutés' : ' ajouté'} à la file`); } finally { c.enFile = false; }
