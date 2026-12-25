@@ -208,7 +208,17 @@ Verifier 'Sillon devant : pilule en haut à gauche' ((Champ 'sillon') -and [Math
 Attendre 6000; Capturer '13-sillon-paroles'
 if ($sync.media) {
   Write-Host "session vue par Windows : $($sync.media.app) | $($sync.media.title) | $($sync.media.artist) | $($sync.timeline.pos) / $($sync.timeline.end)"
-  Verifier 'paroles pendant Sillon' ((Lignes 'CPar') -eq $attendu) (Lignes 'CPar')
+  Verifier 'paroles trouvées pour Sillon' ((Lignes 'EPar') -eq $attendu) (Lignes 'EPar')
+  Verifier 'Sillon devant : le galet garde le titre' ($win.FindName('CTitleBox').Visibility -eq 'Visible' -and $win.FindName('CParBox').Visibility -eq 'Collapsed')
+  $autre = Start-Process notepad -PassThru
+  $fin = [DateTime]::Now.AddSeconds(15); while ([DateTime]::Now -lt $fin -and (Champ 'sillon')) { Attendre 300 }
+  Attendre 1000
+  Verifier 'autre fenêtre devant : paroles dans le galet' ($win.FindName('CParBox').Visibility -eq 'Visible' -and (Lignes 'CPar') -eq $attendu) (Lignes 'CPar')
+  Stop-Process -Id $autre.Id -Force
+  $null = [Island.Win]::SetForegroundWindow((Get-Process msedge | Where-Object { $_.MainWindowTitle -eq 'Sillon' } | Select-Object -First 1).MainWindowHandle)
+  $fin = [DateTime]::Now.AddSeconds(15); while ([DateTime]::Now -lt $fin -and -not (Champ 'sillon')) { Attendre 300 }
+  Attendre 1000
+  Verifier 'retour sur Sillon : le titre revient' ((Champ 'sillon') -and $win.FindName('CTitleBox').Visibility -eq 'Visible')
 } else { Write-Host 'NON VU  paroles pendant Sillon : Windows ne donne aucune session de lecture ici' }
 $forme = $win.FindName('Shape').Data.Bounds
 Verifier 'Sillon : la pilule ne sort pas de l''écran' ($win.Left + $forme.Left -ge 0) ($win.Left + $forme.Left)
