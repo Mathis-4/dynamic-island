@@ -45,6 +45,9 @@ try {
   $a = Get-Content "$base\soloist-donnees\args.txt"; Ok ($a -contains 'Sillon' -and $a -contains '127.0.0.1:0' -and $a -contains "$base\soloist-donnees") 'lecteur lancé sur ce PC seulement'
   Set-Content "$base\soloist-donnees\code.txt" '10' -NoNewline; Get-Process soloist | Stop-Process -Force; Attendre { (Local '').etat -eq 'expire' } 'version expirée reconnue'
   Remove-Item "$base\soloist-donnees\code.txt"; [void](Local '/cle'); Attendre { (Local '').etat -eq 'marche' } 'relance'
+  # Installation par-dessus un Sillon ouvert : programme coupé net, lecteur resté seul. Il ne doit pas garder l'adresse.
+  Stop-Process -Id $p.Id -Force; $p.WaitForExit(); $seul = Get-Process soloist; Ok $seul 'programme coupé net, lecteur encore là'
+  $p = Lancer; Attendre { (Local '').etat -eq 'marche' } 'Sillon redémarre quand même'; Ok $seul.HasExited 'l''ancien lecteur est arrêté'
 
   $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
   if (Test-Path $edge) { $im = Join-Path $Sortie 'sillon-connexion.png'; Start-Process $edge '--headless=new', '--disable-gpu', '--no-first-run', "--user-data-dir=$env:TEMP\sillon-edge", '--window-size=1440,900', '--virtual-time-budget=4000', "--screenshot=$im", "$u/" -Wait; Ok (Test-Path $im) 'la page s''ouvre dans Edge' }
