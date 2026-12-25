@@ -38,7 +38,7 @@ async function charger(c) {
   if (c.enCours || c.fini) return; c.enCours = true; c.l ||= [];
   try {
     const d = await sp.api('GET', c.suite || c.url), n = c.l.length;
-    const neuf = (d.items || []).map(x => c.albums ? garder(deAlbum(x)) : sp.piste('item' in x ? x.item : 'track' in x ? x.track : x, c.album)).map((p, i) => p && { ...p, n: n + i });
+    const neuf = (d.items || []).map(x => c.albums ? garder(deAlbum(x)) : sp.piste('item' in x ? x.item : 'track' in x ? x.track : x, c.album)).map((p, i) => p && { ...p, n: n + i, ctx: d.items[i].context?.uri });
     c.l.push(...neuf); if (d.total != null && !c.albums) c.total = d.total;
     c.suite = d.next && d.next.replace('https://api.spotify.com/v1', ''); c.fini = !c.suite; c.erreur = '';
     if (!c.albums) savoirAimes(neuf);
@@ -54,6 +54,14 @@ async function savoirAimes(l) {
 const coeur = (u, cl = 'rond aime') => bt('aime', 'aime', aimes.get(u) ? 'Retirer des titres aimés' : 'Ajouter aux titres aimés', cl, `data-v="${esc(u)}" aria-pressed="${!!aimes.get(u)}"`);
 const listes = {};
 const rang = (p, liste, i) => p ? `<div class="rg ${p.uri === E.piste?.uri ? 'on' : ''} ${p.jouable ? '' : 'non'}">${cov(p.vig, 'vig')}<div><b title="${esc(p.nom)}">${esc(p.nom)}</b><small title="${esc(p.artistes)}">${esc(p.artistes)}</small></div>${p.jouable ? `<button class="go" data-a="jouer" data-v="${liste}:${i}" aria-label="Lire ${esc(p.nom)}, ${esc(p.artistes)}"></button><span class="act">${coeur(p.uri, 'aime')}${bt('ajouter', 'plus', 'Ajouter à la file', '', `data-v="${liste}:${i}"`)}</span>` : '<span></span>'}<small class="dur">${mn(p.duree)}</small></div>` : '';
+// Chercher et trier dans la liste ouverte : tout se fait ici, une fois la liste entière chargée.
+const TRIS = [['', 'Ordre de la liste'], ['nom', 'Par titre'], ['artistes', 'Par artiste'], ['duree', 'Par durée']], simple = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function visibles(c) {
+  const mots = simple(S.cherche).split(/\s+/).filter(Boolean), l = (c.l || []).filter(p => p && mots.every(m => simple(p.nom + ' ' + p.artistes + ' ' + p.album).includes(m)));
+  return S.tri ? l.sort((a, b) => S.tri === 'duree' ? a.duree - b.duree : a[S.tri].localeCompare(b[S.tri], 'fr', { sensitivity: 'base', numeric: true })) : l;
+}
+async function toutCharger() { const c = S.col; while (c === S.col && (S.cherche || S.tri) && !c.fini) { if (c.enCours) await new Promise(f => setTimeout(f, 150)); else await charger(c); } }
+const lireTri = i => { const l = visibles(S.col).slice(i).filter(p => p.jouable).map(p => p.uri).slice(0, 100); if (!l.length) throw new sp.Souci('Aucun titre à lire ici.'); return sp.jouer({ uris: l }, false); };
 const rangs = (nom, l) => { listes[nom] = l; return l.map((p, i) => rang(p, nom, i)).join(''); };
 const attente = c => c.erreur ? `<p class="attente">${esc(c.erreur)}</p>` : c.fini ? '' : '<p class="attente" data-suite>Chargement…</p>';
 // L'avancement : toute la largeur de la fenêtre se clique et se glisse.
@@ -66,9 +74,9 @@ const jeu = cl => bt('arr', 'arr', 'Titre précédent', cl) + bt('lec', E.joue ?
 const maia = () => E.soloActif && E.ctx === sp.DJ;
 const squelettes = {
   ecoute: () => `<div class="ec">${tour()}<div class="haut" data-r="haut"></div><div class="bas"><div class="cmd" data-r="btns"></div><div class="ap"><p class="doux">Après ce titre</p><div class="suites" role="group" aria-label="Après ce titre" data-r="suites"></div></div></div>${niveauVol()}</div>`,
-  maia: () => `<div class="maia"><div data-r="mhaut"></div><div class="mbas" data-r="mbas"></div></div>`,
+  maia: () => `<div class="maia"><div data-r="mhaut"></div><section class="mchoix" data-r="mchoix"></section><div class="mbas" data-r="mbas"></div></div>`,
   idees: () => `<div class="tr" data-r="idees"></div>`,
-  biblio: () => `<div class="bib"><section class="carte"><div class="seg" data-r="filtres"></div><div class="liste" data-r="cols"></div></section><section class="carte"><div data-r="tete" style="flex:none"></div><div class="liste" data-r="titres"></div></section></div>`,
+  biblio: () => `<div class="bib"><section class="carte"><div class="seg" data-r="filtres"></div><div class="liste" data-r="cols"></div></section><section class="carte"><div data-r="tete" style="flex:none"></div><div class="tri" id="tri"><label class="champ">${ic('cherche')}<input id="fl" type="search" placeholder="Chercher dans cette liste" autocomplete="off" spellcheck="false" aria-label="Chercher dans cette liste"></label><select id="ordre" aria-label="Trier">${TRIS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div><div class="liste" data-r="titres"></div></section></div>`,
   cherche: () => `<div class="rech"><label class="champ">${ic('cherche')}<input id="q" type="text" placeholder="Un titre, un artiste, un album" autocomplete="off" spellcheck="false" value="${esc(S.q)}" aria-label="Rechercher"></label><div data-r="res" style="display:grid;min-height:0"></div></div>`,
   regl: () => `<div class="reg" data-r="regl"></div>`
 };
@@ -84,6 +92,7 @@ const morceaux = {
     return tuile('tiroir', E.file[0], 'File d’attente', p ? 'Rien ensuite' : 'Rien pour l’instant') + tuile('glisser', f, 'Face cachée', !p ? 'Rien en lecture' : !c?.fini ? 'Je regarde le disque…' : 'Rien d’autre sur ce disque', f && S.mis.has(f.uri), 'face') + tuile('glisser', so, 'Retrouvailles', TR.souvenirs ? 'Pas encore de souvenirs' : 'Je cherche…', so && S.mis.has(so.uri), 'souvenir')
       + `<button class="su" data-a="maiaApres" aria-pressed="${!!S.maiaApres}" ${maia() ? 'disabled' : ''}><span class="goutte"><i></i></span><span><small>${maia() ? 'Aux commandes' : 'Passer la main'}</small><b>DJ Maia</b></span></button>`; },
   mhaut: () => `<h1>DJ Maia</h1><p class="dit">${maia() ? 'Maia choisit et enchaîne. Laisse tourner, ou passe au titre suivant.' : E.soloLogue ? 'Le DJ de Spotify, avec sa voix et ses choix pour toi.' : 'Le DJ de Spotify, avec sa voix. Il lui faut le lecteur de ce PC, à installer une fois dans les réglages.'}</p>`,
+  mchoix: () => { const l = choixMaia(); return l.length ? `<h2>Ses derniers choix</h2>${rangs('maia', l)}` : ''; },
   mbas: () => { const p = E.piste; return maia() ? `<div class="mt">${cov(p?.img, 'cov')}<div><h2 title="${esc(p?.nom)}">${esc(p?.nom || 'Maia arrive…')}</h2><p class="doux">${esc(p?.artistes)}</p></div></div><div class="mg">${p ? coeur(p.uri) : ''}${bt('lec', E.joue ? 'pause' : 'lire', E.joue ? 'Pause' : 'Lecture', 'pl')}<button class="b" data-a="av">${ic('avant')}Titre suivant</button><button class="b" data-a="parler">${ic('tel')}Changer d’ambiance</button></div>` : `<div>${E.soloLogue ? `<button class="b pr gros" data-a="maia">${ic('lire')}Lancer Maia</button>` : `<button class="b pr gros" data-a="v" data-v="regl">${ic('regl')}Installer le lecteur</button>`}</div>`; },
   idees: () => {
     if (!TR.vivier) return `<section class="carte pile"><h2>Trouvailles</h2><p>${esc(TR.erreur || 'Je parcours tes titres aimés…')}</p>${TR.erreur ? '<div class="regle"><button class="b" data-a="reprendre">Réessayer</button></div>' : ''}</section>`;
@@ -101,7 +110,7 @@ const morceaux = {
   filtres: () => [['tout', 'Tout'], ['pl', 'Playlists'], ['al', 'Albums']].map(([k, n]) => `<button data-a="g" data-v="${k}" aria-pressed="${S.g === k}">${n}</button>`).join(''),
   cols: () => { const l = [...(S.g !== 'al' ? [...speciales, ...(B.listes || [])] : []), ...(S.g !== 'pl' ? B.albums || [] : [])]; return l.map(c => `<button class="col" data-a="col" data-v="${esc(c.id)}" aria-current="${c === S.col}">${vigCol(c)}<span><b>${esc(c.nom)}</b><small>${esc(c.genre === 'al' ? 'Album · ' + c.sous : c.total != null ? c.total + ' titres' : c.sous || 'Playlist')}</small></span></button>`).join('') + (B.listes && B.albums ? '' : B.enCours ? '<p class="attente">Chargement…</p>' : ''); },
   tete: () => { const c = S.col; if (!c) return ''; const im = c.img || c.l?.find(p => p?.img)?.img; return `<div class="tete">${cov(im, 'cov')}<div><h2 title="${esc(c.nom)}">${esc(c.nom)}</h2><p>${esc([c.sous, !c.albums && c.total != null && c.total + (c.total > 1 ? ' titres' : ' titre')].filter(Boolean).join(' · '))}</p><div class="bs"><button class="b pr" data-a="lireCol">${ic('lire')}Lire</button>${c.albums ? '' : `<button class="b" data-a="melCol">${ic('alea')}Mélanger</button>`}</div></div></div>`; },
-  titres: () => { const c = S.col; if (!c) return ''; return (c.albums ? (c.l || []).map(a => `<button class="col" data-a="col" data-v="${esc(a.id)}">${cov(a.vig, 'vig')}<span><b>${esc(a.nom)}</b><small>${esc(a.sous)}</small></span></button>`).join('') : rangs('col', c.l || [])) + (c.fini && !c.erreur && !c.l.length ? '<p class="attente">C’est vide pour l’instant.</p>' : attente(c)); },
+  titres: () => { const c = S.col; if (!c) return ''; return (c.albums ? (c.l || []).map(a => `<button class="col" data-a="col" data-v="${esc(a.id)}">${cov(a.vig, 'vig')}<span><b>${esc(a.nom)}</b><small>${esc(a.sous)}</small></span></button>`).join('') : rangs('col', visibles(c))) + (S.cherche && c.fini && c.l.length && !listes.col.length ? '<p class="attente">Aucun titre ne correspond.</p>' : '') + (c.fini && !c.erreur && !c.l.length ? '<p class="attente">C’est vide pour l’instant.</p>' : attente(c)); },
   res: () => resultats(),
   bou: () => { const p = E.piste; return p ? `${cov(p.vig, 'vig')}<span><b title="${esc(p.nom)}">${esc(p.nom)}</b><small>${esc(p.artistes)}</small></span>` : `${cov('', 'vig')}<span><b>Rien en lecture</b><small>Choisis un titre</small></span>`; },
   bbt: () => jeu('rond'),
@@ -149,8 +158,9 @@ function batir() {
   if (bati !== S.v) { v.style.animation = 'none'; v.offsetWidth; v.style.animation = ''; bati = S.v; }
   pied.hidden = S.v === 'ecoute' || S.v === 'maia'; pied.innerHTML = pied.hidden ? '' : `${tour()}<button class="ou" data-a="v" data-v="ecoute" title="Ouvrir Écoute" data-r="bou"></button><div class="cmd" data-r="bbt"></div>`;
   if (S.v !== 'ecoute') S.tiroir = false;
-  if (S.v === 'biblio') { S.col ||= speciales[0]; if (!S.col.l) charger(S.col); if (!B.listes || !B.albums) chargerBiblio(); }
+  if (S.v === 'biblio') { S.cherche = S.tri = ''; S.col ||= speciales[0]; if (!S.col.l) charger(S.col); if (!B.listes || !B.albums) chargerBiblio(); }
   if (S.v === 'idees') act.reprendre();
+  if (S.v === 'maia' && sp.connecte() && !cols.get('recents').l) charger(cols.get('recents'));
   maj();
 }
 const vus = new WeakMap(); let prevu = 0;
@@ -163,6 +173,7 @@ function dessiner() {
     if (saisie) $('#cid', e).value = saisie;
     if (cid !== null) $('#cid', e)?.focus(); else if (a) [...e.querySelectorAll('[data-a]')].find(x => x.dataset.a === a && x.dataset.v === v)?.focus({ preventScroll: true });
   });
+  const tri = $('#tri'); if (tri) tri.hidden = !!S.col?.albums;
   document.querySelectorAll('[data-suite]').forEach(e => voir.observe(e));
   volumes(); changement(); petits(); peindre(); teinte(); media(); niveau(); majMini(); reveil = 60;
   if (E.piste && !aimes.has(E.piste.uri)) savoirAimes([E.piste]);
@@ -170,27 +181,37 @@ function dessiner() {
 const voir = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; voir.unobserve(x.target); const c = S.v === 'biblio' ? S.col : S.tab === 'album' && E.piste?.albumUri ? albumDe(E.piste) : cols.get('recents'); if (c && !c.fini) charger(c); }), { rootMargin: '400px', scrollMargin: '400px' });
 const volumes = () => { document.querySelectorAll('.vol').forEach(e => e.style.setProperty('--l', E.vol + '%')); document.querySelectorAll('.vv').forEach(e => { e.textContent = e.closest('.hv') ? E.vol : E.vol + ' %'; }); document.querySelectorAll('.hv').forEach(e => e.style.setProperty('--v', E.vol / 100)); document.querySelectorAll('.plat').forEach(e => e.style.setProperty('--v', S.v === 'ecoute' ? E.vol / 100 * HAUT : 1)); document.querySelectorAll('.vo').forEach(e => { e.value = E.vol; }); };
 
-// Couleur : la teinte dominante de la pochette, adoucie (jamais fluo).
+// Couleurs : les deux teintes les plus présentes de la pochette, adoucies (jamais fluo). Une pochette d'une seule couleur, ou grise, n'en donne qu'une.
 const teintes = new Map();
 const teinteDeImage = u => { if (!teintes.has(u)) { if (teintes.size > 800) teintes.clear(); teintes.set(u, new Promise(ok => {
-  const i = new Image(), non = () => ok([262, .03]); i.crossOrigin = 'anonymous'; i.onerror = non;
+  const i = new Image(), non = () => ok([262, .03, 317, .03]); i.crossOrigin = 'anonymous'; i.onerror = non;
   i.onload = () => { const c = document.createElement('canvas'), n = c.width = c.height = 28, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, n, n); let d; try { d = x.getImageData(0, 0, n, n).data; } catch { return non(); }
-    const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, b = Array.from({ length: 24 }, () => [0, 0, 0]); let s = 0;
-    for (let k = 0; k < d.length; k += 4) { const R = lin(d[k]), G = lin(d[k + 1]), V = lin(d[k + 2]), l = Math.cbrt(.4122214708 * R + .5363325363 * G + .0514459929 * V), m = Math.cbrt(.2119034982 * R + .6806995451 * G + .1073969566 * V), z = Math.cbrt(.0883024619 * R + .2817188376 * G + .6299787005 * V), A = 1.9779984951 * l - 2.428592205 * m + .4505937099 * z, Z = .0259040371 * l + .7827717662 * m - .808675766 * z, C = Math.hypot(A, Z); s += C; const q = b[Math.floor(((Math.atan2(Z, A) / Math.PI + 1) * 12)) % 24]; q[0] += C * C; q[1] += A * C; q[2] += Z * C; }
-    const m = b.reduce((a, q) => q[0] > a[0] ? q : a); ok([(Math.atan2(m[2], m[1]) * 180 / Math.PI + 360) % 360, Math.max(.008, Math.min(.085, s / (n * n) * .75))]); };
+    const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, b = Array.from({ length: 24 }, () => [0, 0, 0, 0]);
+    for (let k = 0; k < d.length; k += 4) { const R = lin(d[k]), G = lin(d[k + 1]), V = lin(d[k + 2]), l = Math.cbrt(.4122214708 * R + .5363325363 * G + .0514459929 * V), m = Math.cbrt(.2119034982 * R + .6806995451 * G + .1073969566 * V), z = Math.cbrt(.0883024619 * R + .2817188376 * G + .6299787005 * V), A = 1.9779984951 * l - 2.428592205 * m + .4505937099 * z, Z = .0259040371 * l + .7827717662 * m - .808675766 * z, C = Math.hypot(A, Z), q = b[Math.floor(((Math.atan2(Z, A) / Math.PI + 1) * 12)) % 24]; q[0] += C * C; q[1] += A * C; q[2] += Z * C; if (C > .035) q[3]++; }
+    // Chaque teinte compte avec ses deux voisines. Une petite tache vive ne colore pas tout : la force dépend aussi de la place prise.
+    const g = b.map((q, k) => [b[(k + 23) % 24], q, b[(k + 1) % 24]].reduce((a, x) => a.map((v, j) => v + x[j]), [0, 0, 0, 0])), fort = k => g[k][0], ecart = (j, k) => Math.min((j - k + 24) % 24, (k - j + 24) % 24), rang = [...g.keys()].sort((j, k) => fort(k) - fort(j));
+    let j = rang[0], k = rang.find(x => ecart(x, j) > 3 && fort(x) > fort(j) * .1 && g[x][3] > n * n * .04) ?? -1; const terne = x => x >= 17 && x <= 20; if (k >= 0 && terne(j) && !terne(k) && fort(k) > fort(j) * .3) [j, k] = [k, j];
+    const ton = ([, u, v]) => { const h = (Math.atan2(v, u) * 180 / Math.PI + 360) % 360; return h > 72 && h < 112 ? 68 : h; }, force = q => Math.max(.008, Math.min(.07, Math.sqrt(Math.hypot(q[1], q[2]) / Math.max(1, q[3])) * Math.min(1, 2.2 * Math.sqrt(q[3]) / n))); // le jaune foncé vire au kaki : on le tire vers l'ambre
+    const h = ton(g[j]), f = force(g[j]); ok(k >= 0 ? [h, f, ton(g[k]), force(g[k])] : [h, f, h > 30 && h < 125 ? h - 30 : h + 40, f]); };
   i.src = u; })); } return teintes.get(u); };
-let teinteDe = null, H = 262, C = .03;
-// Les jaunes-verts foncés virent au kaki : le fond est presque ramené au graphite.
-const fondDe = (h, c) => Math.min(.062, c) * (h > 75 && h < 140 ? .32 : 1);
+let teinteDe = null, H = 262, C = .03, H2 = 317, C2 = .03;
+// Foncés, les orangés virent au marron et les jaunes-verts au kaki : le fond est presque ramené au graphite.
+const fondDe = (h, c) => Math.min(.062, c) * (h > 25 && h < 140 ? .36 : 1);
 // Part de la fenêtre que la lumière remplit à plein volume.
 const HAUT = .86;
-function poser(h, c) { H = h; C = c; const a = $('#app'); a.style.setProperty('--h', h.toFixed(1)); a.style.setProperty('--c', fondDe(h, c).toFixed(3)); plats(); reveil = 60; majMini(); }
-function teinte() { const u = E.piste?.vig || ''; if (u === teinteDe) return; teinteDe = u; if (!u) return poser(262, .03); teinteDeImage(u).then(([h, c]) => { if (u === teinteDe) poser(h, c); }); }
+function poser(h, c, h2 = h + 55, c2 = c) { H = h; C = c; H2 = h2; C2 = c2; const a = $('#app'); a.style.setProperty('--h', h.toFixed(1)); a.style.setProperty('--c', fondDe(h, c).toFixed(3)); plats(); reveil = 60; majMini(); }
+function teinte() { const u = E.piste?.vig || ''; if (u === teinteDe) return; teinteDe = u; if (!u) return poser(262, .03); teinteDeImage(u).then(t => { if (u === teinteDe) poser(...t); }); }
 
 /* ---------- La marée ---------- */
 let M = null; try { M = maree($('#gl')); } catch (e) { console.warn('marée animée indisponible', e.message); }
 $('#gl').addEventListener('webglcontextlost', () => { M = null; $('#gl').hidden = true; plats(); });
 let dernier = '', elan = 0, niv = 0, tps = 0, reveil = 90, lieu = null, co = null, glisse = 0, av = 0;
+// Ce que Maia vient de passer : les titres vus ici, sinon ceux que l'historique de Spotify dit venir d'elle. Gardé le temps de la fenêtre.
+const passes = [];
+function choixMaia() {
+  const u = new Set([E.piste?.uri]), l = [...passes, ...(cols.get('recents').l || []).filter(p => p?.ctx === sp.DJ)];
+  return l.filter(p => !u.has(p.uri) && u.add(p.uri)).slice(0, 12);
+}
 const uriTitre = () => E.piste?.uri || 'sillon';
 // Nouveau titre : une vague passe, et ce qui était prévu « après ce titre » se fait.
 function changement() {
@@ -198,6 +219,7 @@ function changement() {
   if (g && g.dataset.vu !== '1') { ajuste(); g.dataset.vu = '1'; if (dernier !== u && dernier) g.classList.add('neuf'); }
   if (dernier === u) return;
   elan = dernier && !calme.matches ? 1 : 0;
+  if (maia() && E.piste?.uri.startsWith('spotify:track:')) { passes.unshift(E.piste); passes.length = Math.min(passes.length, 20); }
   if (dernier && E.piste) apres(dernier, u); dernier = u; plats();
 }
 function apres(avant, u) {
@@ -253,7 +275,7 @@ function image(t) {
   // Écoute : largeur = avancement, hauteur = volume. Maia : la lumière prend tout. Ailleurs : elle devient la barre du bas.
   const D = E.piste?.duree, p = D ? sp.position() / D : 0, pied = $('.pied'), cible = S.v === 'maia' ? [1.01, maia() ? .56 : .34] : S.v === 'ecoute' ? D ? [p, E.vol / 100 * HAUT] : [1.01, .2] : [p, pied.offsetHeight / innerHeight];
   if (!lieu) lieu = cible; else { const g = glisse ? 1 : k; lieu = vers(lieu, cible, k); if (Math.abs(cible[0] - lieu[0]) < .004 || g === 1) lieu[0] = cible[0]; if (Math.abs(cible[0] - lieu[0]) > .001 || Math.abs(cible[1] - lieu[1]) > .002) reveil = Math.max(reveil, 45); }
-  const kaki = H > 75 && H < 140 ? .6 : 1, c = C * kaki, tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.52, Math.max(.05, c * 1.8), H + 55 * kaki), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)];
+  const kaki = H > 75 && H < 140 ? .6 : 1, c = C * kaki, tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.54, Math.max(.05, C2 * 1.8), H2), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)];
   co = co ? vers(co, tons, doux ? 1 - Math.exp(-dt * 3.2) : 1) : tons; if (Math.abs(co[0] - tons[0]) + Math.abs(co[2] - tons[2]) > .004) reveil = Math.max(reveil, 45);
   M({ p: lieu[0], v: lieu[1], n: niv, t: tps, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, Math.min(1, Math.sqrt(1.4e6 / (innerWidth * innerHeight))));
 }
@@ -279,7 +301,7 @@ let petite = null, vuMini = '', posMini = 0, le = 0;
 const hex = c => c.map(x => Math.round(Math.min(1, x) ** (1 / 2.2) * 255).toString(16).padStart(2, '0')).join('');
 function etatMini() {
   const p = E.piste, kaki = H > 75 && H < 140 ? .6 : 1, c = C * kaki;
-  return Object.entries({ titre: p?.nom, artistes: p?.artistes, img: p?.img, duree: p?.duree || 0, joue: E.joue ? 1 : 0, aime: p && aimes.get(p.uri) ? 1 : 0, nuit: hex(okl(.27, fondDe(H, C) * .7, H)), a: hex(okl(.56, Math.max(.05, c * 1.6), H)), b: hex(okl(.46, Math.max(.05, c * 1.6), H + 40 * kaki)), clair: hex(okl(.88, Math.max(.03, c), H + 18)) }).map(([k, v]) => k + '=' + encodeURIComponent(v ?? '')).join('&');
+  return Object.entries({ titre: p?.nom, artistes: p?.artistes, img: p?.img, duree: p?.duree || 0, joue: E.joue ? 1 : 0, aime: p && aimes.get(p.uri) ? 1 : 0, nuit: hex(okl(.27, fondDe(H, C) * .7, H)), a: hex(okl(.56, Math.max(.05, c * 1.6), H)), b: hex(okl(.47, Math.max(.05, C2 * 1.6), H2)), clair: hex(okl(.88, Math.max(.03, c), H + 18)) }).map(([k, v]) => k + '=' + encodeURIComponent(v ?? '')).join('&');
 }
 const versMini = (e, x) => { vuMini = e; posMini = sp.position(); le = Date.now(); return fetch(`/local/mini?${e}&pos=${Math.round(posMini)}`, { headers: { 'X-Sillon': '1' }, cache: 'no-store', ...x }); };
 function majMini() {
@@ -317,12 +339,13 @@ const act = {
   recompo: () => { recomposer(); maj(); }, disque: () => { TR.n++; maj(); },
   lancePile: async () => { const u = TR.compo.r.map(p => p.uri); if (E.rep !== 'off') { E.rep = 'track'; await sp.repeter(); } await sp.jouer({ uris: u }, false); S.pile = u; vue(() => { S.v = 'ecoute'; }); dit('Fin prévue à ' + heure(new Date(Date.now() + TR.compo.s))); }, mini: reduire, lec: () => sp.lecture(), av: () => sp.suivant(), arr: () => sp.precedent(), alea: () => sp.aleatoire(), rep: () => sp.repeter(),
   tab: k => { S.tab = k; maj(); }, g: k => { S.g = k; maj(); }, qt: k => { S.qt = k; maj(); },
-  col: id => { const c = cols.get(id); const f = () => { S.col = c; if (!c.l) charger(c); }; if (S.v === 'biblio') { f(); maj(); } else vue(() => { S.v = 'biblio'; f(); }); },
+  col: id => { const c = cols.get(id); const f = () => { S.col = c; S.cherche = S.tri = ''; if (!c.l) charger(c); }; if (S.v === 'biblio') { f(); $('#fl').value = $('#ordre').value = ''; maj(); } else vue(() => { S.v = 'biblio'; f(); }); },
   album: () => act.col(albumDe(E.piste).id), albumTop: () => act.col(albumDe(S.res.top).id),
-  lireCol: () => lireCol(S.col), melCol: () => lireCol(S.col, 0, true),
-  jouer: v => {
+  lireCol: () => S.tri || S.cherche ? lireTri(0) : lireCol(S.col), melCol: () => lireCol(S.col, 0, true),
+  jouer: async v => {
     const [n, i] = trouver(v), p = listes[n][i]; if (n === 'file') return sp.sauter(i);
-    if (n === 'col') return lireCol(S.col, i);
+    if (n === 'maia') { await sp.jouer({ uris: [p.uri] }, false); if (E.soloLogue) { S.maiaApres = p.uri; dit('Maia reprendra après ce titre'); } return; }
+    if (n === 'col') return S.tri ? lireTri(i) : lireCol(S.col, S.col.l.indexOf(p));
     if (n === 'face') return lireCol(albumDe(TR.disques[TR.n % TR.disques.length]), i);
     if (n === 'onglet') return ongletVu() === 'album' ? lireCol(albumDe(E.piste), i) : lireCol(cols.get('recents'), i);
     return sp.jouer(p.albumUri ? { context_uri: p.albumUri, offset: { uri: p.uri } } : { uris: [p.uri] });
@@ -338,8 +361,8 @@ const act = {
 const faire = async (a, v) => { try { await act[a](v); } catch (e) { souci(e); } };
 function ecouter(d) {
   d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) return faire(b.dataset.a, b.dataset.v); if (S.pop && !e.target.closest('.pop')) { S.pop = false; maj(); } });
-  d.addEventListener('input', e => { const i = e.target; if (i.classList.contains('pos')) { glisse = 1; E.pos = i.value / 1000 * (E.piste?.duree || 0); E.t = performance.now(); reveil = 30; peindre(); } else if (i.classList.contains('vo')) { sp.volume(+i.value); volumes(); reveil = 60; } else if (i.id === 'q') { S.q = i.value; chercher(); } else if (i.id === 'min') { TR.min = +i.value; i.style.setProperty('--l', (TR.min - 10) / .8 + '%'); $('#dm').textContent = TR.min + ' min'; $('#hf').textContent = heure(new Date(Date.now() + TR.min * 6e4)); } });
-  d.addEventListener('change', async e => { if (e.target.id === 'min') { recomposer(); maj(); queueMicrotask(() => $('#min')?.focus()); return; } if (e.target.classList.contains('pos')) { glisse = 0; if (E.piste) try { await sp.aller(e.target.value / 1000 * E.piste.duree); } catch (x) { souci(x); } } });
+  d.addEventListener('input', e => { const i = e.target; if (i.classList.contains('pos')) { glisse = 1; E.pos = i.value / 1000 * (E.piste?.duree || 0); E.t = performance.now(); reveil = 30; peindre(); } else if (i.classList.contains('vo')) { sp.volume(+i.value); volumes(); reveil = 60; } else if (i.id === 'q') { S.q = i.value; chercher(); } else if (i.id === 'fl') { S.cherche = i.value; toutCharger(); maj(); } else if (i.id === 'min') { TR.min = +i.value; i.style.setProperty('--l', (TR.min - 10) / .8 + '%'); $('#dm').textContent = TR.min + ' min'; $('#hf').textContent = heure(new Date(Date.now() + TR.min * 6e4)); } });
+  d.addEventListener('change', async e => { if (e.target.id === 'ordre') { S.tri = e.target.value; toutCharger(); return maj(); } if (e.target.id === 'min') { recomposer(); maj(); queueMicrotask(() => $('#min')?.focus()); return; } if (e.target.classList.contains('pos')) { glisse = 0; if (E.piste) try { await sp.aller(e.target.value / 1000 * E.piste.duree); } catch (x) { souci(x); } } });
   d.addEventListener('wheel', e => { if (e.target.closest('.vol,.hv') || S.v === 'ecoute' && d === document && !e.target.closest('.tiroir,.pop') && document.documentElement.scrollHeight <= innerHeight + 1) { e.preventDefault(); sp.volume(E.vol - Math.sign(e.deltaY) * 4); volumes(); reveil = 60; } }, { passive: false });
   d.addEventListener('pointermove', e => { const t = e.target.classList?.contains('pos') && E.piste ? e.target.parentNode : null; d.querySelectorAll('.vise').forEach(x => { x.hidden = x.parentNode !== t || !!glisse; }); if (!t) return; const b = t.getBoundingClientRect(), p = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)), x = t.querySelector('.vise'); x.style.left = p * 100 + '%'; x.classList.toggle('g', p > .9); x.firstChild.textContent = mn(p * E.piste.duree); });
   d.addEventListener('keydown', e => {
@@ -351,6 +374,13 @@ function ecouter(d) {
     else if (['1', '2', '3', '4'].includes(e.key)) faire('v', ['ecoute', 'maia', 'idees', 'biblio'][e.key - 1]);
   });
 }
+// Écran calme : sans un geste pendant 25 s, sur Écoute ou Maia, il reste la pochette, le titre et la lumière. Le premier geste ramène tout.
+let geste = Date.now(), sx = 0, sy = 0, avale = false;
+const seul = () => (S.v === 'ecoute' || S.v === 'maia') && E.joue && !S.pop && !S.tiroir && !document.hidden && Date.now() - geste > 25000;
+function bouge(e) { if (e.type === 'pointermove') { if (Math.abs(e.screenX - sx) + Math.abs(e.screenY - sy) < 3) return; sx = e.screenX; sy = e.screenY; } geste = Date.now(); if (dormait) { veiller(); avale = e.type === 'pointerdown'; } }
+let dormait = false; const veiller = () => { if (seul() !== dormait) { dormait = !dormait; $('#app').classList.toggle('veille', dormait); } };
+for (const t of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(t, bouge, { capture: true, passive: true });
+addEventListener('click', e => { if (avale) { avale = false; e.stopPropagation(); e.preventDefault(); } }, true);
 ecouter(document); addEventListener('resize', () => { ajuste(); peindre(); reveil = 60; });
 document.fonts?.load('600 100px "Mona Sans"').then(() => { ajuste(); reveil = 60; }).catch(() => {});
 sp.surChangement(maj, dit, souci);
@@ -359,7 +389,7 @@ if (!sp.connecte()) S.v = 'regl';
 batir(); poser(262, .03); if (erreur) souci(erreur);
 // Écran Écoute : le reste du disque et les souvenirs, une seule fois chacun, et seulement si on regarde.
 setInterval(() => {
-  if (document.hidden || !sp.connecte()) return;
+  veiller(); if (document.hidden || !sp.connecte()) return;
   if (S.maiaApres && E.joue && E.piste && E.piste.duree - sp.position() < 900) { S.maiaApres = ''; faire('maia'); }
   if (S.v === 'idees' && $('#hf') && TR.compo) $('#hf').textContent = heure(new Date(Date.now() + TR.min * 6e4));
   if (S.v !== 'ecoute' || !E.piste) return;

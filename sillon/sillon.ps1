@@ -2,7 +2,7 @@
 # le lecteur officiel de Spotify. Il n'écoute que sur ce PC (127.0.0.1). Rien n'est envoyé ailleurs qu'à Spotify et GitHub (mises à jour).
 param([int]$Port = 47821, [string]$Base = (Join-Path $env:LOCALAPPDATA 'Sillon'), [switch]$SansFenetre, [switch]$SansMaj, [int]$Duree = 0)
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.2'
+$Version = '1.1.0'
 $Ici = $PSScriptRoot
 $Url = "http://127.0.0.1:$Port/"
 $ZipSoloist = 'https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip'
