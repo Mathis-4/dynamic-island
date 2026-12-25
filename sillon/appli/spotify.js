@@ -82,7 +82,7 @@ const petite = l => { const t = [...(l || [])].sort((a, b) => (a.width || 9e3) -
 export const piste = (t, alb) => t && {
   uri: t.uri, nom: t.name || '', duree: t.duration_ms || 0, jouable: t.is_playable !== false && !t.is_local,
   artistes: t.artists ? t.artists.map(a => a.name).join(', ') : t.show?.name || '',
-  album: (t.album || t.show || alb)?.name || '', albumUri: (t.album || alb)?.uri || '',
+  album: (t.album || t.show || alb)?.name || '', albumTotal: (t.album || alb)?.total_tracks || 0, albumUri: (t.album || alb)?.uri || '',
   img: plusGrande((t.album || alb)?.images || t.images || t.show?.images), vig: petite((t.album || alb)?.images || t.images || t.show?.images)
 };
 export const vignettes = { plusGrande, petite };
@@ -99,8 +99,8 @@ const pisteSolo = e => {
 
 /* ---------- Lecture : Soloist quand il joue, sinon l'appareil en cours ---------- */
 export const E = { piste: null, joue: false, pos: 0, t: performance.now(), vol: 50, alea: false, rep: 'off', app: null, file: [], ctx: '', local: { etat: 'inconnu' }, solo: false, soloActif: false, soloLogue: false };
-let avertir = () => {}, dire = () => {};
-export const surChangement = (f, g) => { avertir = f; dire = g; };
+let avertir = () => {}, dire = () => {}, perdu = () => {};
+export const surChangement = (f, g, h) => { avertir = f; dire = g; perdu = h; };
 export const position = () => Math.min(E.piste?.duree || 0, E.pos + (E.joue ? performance.now() - E.t : 0));
 const caler = (ms, joue = E.joue) => { E.pos = Math.max(0, ms); E.t = performance.now(); E.joue = joue; };
 
@@ -122,7 +122,7 @@ function recu(d) {
   if (d.type === 'auth_state') { E.soloLogue = d.logged_in; actif(!!d.is_active); }
   if (d.type === 'device_changed') actif(!!d.is_active);
   if (d.type === 'playback_state') actif(d.is_active);
-  if (d.type === 'error') return dire('Le lecteur de ce PC a refusé la commande.');
+  if (d.type === 'error') return dire(Date.now() - djDemande < 8000 ? 'Le lecteur de ce PC n’a pas réussi à lancer Maia.' : 'Le lecteur de ce PC a refusé la commande.');
   if (!E.soloActif) return avertir();
   const pos = p => { if (p) { const v = p.speed ?? 0; caler(p.position_ms + (v ? Math.max(0, Date.now() - p.timestamp_ms) * v : 0), v > 0 || E.joue); } };
   const options = o => { if (o) { E.alea = !!o.shuffle; E.rep = o.repeat || 'off'; } };
@@ -155,7 +155,7 @@ async function relever() {
       suite = !E.joue ? 20e3 : Math.min(document.hidden ? 30e3 : 8e3, E.piste.duree - E.pos + 700);
     } else { caler(position(), false); E.app = null; }
     avertir();
-  } catch (e) { suite = e.code === 'quota' ? 6e5 : 30e3; if (e.code === 'connexion') avertir(); }
+  } catch (e) { suite = e.code === 'quota' ? 6e5 : 30e3; if (e.code === 'connexion') perdu(e); }
   releve(Math.max(1000, suite));
 }
 async function lireFile() { try { const d = await api('GET', '/me/player/queue'); if (!E.soloActif) { E.file = (d?.queue || []).map(t => piste(t)); avertir(); } } catch { /* la file reste celle d'avant */ } }
@@ -206,6 +206,14 @@ export const jouer = async (quoi, melange) => {
   if (melange !== undefined && melange !== E.alea) { await api('PUT', '/me/player/shuffle?state=' + melange + '&device_id=' + encodeURIComponent(id)).catch(() => {}); E.alea = melange; }
   await web('PUT', '/play?device_id=' + encodeURIComponent(id), quoi);
 };
+// DJ Maia : le DJ de Spotify est une « playlist » sans liste, que seul le lecteur officiel sait jouer.
+export const DJ = 'spotify:playlist:37i9dQZF1EYkqdzj48dyYq';
+export const lancerDJ = () => {
+  if (!E.solo || !E.soloLogue) throw new Souci('Maia a besoin du lecteur de ce PC. Installe-le dans les réglages.', 'dj');
+  if (!E.soloActif) envoi('activate');
+  envoi('play', { uri: DJ }); djDemande = Date.now();
+};
+let djDemande = 0;
 export const sauter = async n => {
   const p = E.file[n];
   if (n && E.ctx && !E.alea && p.source !== 'queue' && p.source !== 'autoplay') { try { return await jouer({ context_uri: E.ctx, offset: { uri: p.uri } }); } catch (e) { if (e.code !== 404 && e.code !== 400 && e.code !== 403) throw e; } }

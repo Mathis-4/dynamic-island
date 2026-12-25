@@ -50,9 +50,18 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface ISortie { [PreserveSig] int Activate(ref Guid id, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface ISorties { int f(); [PreserveSig] int GetDefaultAudioEndpoint(int flux, int role, out ISortie s); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Sorties { }
+[ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface ICompteur { [PreserveSig] int GetPeakValue(out float v); }
 
 public static class SillonServeur {
   public static string Racine, Polices, Version = "";
@@ -61,9 +70,9 @@ public static class SillonServeur {
   public static volatile bool Fin, Vu, Joue;
   public static ConcurrentQueue<string> Ordres = new ConcurrentQueue<string>();
   static TcpListener ecoute; static string hote, origine;
-  static readonly Regex Nom = new Regex(@"^[A-Za-z0-9-]+\.(html|css|js|svg|ico|ttf)$");
+  static readonly Regex Nom = new Regex(@"^[A-Za-z0-9-]+\.(html|css|js|svg|ico|ttf|woff2)$");
   static readonly Dictionary<string, string> Types = new Dictionary<string, string> {
-    { ".html", "text/html; charset=utf-8" }, { ".css", "text/css; charset=utf-8" }, { ".js", "text/javascript; charset=utf-8" }, { ".svg", "image/svg+xml" }, { ".ico", "image/x-icon" }, { ".ttf", "font/ttf" } };
+    { ".html", "text/html; charset=utf-8" }, { ".css", "text/css; charset=utf-8" }, { ".js", "text/javascript; charset=utf-8" }, { ".svg", "image/svg+xml" }, { ".ico", "image/x-icon" }, { ".ttf", "font/ttf" }, { ".woff2", "font/woff2" } };
   const string Csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com ws://127.0.0.1:*; media-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
   public static void Demarrer(int port) {
@@ -75,7 +84,7 @@ public static class SillonServeur {
   public static void Arreter() { try { ecoute.Stop(); } catch { } }
 
   static void Servir(TcpClient c) {
-    try { using (c) { c.ReceiveTimeout = 5000; c.SendTimeout = 10000; using (NetworkStream s = c.GetStream()) {
+    try { using (c) { c.ReceiveTimeout = 5000; c.NoDelay = true; c.SendTimeout = 10000; using (NetworkStream s = c.GetStream()) {
       StringBuilder b = new StringBuilder(); byte[] un = new byte[2048]; string tete = null;
       while (b.Length < 32768) { int n = s.Read(un, 0, un.Length); if (n <= 0) return; b.Append(Encoding.ASCII.GetString(un, 0, n)); int f = b.ToString().IndexOf("\r\n\r\n", StringComparison.Ordinal); if (f >= 0) { tete = b.ToString(0, f); break; } }
       if (tete == null) return;
@@ -97,6 +106,7 @@ public static class SillonServeur {
   static void Local(NetworkStream s, string m, string chemin, Dictionary<string, string> h) {
     string v; bool ok = h.TryGetValue("X-Sillon", out v) && v == "1"; if (h.TryGetValue("Origin", out v) && v != origine) ok = false;
     if (!ok) { Repondre(s, "403 Forbidden", "text/plain", new byte[0]); return; }
+    if (chemin == "/local/niveau") { Niveau(s); return; }
     Silence = 0; Joue = h.TryGetValue("X-Joue", out v) && v == "1";
     if (chemin == "/local/fin" && m == "POST") Fin = true;
     else { Fin = false; Vu = true;
@@ -104,6 +114,17 @@ public static class SillonServeur {
       if (chemin == "/local/attends" && m == "POST") Attend = 900;
       if (m == "POST" && (chemin == "/local/installer" || chemin == "/local/cle") && Ordres.Count < 3) { Ordres.Enqueue(chemin.Substring(7)); if (chemin == "/local/installer") Etat = "telecharge"; } }
     Repondre(s, "200 OK", "application/json", Encoding.UTF8.GetBytes("{\"etat\":\"" + Etat + "\",\"ws\":" + Ws + ",\"version\":\"" + Version + "\"}"));
+  }
+  // Niveau de la sortie audio de Windows (comme la barre du mélangeur), 30 fois par seconde, un octet à chaque fois.
+  // Rien n'est enregistré ni analysé : ce chiffre fait seulement onduler la lumière à l'écran.
+  static void Niveau(NetworkStream s) {
+    byte[] t = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n");
+    s.Write(t, 0, t.Length); ICompteur m = null; byte[] un = new byte[1];
+    for (int i = 0; ; i++) {
+      if (i % 90 == 0) { m = null; try { ISortie d; object o; Guid g = typeof(ICompteur).GUID; if (((ISorties)new Sorties()).GetDefaultAudioEndpoint(0, 1, out d) == 0 && d != null && d.Activate(ref g, 23, IntPtr.Zero, out o) == 0) m = (ICompteur)o; } catch { } }
+      float v = 0; try { if (m != null) m.GetPeakValue(out v); } catch { m = null; }
+      un[0] = (byte)Math.Max(0, Math.Min(255, v * 255)); s.Write(un, 0, 1); Thread.Sleep(33);
+    }
   }
   static void Repondre(NetworkStream s, string code, string type, byte[] corps) {
     byte[] t = Encoding.ASCII.GetBytes("HTTP/1.1 " + code + "\r\nContent-Type: " + type + "\r\nContent-Length: " + corps.Length + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: " + Csp + "\r\nConnection: close\r\n\r\n");

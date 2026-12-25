@@ -4,6 +4,8 @@ sillon/appli/index.html
 sillon/appli/style.css
 sillon/appli/appli.js
 sillon/appli/spotify.js
+sillon/appli/maree.js
+sillon/appli/trouvailles.js
 sillon/appli/logo.svg
 sillon/appli/sillon.ico
 fonts/AlbertSans-Regular.ttf
@@ -11,3 +13,5 @@ fonts/AlbertSans-SemiBold.ttf
 fonts/AlbertSansFin-Light.ttf
 fonts/AlbertSansTitre-Medium.ttf
 fonts/OFL-AlbertSans.txt
+fonts/MonaSans.woff2
+fonts/OFL-MonaSans.txt

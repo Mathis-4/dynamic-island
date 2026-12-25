@@ -33,10 +33,11 @@
 
 ## Sillon (`sillon/`), le lecteur Spotify perso
 
-- Appli séparée de la pilule, rangée ici parce que c'est aussi du code pour le PC. Style Titane choisi par Mathis sur maquette le 25/12/2026. Mode d'emploi : `sillon/README.md`.
+- Appli séparée de la pilule, rangée ici parce que c'est aussi du code pour le PC. Style « Marée » choisi par Mathis sur maquette le 25/12/2026 : lumière qui avance de gauche à droite (`appli/maree.js`), hauteur = volume, toute la surface se clique ou se glisse. Le « titane tourné » (barre de lecture en métal) a été refusé : ne pas y revenir. Mode d'emploi : `sillon/README.md`.
 - Version aux DEUX endroits : `sillon/version.txt` et `$Version` dans `sillon/sillon.ps1`. Tout nouveau fichier va dans `sillon/fichiers.txt`. Tout ce qui est fusionné sur `main` avec une version plus haute s'installe sur le PC.
 - Aucun secret ici : connexion PKCE (le Client ID est saisi dans la page), la clé Soloist est tapée dans la fenêtre de Soloist et ne passe jamais par Sillon.
 - Ne pas redistribuer Soloist. Ne pas l'exposer ailleurs que sur 127.0.0.1 : son API n'a pas de mot de passe. L'ordre `/local` exige l'en-tête `X-Sillon` et l'adresse exacte.
 - Quand Soloist joue, aucune demande de lecture au Web : la limite de demandes de l'accès « Personal » n'est pas publiée. Recherche : 10 résultats par type au plus.
 - Pochettes : jamais rognées, floutées ni recouvertes, coins de 4 ou 8 px (règles de Spotify). Tout nom venu de Spotify passe par `esc()`.
+- `/local/niveau` envoie le niveau de sortie de Windows (un octet, 30 fois par seconde), seulement pendant la lecture sur ce PC. Trouvailles : règles simples, jamais d'IA ni de profil d'écoute (conditions de Spotify). Pas de paroles dans Sillon (mêmes conditions) : un bouton ouvre Spotify.
 - Contrôles : `sillon/tests/page.mjs` (faux Spotify, faux Soloist) et `sillon/tests/verifier.ps1` (Windows). Ils ne voient ni le vrai compte, ni le son, ni la pilule.

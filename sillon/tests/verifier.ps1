@@ -20,12 +20,14 @@ $p = Lancer
 try {
   Attendre { (Local '').etat -eq 'absent' } 'le programme démarre, lecteur absent'
   $r = Invoke-WebRequest -UseBasicParsing "$u/"; Ok ($r.Content -match 'appli.js' -and $r.Headers['Content-Security-Policy'] -match "default-src 'none'") 'page servie avec ses protections'
-  Ok ((Code '/appli.js') -eq 200 -and (Code '/polices/AlbertSans-Regular.ttf') -eq 200 -and (Code '/retour?code=x') -eq 200) 'script, police, retour de connexion'
+  Ok ((Code '/appli.js') -eq 200 -and (Code '/polices/AlbertSans-Regular.ttf') -eq 200 -and (Code '/polices/MonaSans.woff2') -eq 200 -and (Code '/retour?code=x') -eq 200) 'script, police, retour de connexion'
   Ok ((Code '/../sillon.ps1') -eq 404 -and (Code '/polices/..%5Csillon.ps1') -eq 404) 'aucun autre fichier accessible'
   Ok ((Brut "GET /..\sillon.ps1 HTTP/1.1`r`nHost: 127.0.0.1:$port`r`n`r`n") -match '404') 'chemin détourné refusé'
   Ok ((Brut "GET / HTTP/1.1`r`nHost: site.example:$port`r`n`r`n") -match '403') 'autre nom de site refusé'
   Ok ((Code '/local') -eq 403 -and (Code '/local' @{ 'X-Sillon' = '1'; Origin = 'https://site.example' }) -eq 403) 'ordres réservés à la page de Sillon'
 
+  $q = [Net.HttpWebRequest]::Create("$u/local/niveau"); $q.Headers['X-Sillon'] = '1'; $q.Timeout = 5000; $rep = $q.GetResponse(); $fl = $rep.GetResponseStream(); $fl.ReadTimeout = 3000; $lus = 0; while ($lus -lt 20) { if ($fl.ReadByte() -lt 0) { break }; $lus++ }; $q.Abort()
+  Ok ($lus -eq 20 -and (Code '/local/niveau') -eq 403) 'niveau sonore envoyé en continu, à la page seulement'
   # Faux Soloist : écrit ws.port, ou sort avec le code demandé dans code.txt ; setup-api-key réussit.
   New-Item -ItemType Directory -Force "$base\soloist" | Out-Null
   Add-Type -OutputAssembly "$base\soloist\soloist.exe" -OutputType ConsoleApplication -TypeDefinition 'using System; using System.IO; using System.Threading; public static class P { public static int Main(string[] a) { if (a[0] == "setup-api-key") return 0; string d = a[Array.IndexOf(a, "--data-dir") + 1]; File.WriteAllLines(Path.Combine(d, "args.txt"), a); string c = Path.Combine(d, "code.txt"); if (File.Exists(c)) return int.Parse(File.ReadAllText(c)); File.WriteAllText(Path.Combine(d, "ws.port"), "50123"); Thread.Sleep(600000); return 0; } }'

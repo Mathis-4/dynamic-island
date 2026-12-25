@@ -1,6 +1,6 @@
 # Sillon
 
-Lecteur Spotify perso pour Windows 11, au style Titane : écoute, bibliothèque, recherche, lecteur réduit toujours au-dessus. Appli personnelle, non éditée par Spotify. Il faut Spotify Premium.
+Lecteur Spotify perso pour Windows 11, au style Marée (une lumière qui avance avec le morceau, à la hauteur du volume) : écoute, DJ Maia, trouvailles, bibliothèque, recherche, lecteur réduit toujours au-dessus. Appli personnelle, non éditée par Spotify. Il faut Spotify Premium.
 
 ## Installer (ou réparer)
 
@@ -21,7 +21,7 @@ La fenêtre s'ouvre sur les deux réglages à faire une fois : relier le compte,
 ## Comment ça marche
 
 - `sillon.ps1` : sert la page à une fenêtre Edge, sur ce PC seulement, et fait tourner **Soloist**, le lecteur officiel de Spotify. Tout s'arrête quand la fenêtre se ferme.
-- `appli/` : la page. `spotify.js` parle à Spotify, `appli.js` dessine.
+- `appli/` : la page. `spotify.js` parle à Spotify, `appli.js` dessine, `maree.js` est la lumière, `trouvailles.js` choisit les titres à redécouvrir (dates, durées, cœurs, sans IA).
 - Soloist n'est pas dans ce dépôt (Spotify l'interdit) : il est téléchargé depuis Spotify, et remplacé tout seul au bout de 45 jours (chaque version expire à 90).
 - Mises à jour de Sillon : cherchées au démarrage, posées à la fermeture. Si une version ne s'ouvre pas, la précédente revient.
 
