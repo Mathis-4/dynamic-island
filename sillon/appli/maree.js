@@ -9,9 +9,9 @@ export const okl = (L, C, h) => {
 const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 // Le hasard vient d'une image G tirée d'avance (chaque point y range aussi ses trois voisins) : le calculer avec sin()
 // donne des blocs aux bords nets sur certaines cartes graphiques, qui n'arrondissent pas pareil d'un point à l'autre.
-// p : avancement, v : hauteur, n : niveau sonore, t : temps, A B C : lumières, D : nuit
+// p : avancement, v : hauteur, n : niveau sonore, t : temps, A B C : lumières, D : nuit, s : paroles affichées (la lumière s'approfondit derrière elles)
 const FRAG = `precision highp float;
-uniform vec2 T;uniform float p,v,n,t;uniform vec3 A,B,C,D;uniform sampler2D G;
+uniform vec2 T;uniform float p,v,n,t,s;uniform vec3 A,B,C,D;uniform sampler2D G;
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float b(vec2 q){vec2 i=floor(q),f=q-i;f=f*f*(3.-2.*f);vec4 g=texture2D(G,(i+.5)/256.);return mix(mix(g.r,g.g,f.x),mix(g.b,g.a,f.x),f.y);}
 float F(vec2 q){return b(q)*.6+b(q*2.1+7.)*.28+b(q*4.3+3.)*.12;}
@@ -33,7 +33,9 @@ void main(){
   L*=.62+.5*smoothstep(0.,max(ht,.05),u.y);
   c=mix(fo,L,dx*dy);
  }
- c+=C*exp(-abs(u.y-ht)*T.y/9.)*.45*dx;
+ float so=s*smoothstep(.36,.66,u.x)*smoothstep(-.02,.42,u.y);
+ c+=C*exp(-abs(u.y-ht)*T.y/9.)*.45*dx*(1.-so*.6);
+ c*=1.-so*.77;
  c=pow(c,vec3(1./2.2));c+=(h(gl_FragCoord.xy)-.5)/200.;gl_FragColor=vec4(c,1.);
 }`;
 
@@ -48,7 +50,7 @@ export function maree(cv) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = (i + 1) % N, e = (j + 1) % N; g.set([r[j * N + i], r[j * N + d], r[e * N + i], r[e * N + d]], (j * N + i) * 4); }
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, g);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); // hors de l'image, elle se répète
-  const u = Object.fromEntries(['T', 'p', 'v', 'n', 't', 'A', 'B', 'C', 'D'].map(k => [k, gl.getUniformLocation(P, k)]));
+  const u = Object.fromEntries(['T', 'p', 'v', 'n', 't', 's', 'A', 'B', 'C', 'D'].map(k => [k, gl.getUniformLocation(P, k)]));
   return (o, ech) => {
     const w = Math.max(1, Math.round(cv.clientWidth * ech)), h = Math.max(1, Math.round(cv.clientHeight * ech));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }

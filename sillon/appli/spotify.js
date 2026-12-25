@@ -1,12 +1,14 @@
 // Tout ce qui parle à Spotify : connexion, Web API, et Soloist (le lecteur officiel, sur ce PC).
 // Rien ne passe par un autre serveur. Les jetons restent dans cette fenêtre (localStorage).
 const LS = localStorage, JETON = 'sillon.jeton', CLIENT = 'sillon.client';
-const DROITS = 'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify user-follow-read playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played';
+const DROITS = 'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify user-follow-read playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-top-read user-read-recently-played';
 export const RETOUR = location.origin + '/retour';
 export const NOM = 'Sillon';
 const lire = k => { try { return JSON.parse(LS.getItem(k)); } catch { return null; } };
 export const client = () => LS.getItem(CLIENT) || '';
 export const connecte = () => !!(client() && lire(JETON)?.refresh_token);
+// Les comptes reliés avant la 1.5 n'ont pas donné le droit de modifier les playlists.
+export const peutRanger = () => /playlist-modify-private/.test(lire(JETON)?.droits || '');
 export class Souci extends Error { constructor(m, code) { super(m); this.code = code; } }
 
 /* ---------- Connexion (PKCE : aucun secret à garder) ---------- */
@@ -39,7 +41,7 @@ async function demanderJeton(champs) {
     throw new Souci('Spotify ne répond pas à la connexion pour l’instant.');
   }
   const avant = lire(JETON) || {};
-  LS.setItem(JETON, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token || avant.refresh_token, fin: Date.now() + (j.expires_in - 90) * 1000 }));
+  LS.setItem(JETON, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token || avant.refresh_token, fin: Date.now() + (j.expires_in - 90) * 1000, droits: j.scope ?? avant.droits }));
   return j.access_token;
 }
 // Verrou : deux fenêtres ouvertes ne doivent pas renouveler en même temps (l'ancien jeton cesse de marcher).
@@ -207,6 +209,14 @@ export const repeter = async () => {
   else { envoi('set_repeat_track', { enabled: false }); envoi('set_repeat_context', { enabled: E.rep === 'context' }); }
 };
 export const ajouter = async p => { if (E.soloActif) envoi('add_to_queue', { uri: p.uri }); else { await web('POST', '/queue?uri=' + encodeURIComponent(p.uri)); setTimeout(lireFile, 700); } };
+export const ajouterTout = async l => { for (const p of l) if (E.soloActif) { envoi('add_to_queue', { uri: p.uri }); await dodo(60); } else await api('POST', '/me/player/queue?uri=' + encodeURIComponent(p.uri)); if (!E.soloActif) setTimeout(lireFile, 700); };
+// Mix : le titre seul, sans liste. Quand il finit, c'est Spotify qui enchaîne avec sa propre sélection.
+export const mixer = uri => {
+  if (!E.solo || !E.soloLogue) throw new Souci('Le mix a besoin du lecteur de ce PC. Installe-le dans les réglages.');
+  const ici = E.soloActif && E.piste?.uri === uri ? position() : 0; if (!E.soloActif) envoi('activate');
+  if (E.rep !== 'off') { envoi('set_repeat_track', { enabled: false }); envoi('set_repeat_context', { enabled: false }); }
+  envoi('play', { uri }); if (ici > 3000) setTimeout(() => { if (E.soloActif && E.piste?.uri === uri) aller(ici); }, 400);
+};
 // quoi : { context_uri, offset } ou { uris }
 export const jouer = async (quoi, melange) => {
   let id;

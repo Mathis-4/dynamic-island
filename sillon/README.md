@@ -23,6 +23,7 @@ La fenêtre s'ouvre sur les deux réglages à faire une fois : relier le compte,
 - `sillon.ps1` : sert la page à une fenêtre Edge, sur ce PC seulement, et fait tourner **Soloist**, le lecteur officiel de Spotify. Tout s'arrête quand la fenêtre se ferme.
 - `appli/` : la page. `spotify.js` parle à Spotify, `appli.js` dessine, `maree.js` est la lumière, `trouvailles.js` choisit les titres à redécouvrir (dates, durées, cœurs, sans IA).
 - `paroles.js` : paroles calées, demandées à LRCLIB (titre, artiste et durée seulement). Le bouton « Paroles » les coupe.
+- `minuterie.js` et `horloge.js` : la minuterie de sommeil, qui baisse le son avant d'arrêter la musique.
 - `mini.cs` : le lecteur réduit, une petite fenêtre Windows.
 - Soloist n'est pas dans ce dépôt (Spotify l'interdit) : il est téléchargé depuis Spotify, et remplacé tout seul au bout de 45 jours (chaque version expire à 90).
 - Mises à jour de Sillon : cherchées au démarrage, posées à la fermeture. Si une version ne s'ouvre pas, la précédente revient.
