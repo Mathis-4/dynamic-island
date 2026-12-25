@@ -76,10 +76,13 @@ public static class SillonServeur {
     { ".html", "text/html; charset=utf-8" }, { ".css", "text/css; charset=utf-8" }, { ".js", "text/javascript; charset=utf-8" }, { ".svg", "image/svg+xml" }, { ".ico", "image/x-icon" }, { ".ttf", "font/ttf" }, { ".woff2", "font/woff2" } };
   const string Csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://lrclib.net ws://127.0.0.1:*; media-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
+  // Sans cela, Soloist hérite de nos connexions et les garde ouvertes si Sillon est coupé net.
+  [DllImport("kernel32.dll")] static extern bool SetHandleInformation(IntPtr h, int masque, int valeur);
+  static void Garder(Socket s) { SetHandleInformation(s.Handle, 1, 0); }
   public static void Demarrer(int port) {
     hote = "127.0.0.1:" + port; origine = "http://" + hote;
-    ecoute = new TcpListener(IPAddress.Loopback, port); ecoute.ExclusiveAddressUse = true; ecoute.Start();
-    Thread t = new Thread(delegate() { while (true) { TcpClient c; try { c = ecoute.AcceptTcpClient(); } catch { return; } ThreadPool.QueueUserWorkItem(delegate { Servir(c); }); } });
+    ecoute = new TcpListener(IPAddress.Loopback, port); ecoute.ExclusiveAddressUse = true; Garder(ecoute.Server); ecoute.Start();
+    Thread t = new Thread(delegate() { while (true) { TcpClient c; try { c = ecoute.AcceptTcpClient(); Garder(c.Client); } catch { return; } ThreadPool.QueueUserWorkItem(delegate { Servir(c); }); } });
     t.IsBackground = true; t.Start();
   }
   public static void Arreter() { try { ecoute.Stop(); } catch { } }
@@ -149,8 +152,19 @@ try {
   [SillonMini]::Polices = [SillonServeur]::Polices; [SillonMini]::Memoire = Join-Path $Base 'mini.txt'
   [SillonServeur]::Mini = [Delegate]::CreateDelegate([Action[IO.Stream, string]], [SillonMini].GetMethod('Servir'))
 } catch { Noter "lecteur réduit : $_" }
-try { [SillonServeur]::Demarrer($Port) } catch {
-  Noter "port $Port occupé : $_"
+# Un lecteur oublié par un arrêt brutal (installation par-dessus) gardait l'adresse de Sillon : on l'arrête avant de la prendre.
+$DirSolo = Join-Path $Base 'soloist'; $Exe = Join-Path $DirSolo 'soloist.exe'
+function Arreter-Solo {
+  [SillonServeur]::Ws = 0
+  # Seulement notre exemplaire, reconnu à son chemin exact.
+  Get-Process soloist -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; Wait-Process -Id $_.Id -Timeout 5 -ErrorAction SilentlyContinue }
+  $script:solo = $null
+}
+Arreter-Solo
+for ($i = 0; ; $i++) { try { [SillonServeur]::Demarrer($Port); $panne = $null; break } catch { $panne = $_; if ($i -ge 10) { break }; Start-Sleep -Seconds 1 } }
+if ($panne) {
+  Noter "port $Port occupé : $panne"
+  $verrou.ReleaseMutex(); $verrou.Dispose()
   if (-not $SansFenetre) { (New-Object -ComObject WScript.Shell).Popup("Sillon ne peut pas démarrer : un autre programme utilise son adresse ($Port). Redémarre le PC et réessaie.", 0, 'Sillon', 48) | Out-Null }
   exit 1
 }
@@ -158,17 +172,11 @@ Noter "Sillon $Version démarre"
 Ouvrir-Fenetre
 
 # --- Soloist ---
-$DirSolo = Join-Path $Base 'soloist'; $Exe = Join-Path $DirSolo 'soloist.exe'; $Donnees = Join-Path $Base 'soloist-donnees'; $CleOk = Join-Path $Donnees 'sillon-cle.txt'
+$Donnees = Join-Path $Base 'soloist-donnees'; $CleOk = Join-Path $Donnees 'sillon-cle.txt'
 $Cache = Join-Path $Base 'soloist-cache'; $Zip = Join-Path $Base 'soloist.zip'
 New-Item -ItemType Directory -Force $Donnees, $Cache | Out-Null
 $solo = $null; $saisie = $null; $chute = 0; $attente = 0; $charge = $null; $majSolo = $false; $soloDepuis = Get-Date
 function Etat($e) { if ([SillonServeur]::Etat -ne $e) { [SillonServeur]::Etat = $e; Noter "lecteur : $e" } }
-function Arreter-Solo {
-  [SillonServeur]::Ws = 0
-  # Seulement notre exemplaire, reconnu à son chemin exact.
-  Get-Process soloist -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; Wait-Process -Id $_.Id -Timeout 5 -ErrorAction SilentlyContinue }
-  $script:solo = $null
-}
 function Demarrer-Solo {
   Remove-Item (Join-Path $Donnees 'ws.port') -ErrorAction SilentlyContinue
   $script:solo = Start-Process $Exe ('--device-name Sillon --ws 127.0.0.1:0 --initial-volume 40 --cache-size 1024 --data-dir "{0}" --cache-dir "{1}"' -f $Donnees, $Cache) -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $Base 'soloist.log')
@@ -252,7 +260,6 @@ function Poser-Maj {
 
 $tours = 0
 try {
-  Arreter-Solo   # un exemplaire oublié par un arrêt brutal
   $pose = Join-Path $DirSolo 'pose.txt'
   if (-not $SansMaj -and (Test-Path $pose) -and ((Get-Date) - (Get-Item $pose).LastWriteTime).TotalDays -gt 45) { $majSolo = $true; Telecharger-Solo }
   while ($true) {
