@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '5.0'
+$Version = '5.1'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -943,6 +943,8 @@ namespace Island {
       Click("BPrev", delegate { Cmd("prev"); });
       Click("NotifClear", delegate { notifHist.Clear(); notifRev++; notifShownRev = -1; Safe("notifications", RenderNotifs); Refresh(); });
       E<FrameworkElement>("EBarHit").MouseLeftButtonUp += SeekClick;
+      E<FrameworkElement>("EPar").MouseLeftButtonUp += delegate { OpenSpotify(); };   // 5.1 : un clic sur les paroles ouvre Spotify
+      galet2.MouseLeftButtonUp += delegate { if (parOn && !expandedOn) OpenSpotify(); };
       Click("BSend", delegate { SendNox(); });
       Click("BConfOk", delegate { Confirm(true); });
       Click("BConfNo", delegate { Confirm(false); });
@@ -1580,7 +1582,7 @@ namespace Island {
         if (!l.Contains(page)) ShowPage(l[0], 0);
         if (page == "PgNow") Safe("maintenant", UpdateVue);
         // la vue ne rétrécit pas tant que la souris est dessus (sinon elle se refermerait sous le curseur)
-        string ek = vueKey + "|" + page + "|" + agendaRev + "|" + houseRev + "|" + notifRev + "|" + VisKey("NConfirm") + VisKey("NSms") + VisKey("BSmsReply") + VisKey("NLastBox") + VisKey("EProg") + VisKey("NAct") + "|" + big + queueRev;
+        string ek = vueKey + "|" + page + "|" + agendaRev + "|" + houseRev + "|" + notifRev + "|" + VisKey("NConfirm") + VisKey("NSms") + VisKey("BSmsReply") + VisKey("NLastBox") + VisKey("EProg") + VisKey("EPar") + VisKey("NAct") + "|" + big + queueRev;
         if (big && page == "PgMusic" && !queueBusy) {
           double age = (DateTime.Now - queueAt).TotalSeconds;
           if (age > 25 || (E<TextBlock>("ETitle").Text != queueTitle && age > 3)) LoadQueue();   // file d'attente : relue toutes les 25 s, ou dès que le titre change
@@ -1613,7 +1615,9 @@ namespace Island {
       }
       // 5.0 : pendant la musique, un second galet se détache (pochette, titre, égaliseur) ; il reste là quand le volume change
       if (playing && (name == "Compact" || name == "Toast")) {
-        g2 = 76 + E<FrameworkElement>("CTitleBox").Width;
+        double tw = E<FrameworkElement>("CTitleBox").Width;
+        if (parOn) { tw = Math.Max(120, Math.Min(240, WinW - 106 - w)); E<FrameworkElement>("CParBox").Width = tw; }   // paroles : largeur fixe, sans déborder de la fenêtre
+        g2 = 76 + tw;
         E<FrameworkElement>("Galet2In").Width = g2;
         string gk = accent.ToString();
         if (gk != galet2Key) {
@@ -1949,7 +1953,106 @@ namespace Island {
         else if (!showWave && waveTimer.IsEnabled) waveTimer.Stop();
         E<TextBlock>("EPos").Text = Fmt(cur);
         E<TextBlock>("ELeft").Text = "-" + Fmt(end - cur);
-      } else Vis("EProg", false);
+        UpdateParoles(md, cur, end);
+      } else { Vis("EProg", false); UpdateParoles(null, 0, 0); }
+    }
+
+    // ---------------- 5.1 : paroles (LRCLIB), phrase en cours et suivante ----------------
+    // Le titre, l'artiste et la durée viennent de Windows ; eux seuls partent vers LRCLIB. Sans paroles calées, rien ne change.
+    string parKey = ""; double[] parT; string[] parL; bool parOn, parBusy; int parTries; double parEnd; DateTime parAt = DateTime.MaxValue;
+    void UpdateParoles(Hashtable md, double cur, double end) {
+      DateTime now = DateTime.Now;
+      string title = "", artist = "", key = "";
+      if (md != null && AppName(Str(G(md, "app"))) == "Spotify") { title = Str(G(md, "title")); artist = Str(G(md, "artist")); key = title + "|" + artist; }
+      if (key != parKey) {
+        parKey = key; parT = null; parL = null; parBusy = false; parTries = 0;
+        parAt = title.Length > 0 && artist.Length > 0 ? now.AddSeconds(1.5) : DateTime.MaxValue;   // Windows met un instant à donner la nouvelle durée
+      }
+      // durée corrigée après coup par Windows : on redemande
+      if (parL == null && !parBusy && parTries > 0 && parTries < 4 && parAt == DateTime.MaxValue && Math.Abs(end - parEnd) > 3) parAt = now;
+      if (now >= parAt && !parBusy) { parAt = DateTime.MaxValue; parBusy = true; parTries++; parEnd = end; LoadParoles(key, title, artist, end); }
+      bool on = parL != null;
+      if (on) {
+        int i = -1;
+        while (i + 1 < parT.Length && parT[i + 1] <= cur + 0.25) i++;
+        string a = i >= 0 ? parL[i] : "", b;
+        int j = i + 1;
+        if (a.Length == 0) { a = title + " · " + artist; while (j < parL.Length && parL[j].Length == 0) j++; }   // introduction ou passage sans paroles : le titre, puis la prochaine phrase
+        b = j < parL.Length ? parL[j] : "";
+        ParLine("CPar1", a); ParLine("CPar2", b); ParLine("EPar1", a); ParLine("EPar2", b);
+      }
+      if (on != parOn) { parOn = on; Vis("CParBox", on); Vis("CTitleBox", !on); Vis("EPar", on); }
+    }
+    void ParLine(string n, string t) {
+      TextBlock x = E<TextBlock>(n);
+      if (x.Text == t) return;
+      x.Text = t;
+      x.BeginAnimation(UIElement.OpacityProperty, null); x.Opacity = 0.35;
+      Anim(x, UIElement.OpacityProperty, 1, 220, 0, null);
+    }
+    void OpenSpotify() { try { System.Diagnostics.Process.Start("spotify:"); } catch (Exception ex) { Log("Spotify : " + ex.Message); } }
+    // réponse du site ; "" = chanson inconnue
+    static string ParGet(string url) {
+      HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+      req.Timeout = 10000; req.ReadWriteTimeout = 10000; req.UserAgent = "DynamicIsland/5.1";
+      try {
+        using (WebResponse r = req.GetResponse())
+        using (System.IO.StreamReader rd = new System.IO.StreamReader(r.GetResponseStream(), Encoding.UTF8)) return rd.ReadToEnd();
+      } catch (WebException ex) {
+        HttpWebResponse hr = ex.Response as HttpWebResponse;
+        if (hr == null) throw;
+        using (hr) { if (hr.StatusCode == HttpStatusCode.NotFound) return ""; }
+        throw;
+      }
+    }
+    static string ParSynced(object o) {
+      Dictionary<string, object> d = o as Dictionary<string, object>;
+      return d != null && d.ContainsKey("syncedLyrics") ? Str(d["syncedLyrics"]) : "";
+    }
+    void LoadParoles(string key, string title, string artist, double end) {
+      string site = Str(G(sync, "parolesUrl"));
+      Task.Run(new Action(delegate {
+        string lrc = "", err = "";
+        try {
+          JavaScriptSerializer js = new JavaScriptSerializer();
+          string txt = ParGet(site + "/api/get?track_name=" + Uri.EscapeDataString(title) + "&artist_name=" + Uri.EscapeDataString(artist) + "&duration=" + (int)Math.Round(end));
+          if (txt.Length > 0) lrc = ParSynced(js.DeserializeObject(txt));
+          if (lrc.Length == 0) {   // second essai : premier artiste, titre sans « (feat. …) » ni « - Remastered … », durée à 3 s près
+            string t2 = System.Text.RegularExpressions.Regex.Replace(title, @"\s+-\s+.*$|\s*[\(\[](feat|ft|with|avec)\b.*?[\)\]]", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            txt = ParGet(site + "/api/search?track_name=" + Uri.EscapeDataString(t2) + "&artist_name=" + Uri.EscapeDataString(artist.Split(',', ';')[0].Trim()));
+            System.Collections.IEnumerable l = txt.Length > 0 ? js.DeserializeObject(txt) as System.Collections.IEnumerable : null;
+            double best = 3.01;
+            if (l != null) foreach (object o in l) {
+              Dictionary<string, object> d = o as Dictionary<string, object>;
+              if (d == null || !d.ContainsKey("duration") || d["duration"] == null || ParSynced(d).Length == 0) continue;
+              double ecart = Math.Abs(Convert.ToDouble(d["duration"], System.Globalization.CultureInfo.InvariantCulture) - end);
+              if (ecart < best) { best = ecart; lrc = ParSynced(d); }
+            }
+          }
+        } catch (Exception ex) { err = ex.Message; }
+        win.Dispatcher.BeginInvoke(new Action(delegate {
+          if (key != parKey) return;   // la chanson a changé entre-temps
+          parBusy = false;
+          if (err.Length > 0) { Log("paroles : " + err); if (parTries < 3) parAt = DateTime.Now.AddSeconds(20); return; }
+          ReadLrc(lrc);
+          Log(parL == null ? "paroles : aucune pour ce titre" : "paroles : " + parL.Length + " lignes");
+        }));
+      }));
+    }
+    // « [01:02.50]phrase » -> temps en secondes et textes, dans l'ordre
+    void ReadLrc(string lrc) {
+      List<KeyValuePair<double, string>> l = new List<KeyValuePair<double, string>>();
+      foreach (string line in lrc.Split('\n')) {
+        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(line.Trim(), @"^((?:\[\d+:\d+(?:\.\d+)?\]\s*)+)(.*)$");
+        if (!m.Success) continue;
+        string t = System.Text.RegularExpressions.Regex.Replace(m.Groups[2].Value, @"<\d+:\d+(?:\.\d+)?>", "").Trim();
+        foreach (System.Text.RegularExpressions.Match k in System.Text.RegularExpressions.Regex.Matches(m.Groups[1].Value, @"(\d+):(\d+(?:\.\d+)?)"))
+          l.Add(new KeyValuePair<double, string>(int.Parse(k.Groups[1].Value) * 60 + double.Parse(k.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture), t));
+      }
+      if (l.Count < 2) { parT = null; parL = null; return; }
+      l.Sort(delegate(KeyValuePair<double, string> x, KeyValuePair<double, string> y) { return x.Key.CompareTo(y.Key); });
+      parT = new double[l.Count]; parL = new string[l.Count];
+      for (int i = 0; i < l.Count; i++) { parT[i] = l[i].Key; parL[i] = l[i].Value; }
     }
     void SeekClick(object o, MouseButtonEventArgs ev) {
       Hashtable tl = G(sync, "timeline") as Hashtable;
@@ -2871,6 +2974,7 @@ $sync = [hashtable]::Synchronized(@{
   winnotifs = [System.Collections.Concurrent.ConcurrentQueue[object]]::new()
   copies = [System.Collections.Concurrent.ConcurrentQueue[string]]::new()   # 4.70 : textes copiés sur le téléphone
   logPath = $LogPath; accent = $DefaultAccent; dir = $Here; version = $Version
+  parolesUrl = 'https://lrclib.net'   # 5.1 : paroles calées, base libre et sans clé
   updateRepo = $UpdateRepo; updated = $null; skipPath = $SkipPath; restart = $false
 })
 
@@ -3506,6 +3610,11 @@ $BodyFont = "$FontUri#Albert Sans, Segoe UI Variable Text, Segoe UI"
             <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
           </TextBlock>
         </Canvas>
+        <!-- 5.1 : paroles, à la place du titre : phrase en cours et suivante -->
+        <StackPanel x:Name="CParBox" Width="240" Margin="9,0,9,0" VerticalAlignment="Center" Visibility="Collapsed">
+          <TextBlock x:Name="CPar1" FontSize="12.5" FontWeight="SemiBold" Foreground="#F4F4F6" LineHeight="15" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="CPar2" FontSize="10.5" Foreground="#E6FFFFFF" LineHeight="13" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
         <StackPanel x:Name="CEq" Orientation="Horizontal" Height="14" VerticalAlignment="Center">
           <Rectangle x:Name="Eq1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.35"/></Rectangle.RenderTransform></Rectangle>
           <Rectangle x:Name="Eq2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
@@ -3692,6 +3801,16 @@ $BodyFont = "$FontUri#Albert Sans, Segoe UI Variable Text, Segoe UI"
                   </Border>
                 </Grid>
               </DockPanel>
+              <!-- 5.1 : paroles ; un clic ouvre Spotify -->
+              <Border x:Name="EPar" Margin="0,10,0,0" CornerRadius="16" Padding="14,8,12,9" Background="#24000000" Cursor="Hand" ToolTip="Ouvrir Spotify" Visibility="Collapsed">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Text="&#xE8A7;" FontFamily="Segoe Fluent Icons" FontSize="12" Foreground="#E6FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                  <StackPanel>
+                    <TextBlock x:Name="EPar1" FontFamily="$TitleFont" FontSize="15" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="EPar2" FontSize="12.5" Foreground="#E6FFFFFF" MinHeight="16" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
                 <Button x:Name="BPrev" Style="{StaticResource IconBtn}" Padding="10" Margin="0,0,18,0"><Path Width="20" Height="16" Fill="White" Stretch="Uniform" Data="M2,0 L4.5,0 L4.5,16 L2,16 Z M20,0.6 L20,15.4 Q20,16.6 19,16 L6.4,8.9 Q5.5,8 6.4,7.1 L19,0 Q20,-0.6 20,0.6 Z"/></Button>
                 <Button x:Name="BPlay" Style="{StaticResource IconBtn}" Padding="10"><Grid Width="28" Height="28">
