@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '5.2'
+$Version = '5.3'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -244,22 +244,26 @@ namespace Island {
       if (r.L > x || r.R < x || r.T > y || r.B < y + 200) return false;
       top = r.T; return true;
     }
-    // 5.2 : Sillon (fenêtre Edge sans onglets, titre « Sillon ») au premier plan et sous la pilule : vrai + coin haut gauche.
-    // Son lecteur réduit porte le même titre : trop petit, il ne compte pas.
-    public static bool SillonUnder(int x, int y, out int left, out int top) {
-      left = 0; top = 0;
+    // 5.2 : Sillon (fenêtre Edge sans onglets) au premier plan et sous la pilule : vrai + sa place.
+    // Titre « Sillon · Écoute » sur l'écran Écoute sans rien d'ouvert par-dessus (5.3), « Sillon » partout ailleurs.
+    const string SillonEcoute = "Sillon · Écoute";
+    public static bool SillonUnder(int x, int y, out RECT r, out bool ecoute) {
+      r = new RECT(); ecoute = false;
       IntPtr h = GetForegroundWindow();
       if (h == IntPtr.Zero || IsIconic(h)) return false;
       System.Text.StringBuilder sb = new System.Text.StringBuilder(64); GetClassName(h, sb, 64);
       if (sb.ToString() != "Chrome_WidgetWin_1") return false;
       GetWindowText(h, sb, 64);
-      if (sb.ToString() != "Sillon") return false;
-      RECT r; if (!GetWindowRect(h, out r) || r.L > x || r.R < x || r.T > y || r.B < y + 200) return false;
-      left = r.L; top = r.T; return true;
+      ecoute = sb.ToString() == SillonEcoute;
+      if (!ecoute && sb.ToString() != "Sillon") return false;
+      if (!GetWindowRect(h, out r) || r.L > x || r.R < x || r.T > y || r.B < y + 200) return false;
+      return true;
     }
     public static bool IsForeground(IntPtr h) { return GetForegroundWindow() == h; }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
-    public static bool SillonOpen() { return FindWindow("Chrome_WidgetWin_1", "Sillon") != IntPtr.Zero; }
+    public static bool SillonOpen() { return FindWindow("Chrome_WidgetWin_1", "Sillon") != IntPtr.Zero || FindWindow("Chrome_WidgetWin_1", SillonEcoute) != IntPtr.Zero; }
+    // 5.3 : fenêtre que les clics traversent
+    public static void ClickThrough(IntPtr h) { SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x20 | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW); }
     // v4.54 : plusieurs écrans
     [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
@@ -1165,21 +1169,26 @@ namespace Island {
     void CheckBrowser() {
       if (hwnd == IntPtr.Zero) return;
       bool want = false, si = false; double top = WorkArea().Top, siLeft = 0;
+      Rect zone = Rect.Empty;
       if (Bool(G(cfg, "chromeShift")) && !hiddenFs) {
         double sx = 1, sy = 1;
         PresentationSource ps = PresentationSource.FromVisual(win);
         if (ps != null && ps.CompositionTarget != null) { Matrix mx = ps.CompositionTarget.TransformToDevice; sx = mx.M11; sy = mx.M22; }
         Rect wa = WorkArea();
         int px = (int)Math.Round((wa.Left + wa.Width / 2) * sx), py = (int)Math.Round((wa.Top + 17) * sy);
-        int t, l; bool zoomed;
-        if (Win.SillonUnder(px, py, out l, out t)) {
-          want = si = true; siLeft = Math.Max(wa.Left, l / sx); top = Math.Max(wa.Top, t / sy) + 2;
+        int t; bool zoomed, ecoute; Win.RECT rs;
+        if (Win.SillonUnder(px, py, out rs, out ecoute)) {
+          want = si = true; siLeft = Math.Max(wa.Left, rs.L / sx); top = Math.Max(wa.Top, rs.T / sy) + 2;
+          double bas = Math.Min(wa.Bottom, rs.B / sy), droite = Math.Min(wa.Right, rs.R / sx);
+          // bande libre de l'écran Écoute, entre le compteur de temps et « Après ce titre »
+          if (ecoute && droite - siLeft >= 1000 && bas - top >= 738) zone = new Rect(siLeft + 44, bas - 260, droite - siLeft - 204, 110);
         } else if (Win.BrowserUnder(hwnd, px, py, out t, out zoomed)) {
           double off = Num(G(cfg, "chromeOffset")); if (off <= 0) off = 46;
           double winTop = zoomed ? wa.Top : Math.Max(wa.Top, t / sy);
           want = true; top = winTop + off + (zoomed ? 0 : 8);
         }
       }
+      grandZone = zone;
       if (si != sillon || (si && Math.Abs(siLeft - sillonLeft) > 0.5)) {
         if (expandedOn || typing || talking || Win.IsForeground(hwnd)) return;   // jamais de côté pendant qu'on s'en sert
         sillon = si; sillonLeft = siLeft; slideUntil = DateTime.Now.AddMilliseconds(400);
@@ -1989,33 +1998,58 @@ namespace Island {
 
     // ---------------- 5.1 : paroles (LRCLIB), phrase en cours et suivante ----------------
     // Le titre, l'artiste et la durée viennent de Windows ; eux seuls partent vers LRCLIB. Sans paroles calées, rien ne change.
-    string parKey = ""; double[] parT; string[] parL; bool parOn, parBusy; int parTries; double parEnd; DateTime parAt = DateTime.MaxValue;
+    string parKey = ""; double[] parT; string[] parL; bool parOn, parBusy; int parTries; double parEnd; DateTime parVide = DateTime.MinValue; DateTime parAt = DateTime.MaxValue;
     void UpdateParoles(Hashtable md, double cur, double end) {
       DateTime now = DateTime.Now;
       string title = "", artist = "", key = "";
       string app = md == null ? "" : AppName(Str(G(md, "app")));
       if (app == "Spotify" || (app == "Edge" && Win.SillonOpen())) { title = Str(G(md, "title")); artist = Str(G(md, "artist")); key = title + "|" + artist; }
       if (key != parKey) {
-        parKey = key; parT = null; parL = null; parBusy = false; parTries = 0;
+        parKey = key; parT = null; parL = null; parBusy = false; parTries = 0; parVide = DateTime.MinValue;
         parAt = title.Length > 0 && artist.Length > 0 ? now.AddSeconds(1.5) : DateTime.MaxValue;   // Windows met un instant à donner la nouvelle durée
       }
       // durée corrigée après coup par Windows : on redemande
       if (parL == null && !parBusy && parTries > 0 && parTries < 4 && parAt == DateTime.MaxValue && Math.Abs(end - parEnd) > 3) parAt = now;
       if (now >= parAt && !parBusy) { parAt = DateTime.MaxValue; parBusy = true; parTries++; parEnd = end; LoadParoles(key, title, artist, end); }
-      bool on = parL != null;
+      bool on = parL != null; string a = "", b = "";
       if (on) {
         int i = -1;
         while (i + 1 < parT.Length && parT[i + 1] <= cur + 0.25) i++;
-        string a = i >= 0 ? parL[i] : "", b;
+        a = i >= 0 ? parL[i] : "";
         int j = i + 1;
         if (a.Length == 0) { a = title + " · " + artist; while (j < parL.Length && parL[j].Length == 0) j++; }   // introduction ou passage sans paroles : le titre, puis la prochaine phrase
         b = j < parL.Length ? parL[j] : "";
-        ParLine("CPar1", a); ParLine("CPar2", b); ParLine("EPar1", a); ParLine("EPar2", b);
-      }
-      if (on != parOn) { parOn = on; Vis("CParBox", on); Vis("CTitleBox", !on); Vis("EPar", on); }
+        ParLine(E<TextBlock>("CPar1"), a); ParLine(E<TextBlock>("CPar2"), b); ParLine(E<TextBlock>("EPar1"), a); ParLine(E<TextBlock>("EPar2"), b);
+      } else if (now < parVide) b = "Pas de paroles synchronisées pour ce titre";
+      bool gr = !grandZone.IsEmpty && b.Length + a.Length > 0;
+      Safe("grandes paroles", delegate { Grand(gr, a, b); });
+      Vis("EPar", on);
+      on = on && !gr;   // en grand dans Sillon : le galet garde le titre, sans répéter les paroles
+      if (on != parOn) { parOn = on; Vis("CParBox", on); Vis("CTitleBox", !on); }
     }
-    void ParLine(string n, string t) {
-      TextBlock x = E<TextBlock>(n);
+    // 5.3 (accord de Mathis) : écran Écoute de Sillon devant : paroles en grand par-dessus, dans une fenêtre à part que les clics traversent
+    Window grand; TextBlock grand1, grand2; Rect grandZone = Rect.Empty;
+    void Grand(bool on, string a, string b) {
+      if (!on) { if (grand != null && grand.IsVisible) grand.Hide(); return; }
+      if (grand == null) {
+        grand1 = new TextBlock(); grand1.FontSize = 36; grand1.LineHeight = 46; grand1.FontFamily = E<TextBlock>("ETitle").FontFamily;
+        grand2 = new TextBlock(); grand2.FontSize = 20; grand2.LineHeight = 28; grand2.FontFamily = E<TextBlock>("EPar2").FontFamily;
+        StackPanel p = new StackPanel(); p.VerticalAlignment = VerticalAlignment.Bottom; p.Margin = new Thickness(0, 0, 0, 8);
+        foreach (TextBlock x in new[] { grand1, grand2 }) { x.Foreground = Brushes.White; x.TextTrimming = TextTrimming.CharacterEllipsis; x.LineStackingStrategy = LineStackingStrategy.BlockLineHeight; p.Children.Add(x); }
+        // ombre portée permise ici : petite fenêtre, redessinée seulement quand la phrase change
+        DropShadowEffect o = new DropShadowEffect(); o.ShadowDepth = 0; o.BlurRadius = 18; o.Opacity = 0.8; o.Color = Colors.Black; p.Effect = o;
+        grand = new Window(); grand.WindowStyle = WindowStyle.None; grand.AllowsTransparency = true; grand.Background = Brushes.Transparent; grand.ResizeMode = ResizeMode.NoResize;
+        grand.ShowInTaskbar = false; grand.ShowActivated = false; grand.Topmost = true; grand.Focusable = false; grand.IsHitTestVisible = false; grand.Title = "Paroles"; grand.Owner = win; grand.Content = p;
+        grand.SourceInitialized += delegate { Win.ClickThrough(new WindowInteropHelper(grand).Handle); };
+      }
+      ParLine(grand1, a); ParLine(grand2, b);
+      if (grand.Left != grandZone.Left) grand.Left = grandZone.Left;
+      if (grand.Top != grandZone.Top) grand.Top = grandZone.Top;
+      if (grand.Width != grandZone.Width) grand.Width = grandZone.Width;
+      if (grand.Height != grandZone.Height) grand.Height = grandZone.Height;
+      if (!grand.IsVisible) grand.Show();
+    }
+    void ParLine(TextBlock x, string t) {
       if (x.Text == t) return;
       x.Text = t;
       x.BeginAnimation(UIElement.OpacityProperty, null); x.Opacity = 0.35;
@@ -2066,6 +2100,7 @@ namespace Island {
           parBusy = false;
           if (err.Length > 0) { Log("paroles : " + err); if (parTries < 3) parAt = DateTime.Now.AddSeconds(20); return; }
           ReadLrc(lrc);
+          if (parL == null) parVide = DateTime.Now.AddSeconds(8);   // 5.3 : dit pendant quelques secondes dans Sillon
           Log(parL == null ? "paroles : aucune pour ce titre" : "paroles : " + parL.Length + " lignes");
         }));
       }));

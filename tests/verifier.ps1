@@ -212,6 +212,47 @@ if ($sync.media) {
 } else { Write-Host 'NON VU  paroles pendant Sillon : Windows ne donne aucune session de lecture ici' }
 $forme = $win.FindName('Shape').Data.Bounds
 Verifier 'Sillon : la pilule ne sort pas de l''écran' ($win.Left + $forme.Left -ge 0) ($win.Left + $forme.Left)
+# 5.3 : écran Écoute : paroles en grand, dans une fenêtre traversée par les clics
+Add-Type -Namespace Essai -Name Fen -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SetWindowText(IntPtr h, string t); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); public struct RECT { public int L, T, R, B; }'
+Verifier 'autre écran de Sillon : pas de grandes paroles' ($null -eq (Champ 'grand'))
+$hs = [Essai.Fen]::FindWindow('Chrome_WidgetWin_1', 'Sillon')
+$null = [Essai.Fen]::SetWindowText($hs, 'Sillon · Écoute'); Attendre 2500
+$grand = Champ 'grand'
+Write-Host "écran : $ecran ; zone : $(Champ 'grandZone')"
+if ($ecran.Width -ge 1000 -and $ecran.Height -ge 740) {
+  Verifier 'Écoute : paroles en grand' ($grand -and $grand.IsVisible -and ((Champ 'grand1').Text + ' / ' + (Champ 'grand2').Text) -eq $attendu) "$((Champ 'grand1').Text) / $((Champ 'grand2').Text)"
+  if ($grand) {
+    Verifier 'grandes paroles : dans la fenêtre Sillon' ($grand.Left -ge 0 -and $grand.Left + $grand.Width -le $ecran.Right -and $grand.Top -ge 400 -and $grand.Top + $grand.Height -le $ecran.Bottom - 140) "$($grand.Left),$($grand.Top) $($grand.Width)x$($grand.Height)"
+    $hg = (New-Object Windows.Interop.WindowInteropHelper $grand).Handle
+    Verifier 'grandes paroles : les clics passent au travers' (([Essai.Fen]::GetWindowLong($hg, -20) -band 0x20) -ne 0)
+    Verifier 'grandes paroles : le galet garde le titre' ($win.FindName('CTitleBox').Visibility -eq 'Visible')
+    $vrai = $win; $win = $grand; Capturer '15-grandes-paroles'; $win = $vrai
+    Verifier 'Sillon garde le premier plan' (Champ 'sillon')
+    # essai « indiscernable » : mesures seulement
+    Add-Type -AssemblyName System.Drawing
+    function Ecran($nom) { $b = New-Object Drawing.Bitmap ([int]$ecran.Width), ([int]$ecran.Height); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save((Join-Path $Sortie "$nom.png")); $g.Dispose(); $b.Dispose() }
+    Add-Type -Namespace Essai -Name Bouge -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);'
+    Ecran '16-ecran'
+    $r0 = New-Object Essai.Fen+RECT; $g0 = New-Object Essai.Fen+RECT; $null = [Essai.Fen]::GetWindowRect($hs, [ref]$r0); $null = [Essai.Fen]::GetWindowRect($hg, [ref]$g0); $ecart0 = $g0.T - $r0.T
+    $pire = 0; $retards = 0
+    for ($i = 1; $i -le 60; $i++) {
+      $null = [Essai.Bouge]::SetWindowPos($hs, [IntPtr]::Zero, $r0.L, $r0.T + ($i % 30) * 0 - $i * 2, 0, 0, 0x15); Attendre 16
+      $r1 = New-Object Essai.Fen+RECT; $g1 = New-Object Essai.Fen+RECT; $null = [Essai.Fen]::GetWindowRect($hs, [ref]$r1); $null = [Essai.Fen]::GetWindowRect($hg, [ref]$g1)
+      $d = [Math]::Abs(($g1.T - $r1.T) - $ecart0); if ($d -gt $pire) { $pire = $d }; if ($d -gt 0) { $retards++ }
+    }
+    Ecran '17-pendant-deplacement'
+    Write-Host "MESURE  fenêtre déplacée : décalage maximal $pire px, visible sur $retards images sur 60"
+    $null = [Essai.Bouge]::SetWindowPos($hs, [IntPtr]::Zero, $r0.L, $r0.T, 0, 0, 0x15); Attendre 1000
+    $t0 = [DateTime]::Now; $null = [Essai.Fen]::SetWindowText($hs, 'Sillon'); while ($grand.IsVisible -and ([DateTime]::Now - $t0).TotalSeconds -lt 3) { Attendre 10 }
+    Write-Host "MESURE  changement de page : paroles encore là pendant $([int]([DateTime]::Now - $t0).TotalMilliseconds) ms"
+    $null = [Essai.Fen]::SetWindowText($hs, 'Sillon · Écoute'); Attendre 1500
+    $autre = Start-Process notepad -PassThru; Attendre 2500
+    Write-Host "MESURE  autre fenêtre devant, Sillon encore visible derrière : grandes paroles affichées = $($grand.IsVisible)"; Ecran '18-autre-fenetre'
+    Stop-Process -Id $autre.Id -Force -ErrorAction SilentlyContinue; Attendre 1500
+  }
+} else { Verifier 'écran de contrôle assez grand pour les grandes paroles' $false "$ecran" }
+$null = [Essai.Fen]::SetWindowText($hs, 'Sillon'); Attendre 1500
+if ($grand) { Verifier 'écran Écoute quitté : grandes paroles cachées' (-not $grand.IsVisible -and $win.FindName('CParBox').Visibility -eq 'Visible') }
 Appeler 'SetExpanded' @($true); Attendre 1500; Capturer '14-sillon-ouverte'
 Verifier 'Sillon : vue ouverte dans l''écran' ($win.Left + $win.FindName('Shape').Data.Bounds.Left -ge 0) ($win.Left + $win.FindName('Shape').Data.Bounds.Left)
 Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*pilule-test*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
