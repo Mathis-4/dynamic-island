@@ -1,6 +1,6 @@
 import * as sp from './spotify.js';
 import { maree, okl } from './maree.js';
-import { parolesDe, phrases } from './paroles.js';
+import { parolesDe, rangDe } from './paroles.js';
 import { TR, preparer, recomposer, chercherSouvenirs } from './trouvailles.js';
 const E = sp.E, $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -54,7 +54,7 @@ async function savoirAimes(l) {
 /* ---------- Morceaux d'écran ---------- */
 const coeur = (u, cl = 'rond aime') => bt('aime', 'aime', aimes.get(u) ? 'Retirer des titres aimés' : 'Ajouter aux titres aimés', cl, `data-v="${esc(u)}" aria-pressed="${!!aimes.get(u)}"`);
 const listes = {};
-const rang = (p, liste, i) => p ? `<div class="rg ${p.uri === E.piste?.uri ? 'on' : ''} ${p.jouable ? '' : 'non'}">${cov(p.vig, 'vig')}<div><b title="${esc(p.nom)}">${esc(p.nom)}</b><small title="${esc(p.artistes)}">${esc(p.artistes)}</small></div>${p.jouable ? `<button class="go" data-a="jouer" data-v="${liste}:${i}" aria-label="Lire ${esc(p.nom)}, ${esc(p.artistes)}"></button><span class="act">${coeur(p.uri, 'aime')}${bt('ajouter', 'plus', 'Ajouter à la file', '', `data-v="${liste}:${i}"`)}</span>` : '<span></span>'}<small class="dur">${mn(p.duree)}</small></div>` : '';
+const rang = (p, liste, i) => p ? `<div class="rg ${p.uri === E.piste?.uri ? 'on' : ''} ${p.jouable ? '' : 'non'}">${cov(p.vig, 'vig')}<div><b title="${esc(p.nom)}">${esc(p.nom)}</b><small class="qui" title="${esc(p.artistes)}">${noms(p.qui, p.artistes)}</small></div>${p.jouable ? `<button class="go" data-a="jouer" data-v="${liste}:${i}" aria-label="Lire ${esc(p.nom)}, ${esc(p.artistes)}"></button><span class="act">${coeur(p.uri, 'aime')}${bt('ajouter', 'plus', 'Ajouter à la file', '', `data-v="${liste}:${i}"`)}</span>` : '<span></span>'}<small class="dur">${mn(p.duree)}</small></div>` : '';
 // Chercher et trier dans la liste ouverte : tout se fait ici, une fois la liste entière chargée.
 const TRIS = [['', 'Ordre de la liste'], ['nom', 'Par titre'], ['artistes', 'Par artiste'], ['duree', 'Par durée']], simple = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function visibles(c) {
@@ -74,7 +74,7 @@ const jeu = cl => bt('arr', 'arr', 'Titre précédent', cl) + bt('lec', E.joue ?
 // Maia joue quand le lecteur de ce PC suit la « playlist » du DJ.
 const maia = () => E.soloActif && E.ctx === sp.DJ;
 const squelettes = {
-  ecoute: () => `<div class="ec">${tour()}<div class="haut" data-r="haut"></div><div class="par" hidden><p></p><p></p></div><div class="bas"><div class="cmd" data-r="btns"></div><div class="ap"><p class="doux">Après ce titre</p><div class="suites" role="group" aria-label="Après ce titre" data-r="suites"></div></div></div>${niveauVol()}</div>`,
+  ecoute: () => `<div class="ec">${tour()}<div class="haut" data-r="haut"></div><div class="par" hidden><div></div></div><div class="bas"><div class="cmd" data-r="btns"></div><div class="ap"><p class="doux">Après ce titre</p><div class="suites" role="group" aria-label="Après ce titre" data-r="suites"></div></div></div>${niveauVol()}</div>`,
   maia: () => `<div class="maia"><div data-r="mhaut"></div><section class="mchoix" data-r="mchoix"></section><div class="mbas" data-r="mbas"></div></div>`,
   idees: () => `<div class="tr" data-r="idees"></div>`,
   biblio: () => `<div class="bib"><section class="carte"><div class="seg" data-r="filtres"></div><div class="liste" data-r="cols"></div></section><section class="carte"><div data-r="tete" style="flex:none"></div><div class="tri" id="tri"><label class="champ">${ic('cherche')}<input id="fl" type="search" placeholder="Chercher dans cette liste" autocomplete="off" spellcheck="false" aria-label="Chercher dans cette liste"></label><select id="ordre" aria-label="Trier">${TRIS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div><div class="liste" data-r="titres"></div></section></div>`,
@@ -95,7 +95,7 @@ const morceaux = {
       + `<button class="su" data-a="maiaApres" aria-pressed="${!!S.maiaApres}" ${maia() ? 'disabled' : ''}><span class="goutte"><i></i></span><span><small>${maia() ? 'Aux commandes' : 'Passer la main'}</small><b>DJ Maia</b></span></button>`; },
   mhaut: () => `<h1>DJ Maia</h1><p class="dit">${maia() ? 'Maia choisit et enchaîne. Laisse tourner, ou passe au titre suivant.' : E.soloLogue ? 'Le DJ de Spotify, avec sa voix et ses choix pour toi.' : 'Le DJ de Spotify, avec sa voix. Il lui faut le lecteur de ce PC, à installer une fois dans les réglages.'}</p>`,
   mchoix: () => { const l = choixMaia(); return l.length ? `<h2>Ses derniers choix</h2>${rangs('maia', l)}` : ''; },
-  mbas: () => { const p = E.piste; return maia() ? `<div class="mt">${cov(p?.img, 'cov')}<div><h2 title="${esc(p?.nom)}">${esc(p?.nom || 'Maia arrive…')}</h2><p class="doux">${esc(p?.artistes)}</p></div></div><div class="mg">${p ? coeur(p.uri) : ''}${bt('lec', E.joue ? 'pause' : 'lire', E.joue ? 'Pause' : 'Lecture', 'pl')}<button class="b" data-a="av">${ic('avant')}Titre suivant</button><button class="b" data-a="parler">${ic('tel')}Changer d’ambiance</button></div>` : `<div>${E.soloLogue ? `<button class="b pr gros" data-a="maia">${ic('lire')}Lancer Maia</button>` : `<button class="b pr gros" data-a="v" data-v="regl">${ic('regl')}Installer le lecteur</button>`}</div>`; },
+  mbas: () => { const p = E.piste; return maia() ? `<div class="mt">${cov(p?.img, 'cov')}<div><h2 title="${esc(p?.nom)}">${esc(p?.nom || 'Maia arrive…')}</h2><p class="doux qui">${noms(p?.qui, p?.artistes)}</p></div></div><div class="mg">${p ? coeur(p.uri) : ''}${bt('lec', E.joue ? 'pause' : 'lire', E.joue ? 'Pause' : 'Lecture', 'pl')}<button class="b" data-a="av">${ic('avant')}Titre suivant</button><button class="b" data-a="parler">${ic('tel')}Changer d’ambiance</button></div>` : `<div>${E.soloLogue ? `<button class="b pr gros" data-a="maia">${ic('lire')}Lancer Maia</button>` : `<button class="b pr gros" data-a="v" data-v="regl">${ic('regl')}Installer le lecteur</button>`}</div>`; },
   idees: () => {
     if (!TR.vivier) return `<section class="carte pile"><h2>Trouvailles</h2><p>${esc(TR.erreur || 'Je parcours tes titres aimés…')}</p>${TR.erreur ? '<div class="regle"><button class="b" data-a="reprendre">Réessayer</button></div>' : ''}</section>`;
     const c = TR.compo, ec = Math.round((TR.min * 6e4 - c.s) / 1000), d = TR.disques[TR.n % (TR.disques.length || 1)], a = d && albumDe(d); if (a && !a.l) charger(a);
@@ -157,7 +157,7 @@ function resultats() {
   if (r.erreur) return `<section class="carte"><p class="vide">${esc(r.erreur)}</p></section>`;
   const l = r[S.qt], t = r.top; if (!['track', 'album', 'artist', 'playlist'].some(k => r[k].length)) return `<section class="carte"><p class="vide">Rien trouvé pour « ${esc(r.q)} ».</p></section>`;
   listes.top = [t]; const estPiste = t && !t.genre;
-  return `<div class="res"><section class="carte top"><p class="doux">Meilleur résultat</p>${t ? `${cov(t.img, 'cov')}<div><h2 style="font-size:32px">${esc(t.nom)}</h2><p class="doux">${esc(estPiste ? t.artistes : t.sous || 'Playlist')}</p></div><div class="bs">${estPiste ? `<button class="b pr" data-a="jouer" data-v="top:0">${ic('lire')}Lire</button>${t.albumUri ? '<button class="b" data-a="albumTop">Voir l’album</button>' : ''}` : `<button class="b pr" data-a="col" data-v="${esc(t.id)}">${t.genre === 'ar' ? 'Voir sa discographie' : 'Ouvrir'}</button>`}</div>` : ''}</section><section class="carte"><div class="seg">${[['track', 'Titres'], ['album', 'Albums'], ['artist', 'Artistes'], ['playlist', 'Playlists']].map(([k, n]) => `<button data-a="qt" data-v="${k}" aria-pressed="${S.qt === k}">${n}</button>`).join('')}</div><div class="liste">${S.qt === 'track' ? rangs('res', l) : l.map(c => `<button class="col" data-a="col" data-v="${esc(c.id)}">${cov(c.vig, 'vig')}<span><b>${esc(c.nom)}</b><small>${esc(c.sous || 'Playlist')}</small></span></button>`).join('')}${l.length ? '' : '<p class="attente">Rien de ce type.</p>'}</div></section></div>`;
+  return `<div class="res"><section class="carte top"><p class="doux">Meilleur résultat</p>${t ? `${cov(t.img, 'cov')}<div><h2 style="font-size:32px">${esc(t.nom)}</h2><p class="doux qui">${estPiste ? noms(t.qui, t.artistes) : t.genre === 'al' ? noms(t.album.artists, t.sous) : esc(t.sous || 'Playlist')}</p></div><div class="bs">${estPiste ? `<button class="b pr" data-a="jouer" data-v="top:0">${ic('lire')}Lire</button>${t.albumUri ? '<button class="b" data-a="albumTop">Voir l’album</button>' : ''}` : `<button class="b pr" data-a="col" data-v="${esc(t.id)}">${t.genre === 'ar' ? 'Voir sa discographie' : 'Ouvrir'}</button>`}</div>` : ''}</section><section class="carte"><div class="seg">${[['track', 'Titres'], ['album', 'Albums'], ['artist', 'Artistes'], ['playlist', 'Playlists']].map(([k, n]) => `<button data-a="qt" data-v="${k}" aria-pressed="${S.qt === k}">${n}</button>`).join('')}</div><div class="liste">${S.qt === 'track' ? rangs('res', l) : l.map(c => `<button class="col" data-a="col" data-v="${esc(c.id)}">${cov(c.vig, 'vig')}<span><b>${esc(c.nom)}</b><small>${esc(c.sous || 'Playlist')}</small></span></button>`).join('')}${l.length ? '' : '<p class="attente">Rien de ce type.</p>'}</div></section></div>`;
 }
 async function artistes() { if (artistes.va) return; artistes.va = true; try { B.artistes = ((await sp.api('GET', '/me/top/artists?time_range=short_term&limit=8')).items || []).map(a => garder(deArtiste(a))); } catch (e) { S.res = { q: '', erreur: e.message }; if (e.code === 'connexion') souci(e); } artistes.va = false; maj(); }
 
@@ -278,16 +278,17 @@ function vibration(dt) {
 }
 
 /* ---------- Paroles ---------- */
-let avecParoles = localStorage.getItem('sillon.paroles') !== 'non', sansParoles = false, parDe = '', parVu = '';
+let avecParoles = localStorage.getItem('sillon.paroles') !== 'non', sansParoles = false, parDe = null, parVu = '';
 function paroles() {
-  const e = $('.par'), p = E.piste; if (!e) return; if (!p || !avecParoles) { e.hidden = true; return; }
-  const l = parolesDe(p, maj); if (parDe !== p.uri + !!l) { parDe = p.uri + !!l; parVu = null; }
-  const [a, b] = l ? phrases(l, sp.position() / 1000) : ['', ''], x = a + '\n' + b; e.hidden = !l; e.parentNode.classList.toggle('avec', !!l);
-  if (l === null !== sansParoles) { sansParoles = l === null; maj(); }
-  if (e.dataset.x === x && parVu === x) return; parVu = e.dataset.x = x;
-  const [h, k] = e.children; h.textContent = a; k.textContent = b;
-  for (let t = 42; t >= 24; t -= 2) { h.style.fontSize = t + 'px'; if (h.scrollWidth <= h.clientWidth + 1) break; }
-  if (!calme.matches) { h.animate([{ opacity: .2, translate: '0 10px' }, { opacity: 1, translate: '0 0' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }); k.animate([{ opacity: 0 }, { opacity: .92 }], 420); }
+  const e = $('.par'), p = E.piste; if (!e) return; const l = p && avecParoles ? parolesDe(p, maj) : undefined, ec = e.parentNode;
+  e.hidden = !l; if (ec.classList.contains('avec') !== !!l) { ec.classList.toggle('avec', !!l); ajuste(); }
+  if (avecParoles && l === null !== sansParoles) { sansParoles = l === null; maj(); }
+  if (!l) return; const b = e.firstChild, neuf = parDe !== l || !b.firstChild;
+  if (neuf) { parDe = l; parVu = null; b.replaceChildren(...l.map(x => { const q = document.createElement('p'); q.textContent = x.x; return q; })); }
+  const i = rangDe(l, sp.position() / 1000), cle = i + ' ' + e.clientHeight + ' ' + e.clientWidth; if (parVu === cle) return; parVu = cle;
+  // La phrase en cours reste à la même hauteur, les autres défilent. Pendant un passage sans paroles : la prochaine attend, sans être allumée.
+  let c = i; while (c < l.length - 1 && !l[c]?.x) c++; const q = b.children[c]; b.classList.toggle('net', neuf);
+  [...b.children].forEach((x, k) => { x.className = k === i ? 'on' : k < c ? 'dit' : ''; }); b.style.translate = `0 ${Math.round(e.clientHeight * .27 - q.offsetTop)}px`;
 }
 function peindre() {
   paroles();
@@ -390,7 +391,7 @@ const act = {
   aime: async u => { const x = !!aimes.get(u); aimes.set(u, !x); maj(); try { await sp.api(x ? 'DELETE' : 'PUT', '/me/library?uris=' + encodeURIComponent(u)); const c = cols.get('aimes'); if (c !== S.col || S.v !== 'biblio') Object.assign(c, { l: null, suite: '', fini: false }); dit(x ? 'Retiré des titres aimés' : 'Ajouté aux titres aimés'); } catch (e) { aimes.set(u, x); maj(); throw e; } },
   pop: async () => { if (S.pop) { S.pop = false; return maj(); } S.pop = true; maj(); try { const l = await sp.appareils(); if (S.pop) S.pop = l; } catch (e) { S.pop = false; maj(); throw e; } maj(); },
   app: async id => { S.pop = false; maj(); await sp.transferer(id); },
-  paroles: () => { avecParoles = !avecParoles; localStorage.setItem('sillon.paroles', avecParoles ? 'oui' : 'non'); parVu = null; $('.ec')?.classList.toggle('avec', false); maj(); },
+  paroles: () => { avecParoles = !avecParoles; localStorage.setItem('sillon.paroles', avecParoles ? 'oui' : 'non'); maj(); },
   ouvrir: () => { const [, t, id] = (E.piste?.uri || '').split(':'); window.open('https://open.spotify.com/' + (id ? t + '/' + id : ''), '_blank', 'noreferrer'); },
   relier: () => sp.seConnecter($('#cid').value), copier: async () => { await navigator.clipboard.writeText(sp.RETOUR); dit('Adresse copiée'); },
   ordre: async o => { E.local = await sp.local(o); maj(); if (o === 'cle') dit('Colle ta clé dans la fenêtre noire, puis Entrée.'); }
@@ -420,7 +421,7 @@ let dormait = false; const veiller = () => { if (seul() !== dormait) { dormait =
 for (const t of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(t, bouge, { capture: true, passive: true });
 addEventListener('click', e => { if (avale) { avale = false; e.stopPropagation(); e.preventDefault(); } }, true);
 ecouter(document); addEventListener('resize', () => { ajuste(); peindre(); reveil = 60; });
-document.fonts?.load('600 100px "Mona Sans"').then(() => { ajuste(); reveil = 60; }).catch(() => {});
+document.fonts?.load('600 100px "Mona Sans"').then(() => { ajuste(); parVu = ''; reveil = 60; }).catch(() => {});
 sp.surChangement(maj, dit, souci);
 let erreur; try { await sp.retourConnexion(); } catch (e) { erreur = e; }
 if (!sp.connecte()) S.v = 'regl';
