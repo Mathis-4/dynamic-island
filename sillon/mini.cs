@@ -126,7 +126,7 @@ public static class SillonMini {
     }
     void Avancer() {
       double p = pos + (joue ? (DateTime.UtcNow - depuis).TotalMilliseconds : 0); if (p > duree) p = duree; double x = duree > 0 ? p / duree * L : 0;
-      passe.Rect = new Rect(0, 0, x, H); ligne.Margin = new Thickness(Math.Max(0, x - 1), 0, 0, 0); ligne.Visibility = duree > 0 ? Visibility.Visible : Visibility.Collapsed;
+      passe.Rect = new Rect(0, 0, x, H); ligne.Margin = new Thickness(Math.Max(0, x - 1), 50, 0, 0); ligne.Visibility = duree > 0 ? Visibility.Visible : Visibility.Collapsed;
       TimeSpan s = TimeSpan.FromMilliseconds(p); temps.Text = duree > 0 ? (int)s.TotalMinutes + ":" + s.Seconds.ToString("00") : "";
     }
 

@@ -42,6 +42,7 @@
 - Quand Soloist joue, aucune demande de lecture au Web : la limite de demandes de l'accès « Personal » n'est pas publiée. Recherche : 10 résultats par type au plus.
 - Lecteur réduit : vraie fenêtre WPF (`sillon/mini.cs`, C# 5), ouverte tant que la page garde `GET /local/mini` ; une fenêtre d'Edge garderait sa barre d'adresse. Elle se lance en compilant au démarrage ; en cas d'échec, le reste de Sillon marche.
 - Lumière (`maree.js`) : le hasard est lu dans une image, jamais calculé avec `sin()` (blocs aux bords nets sur la carte Intel Arc de Mathis, vus le 25/12/2026).
+- Couleurs : deux teintes de la pochette (`teinteDeImage`), plafonnées ; les jaunes foncés sont tirés vers l'ambre (Mathis a vu du gris-vert, 25/12/2026). Écran calme : classe `veille`, la mention Spotify reste visible. Le « mode soirée » (enchaîner des playlists à l'heure) a été proposé et non retenu.
 - Pochettes : jamais rognées, floutées ni recouvertes, coins de 4 ou 8 px (règles de Spotify). Tout nom venu de Spotify passe par `esc()`.
 - `/local/niveau` envoie le niveau de sortie de Windows (un octet, 30 fois par seconde), seulement pendant la lecture sur ce PC. Trouvailles : règles simples, jamais d'IA ni de profil d'écoute (conditions de Spotify). Pas de paroles dans Sillon (mêmes conditions) : un bouton ouvre Spotify.
 - Contrôles : `sillon/tests/page.mjs` (faux Spotify, faux Soloist) et `sillon/tests/verifier.ps1` (Windows). Ils ne voient ni le vrai compte, ni le son, ni la pilule.
