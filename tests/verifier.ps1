@@ -68,7 +68,7 @@ $faux = {
     if ($c.Request.HttpMethod -eq 'POST') { $recus.Enqueue($chemin); $t = '{"ok":true}' } else { $t = $rep[$chemin] }
     # 5.1 : faux site de paroles (phrases inventées)
     $q = [Uri]::UnescapeDataString($c.Request.Url.Query)
-    $lrc = '[00:05.00]Première phrase inventée\n[01:00.00]Phrase en cours, inventée pour l''essai\n[02:00.00]Phrase suivante, inventée aussi\n[03:00.00]'
+    $lrc = '[00:20.00]Première phrase inventée\n[01:00.00]Phrase en cours, inventée pour l''essai\n[02:00.00]Phrase suivante, inventée aussi\n[03:00.00]'
     if ($chemin -eq '/api/get' -and $q -like '*track_name=Chanson d''essai&artist_name=Artiste inventé&duration=200*') { $t = '{"duration":200.0,"syncedLyrics":"' + $lrc + '"}' }
     if ($chemin -eq '/api/search') { $t = '[]'; if ($q -like '*track_name=Autre titre&artist_name=Premier') { $t = '[{"duration":150.0,"syncedLyrics":"[00:01.00]Mauvaise version\n[00:02.00]Non"},{"duration":201.4,"syncedLyrics":"' + $lrc + '"}]' } }
     if (-not $t) { $c.Response.StatusCode = 404; $t = '{}' }
