@@ -1,0 +1,52 @@
+// La marée : une lumière qui avance de gauche à droite avec le morceau, et dont la hauteur est le volume.
+// Ses couleurs viennent de la pochette. Rien du son n'est analysé, seul le niveau de sortie de Windows la fait onduler.
+export const okl = (L, C, h) => {
+  h *= Math.PI / 180; const a = C * Math.cos(h), b = C * Math.sin(h);
+  const l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s].map(v => Math.max(0, v));
+};
+
+const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+// p : avancement, v : hauteur, n : niveau sonore, t : temps, A B C : lumières, D : nuit
+const FRAG = `precision highp float;
+uniform vec2 T;uniform float p,v,n,t;uniform vec3 A,B,C,D;
+float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+float b(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float F(vec2 q){return b(q)*.6+b(q*2.1+7.)*.28+b(q*4.3+3.)*.12;}
+void main(){
+ vec2 u=gl_FragCoord.xy/T;vec2 q=vec2(u.x*T.x/T.y,u.y);float calme=smoothstep(.02,.3,v);
+ float ht=v+(.014*sin(q.x*5.+t*.9)+.010*sin(q.x*11.-t*1.4)+n*.028*sin(q.x*15.-t*5.)*exp(-abs(u.x-p)*7.))*mix(.35,1.,calme);
+ float dx=smoothstep(-.7,.7,(p-u.x)*T.x),dy=smoothstep(-1.,1.,(ht-u.y)*T.y);
+ vec3 fo=D*(.75+.35*u.y);
+ fo+=A*.20*exp(-max(0.,u.x-p)*5.)*smoothstep(ht+.3,ht-.1,u.y)*mix(.5,1.,calme);
+ fo+=A*.16*exp(-max(0.,u.y-ht)*5.)*dx*mix(.4,1.,calme);
+ fo+=D*.55*dy*(1.-dx);
+ vec3 c=fo;
+ if(dx*dy>0.){
+  vec2 w=vec2(F(q*1.3+vec2(t*.10,t*.05)),F(q*1.3+vec2(4.-t*.07,t*.09)));
+  float k=F(q*vec2(1.1,1.7)+w*2.6+vec2(-t*.12,0.));
+  float pli=pow(max(0.,1.-abs(2.*F(q*vec2(.9,2.)+w*3.1-vec2(t*.09,0.))-1.)),5.);
+  vec3 L=mix(A,B,smoothstep(.25,.75,k))*(.50+.62*w.x);
+  L+=C*pli*(.30+n*.35);L+=C*.30*exp(-max(0.,p-u.x)*(16.-n*7.));
+  L*=.62+.5*smoothstep(0.,max(ht,.05),u.y);
+  c=mix(fo,L,dx*dy);
+ }
+ c+=C*exp(-abs(u.y-ht)*T.y/9.)*.45*dx;
+ c=pow(c,vec3(1./2.2));c+=(h(gl_FragCoord.xy)-.5)/200.;gl_FragColor=vec4(c,1.);
+}`;
+
+export function maree(cv) {
+  const gl = cv.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' }); if (!gl) return null;
+  const piece = (type, s) => { const x = gl.createShader(type); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); return x; };
+  const P = gl.createProgram(); gl.attachShader(P, piece(gl.VERTEX_SHADER, VERT)); gl.attachShader(P, piece(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(P);
+  if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(P)); gl.useProgram(P);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(P, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  const u = Object.fromEntries(['T', 'p', 'v', 'n', 't', 'A', 'B', 'C', 'D'].map(k => [k, gl.getUniformLocation(P, k)]));
+  return (o, ech) => {
+    const w = Math.max(1, Math.round(cv.clientWidth * ech)), h = Math.max(1, Math.round(cv.clientHeight * ech));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
+    gl.uniform2f(u.T, w, h); for (const k in o) typeof o[k] === 'number' ? gl.uniform1f(u[k], o[k]) : gl.uniform3fv(u[k], o[k]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}

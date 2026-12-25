@@ -1,0 +1,222 @@
+// Tout ce qui parle à Spotify : connexion, Web API, et Soloist (le lecteur officiel, sur ce PC).
+// Rien ne passe par un autre serveur. Les jetons restent dans cette fenêtre (localStorage).
+const LS = localStorage, JETON = 'sillon.jeton', CLIENT = 'sillon.client';
+const DROITS = 'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify user-follow-read playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played';
+export const RETOUR = location.origin + '/retour';
+export const NOM = 'Sillon';
+const lire = k => { try { return JSON.parse(LS.getItem(k)); } catch { return null; } };
+export const client = () => LS.getItem(CLIENT) || '';
+export const connecte = () => !!(client() && lire(JETON)?.refresh_token);
+export class Souci extends Error { constructor(m, code) { super(m); this.code = code; } }
+
+/* ---------- Connexion (PKCE : aucun secret à garder) ---------- */
+const b64 = o => btoa(String.fromCharCode(...new Uint8Array(o))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export async function seConnecter(id) {
+  id = id.trim();
+  if (!/^[0-9a-f]{32}$/i.test(id)) throw new Souci('Le Client ID fait 32 caractères, des chiffres et des lettres de a à f.');
+  LS.setItem(CLIENT, id);
+  const v = b64(crypto.getRandomValues(new Uint8Array(48))), etat = b64(crypto.getRandomValues(new Uint8Array(16)));
+  sessionStorage.setItem('sillon.pkce', JSON.stringify({ v, etat }));
+  const d = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+  await local('attends').catch(() => {}); // le programme patiente pendant la page de Spotify
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: RETOUR, state: etat, scope: DROITS, code_challenge_method: 'S256', code_challenge: d });
+}
+export async function retourConnexion() {
+  if (location.pathname !== '/retour') return;
+  const q = new URLSearchParams(location.search), p = JSON.parse(sessionStorage.getItem('sillon.pkce') || 'null');
+  history.replaceState(null, '', '/'); sessionStorage.removeItem('sillon.pkce');
+  if (q.get('error')) throw new Souci('La connexion a été refusée sur la page de Spotify.');
+  if (!p || q.get('state') !== p.etat) throw new Souci('La connexion n’a pas abouti. Recommence depuis cette page.');
+  await demanderJeton({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: RETOUR, code_verifier: p.v });
+}
+export const oublier = () => LS.removeItem(JETON);
+async function demanderJeton(champs) {
+  const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams({ client_id: client(), ...champs }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (j.error === 'invalid_grant') { oublier(); throw new Souci('La connexion à Spotify a expiré. Reconnecte-toi.', 'connexion'); }
+    if (j.error === 'invalid_client') throw new Souci('Spotify ne reconnaît pas ce Client ID. Vérifie-le dans les réglages.', 'connexion');
+    throw new Souci('Spotify ne répond pas à la connexion pour l’instant.');
+  }
+  const avant = lire(JETON) || {};
+  LS.setItem(JETON, JSON.stringify({ access_token: j.access_token, refresh_token: j.refresh_token || avant.refresh_token, fin: Date.now() + (j.expires_in - 90) * 1000 }));
+  return j.access_token;
+}
+// Verrou : deux fenêtres ouvertes ne doivent pas renouveler en même temps (l'ancien jeton cesse de marcher).
+const jeton = perime => navigator.locks.request('sillon.jeton', async () => {
+  const j = lire(JETON);
+  if (!j) throw new Souci('Connecte-toi à Spotify dans les réglages.', 'connexion');
+  if (j.fin > Date.now() && j.access_token !== perime) return j.access_token;
+  return demanderJeton({ grant_type: 'refresh_token', refresh_token: j.refresh_token });
+});
+
+/* ---------- Web API ---------- */
+const dodo = ms => new Promise(r => setTimeout(r, ms));
+let quota = 0;
+export async function api(methode, chemin, corps, essai = 0, perime) {
+  if (quota > Date.now()) throw new Souci('Spotify a atteint la limite de demandes. Réessaie dans quelques minutes.', 'quota');
+  const j = await jeton(perime);
+  let r;
+  try { r = await fetch('https://api.spotify.com/v1' + chemin, { method: methode, headers: { Authorization: 'Bearer ' + j, ...(corps ? { 'Content-Type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined }); }
+  catch { throw new Souci('Pas de connexion à Spotify.', 'reseau'); }
+  if (r.status === 401 && !essai) return api(methode, chemin, corps, 1, j);
+  const t = await r.text(); let d = null; try { d = JSON.parse(t); } catch { /* réponse vide */ }
+  if (r.ok) return d;
+  const raison = d?.reason || d?.error?.reason;
+  if (r.status === 429) {
+    if (raison === 'QUOTA_EXCEEDED') { quota = Date.now() + 10 * 60e3; throw new Souci('Spotify a atteint la limite de demandes. Réessaie dans quelques minutes.', 'quota'); }
+    const s = +r.headers.get('Retry-After') || 2;
+    if (essai < 3 && s <= 10) { await dodo(s * 1000); return api(methode, chemin, corps, essai + 1); }
+    quota = Date.now() + s * 1000;
+    throw new Souci('Spotify demande de ralentir. Réessaie dans un instant.', 'quota');
+  }
+  if (r.status === 401) { oublier(); throw new Souci('Reconnecte-toi à Spotify dans les réglages.', 'connexion'); }
+  if (r.status === 403) throw new Souci(raison === 'PREMIUM_REQUIRED' ? 'Spotify réserve cette commande à Premium.' : 'Spotify refuse cette commande pour l’instant.', 403);
+  if (r.status === 404) throw new Souci(raison === 'NO_ACTIVE_DEVICE' ? 'Aucun appareil ne joue. Choisis où écouter.' : 'Spotify ne trouve pas cet élément.', 404);
+  throw new Souci('Spotify a répondu par une erreur (' + r.status + ').', r.status);
+}
+
+/* ---------- Mise en forme commune ---------- */
+const plusGrande = l => [...(l || [])].sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || '';
+const petite = l => { const t = [...(l || [])].sort((a, b) => (a.width || 9e3) - (b.width || 9e3)); return (t.find(i => i.width >= 100) || t[0])?.url || ''; };
+export const piste = (t, alb) => t && {
+  uri: t.uri, nom: t.name || '', duree: t.duration_ms || 0, jouable: t.is_playable !== false && !t.is_local,
+  artistes: t.artists ? t.artists.map(a => a.name).join(', ') : t.show?.name || '',
+  album: (t.album || t.show || alb)?.name || '', albumTotal: (t.album || alb)?.total_tracks || 0, albumUri: (t.album || alb)?.uri || '',
+  img: plusGrande((t.album || alb)?.images || t.images || t.show?.images), vig: petite((t.album || alb)?.images || t.images || t.show?.images)
+};
+export const vignettes = { plusGrande, petite };
+const imgSolo = l => {
+  const rang = c => /xl|xxl|extra/i.test(c.size) ? 4 : /large/i.test(c.size) ? 3 : /default|medium/i.test(c.size) ? 2 : 1;
+  const url = c => c ? c.url.replace(/^spotify:image:/, 'https://i.scdn.co/image/') : '', t = [...(l || [])].sort((a, b) => rang(b) - rang(a));
+  return [url(t[0]), url(t.find(c => rang(c) <= 2) || t[0])];
+};
+const pisteSolo = e => {
+  if (!e?.uri) return null;
+  const d = e.decorations || {}, p = d.parent?.entity, [img, vig] = imgSolo(d.visual_identity?.cover || p?.decorations?.visual_identity?.cover);
+  return { uri: e.uri, nom: d.identity?.name || '', duree: d.playback?.duration_ms || 0, jouable: true, artistes: (d.creators || []).map(c => c.entity?.decorations?.identity?.name).filter(Boolean).join(', ') || p?.decorations?.identity?.name || '', album: p?.decorations?.identity?.name || '', albumUri: p?.entity_type === 'album' ? p.uri : '', img, vig };
+};
+
+/* ---------- Lecture : Soloist quand il joue, sinon l'appareil en cours ---------- */
+export const E = { piste: null, joue: false, pos: 0, t: performance.now(), vol: 50, alea: false, rep: 'off', app: null, file: [], ctx: '', local: { etat: 'inconnu' }, solo: false, soloActif: false, soloLogue: false };
+let avertir = () => {}, dire = () => {}, perdu = () => {};
+export const surChangement = (f, g, h) => { avertir = f; dire = g; perdu = h; };
+export const position = () => Math.min(E.piste?.duree || 0, E.pos + (E.joue ? performance.now() - E.t : 0));
+const caler = (ms, joue = E.joue) => { E.pos = Math.max(0, ms); E.t = performance.now(); E.joue = joue; };
+
+let ws, minuteur;
+const envoi = (command, x) => { if (ws?.readyState !== 1) throw new Souci('Le lecteur de ce PC ne répond pas.'); ws.send(JSON.stringify({ type: 'command', command, ...x })); };
+function ouvrirSolo(port) {
+  if (ws && ws.readyState < 2) return;
+  const w = ws = new WebSocket('ws://127.0.0.1:' + port);
+  w.onopen = () => { E.solo = true; avertir(); };
+  w.onclose = () => { if (ws !== w) return; ws = null; const a = E.soloActif; E.solo = E.soloActif = E.soloLogue = false; if (a) caler(position(), false); avertir(); releve(500); };
+  w.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch { return; } recu(d); };
+}
+function actif(oui) {
+  if (oui === undefined || oui === E.soloActif) return;
+  E.soloActif = oui;
+  if (oui) { clearTimeout(minuteur); E.app = { nom: NOM, local: true }; envoi('get_state'); envoi('get_queue', { limit: 40 }); } else { E.app = null; releve(600); }
+}
+function recu(d) {
+  if (d.type === 'auth_state') { E.soloLogue = d.logged_in; actif(!!d.is_active); }
+  if (d.type === 'device_changed') actif(!!d.is_active);
+  if (d.type === 'playback_state') actif(d.is_active);
+  if (d.type === 'error') return dire(Date.now() - djDemande < 8000 ? 'Le lecteur de ce PC n’a pas réussi à lancer Maia.' : 'Le lecteur de ce PC a refusé la commande.');
+  if (!E.soloActif) return avertir();
+  const pos = p => { if (p) { const v = p.speed ?? 0; caler(p.position_ms + (v ? Math.max(0, Date.now() - p.timestamp_ms) * v : 0), v > 0 || E.joue); } };
+  const options = o => { if (o) { E.alea = !!o.shuffle; E.rep = o.repeat || 'off'; } };
+  switch (d.type) {
+    case 'playback_state': E.piste = pisteSolo(d.item) || E.piste; E.ctx = d.context?.uri || ''; pos(d.position); caler(E.pos, d.status === 'playing'); if (d.volume != null) E.vol = Math.round(d.volume); options(d.options); break;
+    case 'track_changed': E.piste = pisteSolo(d.item) || E.piste; if (d.position) pos(d.position); else caler(0); break;
+    case 'context_changed': E.ctx = d.context?.uri || ''; break;
+    case 'playback_changed': caler(position(), d.status === 'playing'); break;
+    case 'position_sync': pos(d.position); break;
+    case 'volume_changed': E.vol = Math.round(d.volume); break;
+    case 'options_changed': options(d.options); break;
+    case 'queue_changed': E.file = (d.upcoming || []).map(q => ({ ...pisteSolo(q.item), source: q.source })).filter(q => q.uri); break;
+  }
+  avertir();
+}
+
+// Sans Soloist : on relit l'état de temps en temps, le moins possible (la limite de demandes n'est pas publiée).
+let derniere = '';
+export function releve(dans = 0) { clearTimeout(minuteur); minuteur = setTimeout(relever, dans); }
+async function relever() {
+  if (E.soloActif || !connecte()) return;
+  let suite = 20e3;
+  try {
+    const d = await api('GET', '/me/player?additional_types=track,episode');
+    if (E.soloActif) return;
+    if (d?.item) {
+      E.piste = piste(d.item); caler(d.progress_ms || 0, d.is_playing); E.vol = d.device?.volume_percent ?? E.vol; E.alea = !!d.shuffle_state; E.rep = d.repeat_state || 'off'; E.ctx = d.context?.uri || '';
+      E.app = d.device && { id: d.device.id, nom: d.device.name, type: d.device.type, local: d.device.name === NOM };
+      if (derniere !== E.piste.uri) { derniere = E.piste.uri; lireFile(); }
+      suite = !E.joue ? 20e3 : Math.min(document.hidden ? 30e3 : 8e3, E.piste.duree - E.pos + 700);
+    } else { caler(position(), false); E.app = null; }
+    avertir();
+  } catch (e) { suite = e.code === 'quota' ? 6e5 : 30e3; if (e.code === 'connexion') perdu(e); }
+  releve(Math.max(1000, suite));
+}
+async function lireFile() { try { const d = await api('GET', '/me/player/queue'); if (!E.soloActif) { E.file = (d?.queue || []).map(t => piste(t)); avertir(); } } catch { /* la file reste celle d'avant */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !E.soloActif) releve(200); });
+
+/* ---------- Le petit programme sur ce PC ---------- */
+export const local = async (ordre, x) => { const r = await fetch('/local' + (ordre ? '/' + ordre : ''), { method: ordre ? 'POST' : 'GET', headers: { 'X-Sillon': '1', 'X-Joue': E.soloActif && E.joue ? '1' : '0' }, cache: 'no-store', ...x }); if (!r.ok) throw new Souci('Le programme Sillon ne répond pas.'); return r.json(); };
+export async function veiller() {
+  try { const l = await local(), a = E.local.etat; E.local = l; if (l.ws) ouvrirSolo(l.ws); if (a !== l.etat) avertir(); } catch { if (E.local.etat !== 'coupe') { E.local = { etat: 'coupe' }; avertir(); } }
+  setTimeout(veiller, E.solo ? 10e3 : 3e3);
+}
+addEventListener('pagehide', () => { local('fin', { keepalive: true }).catch(() => {}); });
+
+/* ---------- Commandes ---------- */
+export const appareils = async () => ((await api('GET', '/me/player/devices'))?.devices || []).filter(a => !a.is_restricted).map(a => ({ id: a.id, nom: a.name, type: a.type, actif: a.is_active, local: a.name === NOM }));
+async function cible() {
+  if (E.app?.id && !E.soloActif) return E.app.id;
+  const l = await appareils(), a = E.soloActif ? l.find(x => x.local) : l.find(x => x.actif) || l.find(x => x.local) || l[0];
+  if (!a) throw new Souci('Aucun lecteur trouvé. Ouvre Spotify quelque part, ou installe le lecteur de ce PC dans les réglages.');
+  return a.id;
+}
+const web = async (m, c, b) => { const r = await api(m, '/me/player' + c, b); if (!E.soloActif) releve(500); return r; };
+export const lecture = async () => {
+  const j = !E.joue;
+  if (E.soloActif) { envoi(j ? 'play' : 'pause'); caler(position(), j); return avertir(); }
+  if (j && !E.app) return web('PUT', '/play?device_id=' + encodeURIComponent(await cible()));
+  await web('PUT', j ? '/play' : '/pause'); caler(position(), j); avertir();
+};
+export const suivant = () => E.soloActif ? envoi('skip_next') : web('POST', '/next');
+export const precedent = () => position() > 3000 ? aller(0) : E.soloActif ? envoi('skip_prev') : web('POST', '/previous');
+export const aller = async ms => { ms = Math.round(ms); caler(ms); avertir(); return E.soloActif ? envoi('seek', { position_ms: ms }) : web('PUT', '/seek?position_ms=' + ms); };
+let tv; export const volume = v => { E.vol = Math.max(0, Math.min(100, Math.round(v))); clearTimeout(tv); tv = setTimeout(() => Promise.resolve().then(() => E.soloActif ? envoi('set_volume', { volume: E.vol }) : web('PUT', '/volume?volume_percent=' + E.vol)).catch(e => dire(e.message)), 160); };
+export const aleatoire = async () => { E.alea = !E.alea; avertir(); return E.soloActif ? envoi('set_shuffle', { enabled: E.alea }) : web('PUT', '/shuffle?state=' + E.alea); };
+export const repeter = async () => {
+  E.rep = { off: 'context', context: 'track', track: 'off' }[E.rep]; avertir();
+  if (!E.soloActif) return web('PUT', '/repeat?state=' + E.rep);
+  if (E.rep === 'track') { envoi('set_repeat_context', { enabled: false }); envoi('set_repeat_track', { enabled: true }); }
+  else { envoi('set_repeat_track', { enabled: false }); envoi('set_repeat_context', { enabled: E.rep === 'context' }); }
+};
+export const ajouter = async p => { if (E.soloActif) envoi('add_to_queue', { uri: p.uri }); else { await web('POST', '/queue?uri=' + encodeURIComponent(p.uri)); setTimeout(lireFile, 700); } };
+// quoi : { context_uri, offset } ou { uris }
+export const jouer = async (quoi, melange) => {
+  let id;
+  try { id = await cible(); } catch (e) {
+    if (!E.solo || !E.soloLogue || e.code) throw e;
+    envoi('activate'); envoi('play', { uri: quoi.context_uri || quoi.uris[0] }); return;
+  }
+  if (melange !== undefined && melange !== E.alea) { await api('PUT', '/me/player/shuffle?state=' + melange + '&device_id=' + encodeURIComponent(id)).catch(() => {}); E.alea = melange; }
+  await web('PUT', '/play?device_id=' + encodeURIComponent(id), quoi);
+};
+// DJ Maia : le DJ de Spotify est une « playlist » sans liste, que seul le lecteur officiel sait jouer.
+export const DJ = 'spotify:playlist:37i9dQZF1EYkqdzj48dyYq';
+export const lancerDJ = () => {
+  if (!E.solo || !E.soloLogue) throw new Souci('Maia a besoin du lecteur de ce PC. Installe-le dans les réglages.', 'dj');
+  if (!E.soloActif) envoi('activate');
+  envoi('play', { uri: DJ }); djDemande = Date.now();
+};
+let djDemande = 0;
+export const sauter = async n => {
+  const p = E.file[n];
+  if (n && E.ctx && !E.alea && p.source !== 'queue' && p.source !== 'autoplay') { try { return await jouer({ context_uri: E.ctx, offset: { uri: p.uri } }); } catch (e) { if (e.code !== 404 && e.code !== 400 && e.code !== 403) throw e; } }
+  for (let i = 0; i <= Math.min(n, 20); i++) { await suivant(); if (i < n) await dodo(180); }
+};
+export const transferer = async id => { await api('PUT', '/me/player', { device_ids: [id], play: E.joue }); releve(900); };

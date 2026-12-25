@@ -1,0 +1,32 @@
+name: Contrôle de Sillon
+on:
+  pull_request:
+    paths: ['sillon/**', 'fonts/**', '.github/workflows/sillon.yml']
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Programme Windows
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./sillon/tests/verifier.ps1 -Sortie "$env:RUNNER_TEMP\captures"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: sillon-windows, path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
+  page:
+    name: Page et faux Spotify
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - working-directory: sillon/tests
+        env: { SORTIE: '${{ runner.temp }}/captures', PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+        run: npm ci && npm test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: sillon-page, path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
