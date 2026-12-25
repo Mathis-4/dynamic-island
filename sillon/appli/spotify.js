@@ -81,7 +81,7 @@ const plusGrande = l => [...(l || [])].sort((a, b) => (b.width || 0) - (a.width 
 const petite = l => { const t = [...(l || [])].sort((a, b) => (a.width || 9e3) - (b.width || 9e3)); return (t.find(i => i.width >= 100) || t[0])?.url || ''; };
 export const piste = (t, alb) => t && {
   uri: t.uri, nom: t.name || '', duree: t.duration_ms || 0, jouable: t.is_playable !== false && !t.is_local,
-  artistes: t.artists ? t.artists.map(a => a.name).join(', ') : t.show?.name || '',
+  artistes: t.artists ? t.artists.map(a => a.name).join(', ') : t.show?.name || '', qui: (t.artists || []).map(a => ({ id: a.id, uri: a.uri, name: a.name })),
   album: (t.album || t.show || alb)?.name || '', albumTotal: (t.album || alb)?.total_tracks || 0, albumUri: (t.album || alb)?.uri || '',
   img: plusGrande((t.album || alb)?.images || t.images || t.show?.images), vig: petite((t.album || alb)?.images || t.images || t.show?.images)
 };
@@ -94,7 +94,8 @@ const imgSolo = l => {
 const pisteSolo = e => {
   if (!e?.uri) return null;
   const d = e.decorations || {}, p = d.parent?.entity, [img, vig] = imgSolo(d.visual_identity?.cover || p?.decorations?.visual_identity?.cover);
-  return { uri: e.uri, nom: d.identity?.name || '', duree: d.playback?.duration_ms || 0, jouable: true, artistes: (d.creators || []).map(c => c.entity?.decorations?.identity?.name).filter(Boolean).join(', ') || p?.decorations?.identity?.name || '', album: p?.decorations?.identity?.name || '', albumUri: p?.entity_type === 'album' ? p.uri : '', img, vig };
+  return { uri: e.uri, nom: d.identity?.name || '', duree: d.playback?.duration_ms || 0, jouable: true, artistes: (d.creators || []).map(c => c.entity?.decorations?.identity?.name).filter(Boolean).join(', ') || p?.decorations?.identity?.name || '', album: p?.decorations?.identity?.name || '', albumUri: p?.entity_type === 'album' ? p.uri : '', img, vig,
+    qui: (d.creators || []).map(c => ({ uri: c.entity?.uri, id: /^spotify:artist:(\w+)$/.exec(c.entity?.uri)?.[1], name: c.entity?.decorations?.identity?.name })) };
 };
 
 /* ---------- Lecture : Soloist quand il joue, sinon l'appareil en cours ---------- */
@@ -104,6 +105,16 @@ export const surChangement = (f, g, h) => { avertir = f; dire = g; perdu = h; };
 export const position = () => Math.min(E.piste?.duree || 0, E.pos + (E.joue ? performance.now() - E.t : 0));
 const caler = (ms, joue = E.joue) => { E.pos = Math.max(0, ms); E.t = performance.now(); E.joue = joue; };
 
+// Soloist annonce souvent un titre avec la durée d'un autre (vu le 25/12/2026) : l'avancement et les paroles étaient faux.
+// La bonne vient donc de la fiche du titre, demandée une seule fois.
+const fiches = new Map();
+function poserPiste(item) {
+  const p = pisteSolo(item); if (!p) return;
+  E.piste = p; const id = /^spotify:track:(\w+)$/.exec(p.uri)?.[1], f = fiches.get(p.uri); if (!id) return;
+  if (f && f !== 'attend') return void Object.assign(p, f);
+  p.attend = true; if (f) return; if (fiches.size > 500) fiches.clear(); fiches.set(p.uri, 'attend');
+  api('GET', '/tracks/' + id).then(t => { fiches.set(p.uri, { duree: t.duration_ms, qui: piste(t).qui }); }, () => { fiches.delete(p.uri); }).then(() => { if (E.piste?.uri === p.uri) { Object.assign(E.piste, fiches.get(p.uri), { attend: false }); avertir(); } });
+}
 let ws, minuteur;
 const envoi = (command, x) => { if (ws?.readyState !== 1) throw new Souci('Le lecteur de ce PC ne répond pas.'); ws.send(JSON.stringify({ type: 'command', command, ...x })); };
 function ouvrirSolo(port) {
@@ -127,8 +138,8 @@ function recu(d) {
   const pos = p => { if (p) { const v = p.speed ?? 0; caler(p.position_ms + (v ? Math.max(0, Date.now() - p.timestamp_ms) * v : 0), v > 0 || E.joue); } };
   const options = o => { if (o) { E.alea = !!o.shuffle; E.rep = o.repeat || 'off'; } };
   switch (d.type) {
-    case 'playback_state': E.piste = pisteSolo(d.item) || E.piste; E.ctx = d.context?.uri || ''; pos(d.position); caler(E.pos, d.status === 'playing'); if (d.volume != null) E.vol = Math.round(d.volume); options(d.options); break;
-    case 'track_changed': E.piste = pisteSolo(d.item) || E.piste; if (d.position) pos(d.position); else caler(0); break;
+    case 'playback_state': poserPiste(d.item); E.ctx = d.context?.uri || ''; pos(d.position); caler(E.pos, d.status === 'playing'); if (d.volume != null) E.vol = Math.round(d.volume); options(d.options); break;
+    case 'track_changed': poserPiste(d.item); if (d.position) pos(d.position); else caler(0); break;
     case 'context_changed': E.ctx = d.context?.uri || ''; break;
     case 'playback_changed': caler(position(), d.status === 'playing'); break;
     case 'position_sync': pos(d.position); break;

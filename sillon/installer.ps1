@@ -6,6 +6,8 @@ $b = "https://raw.githubusercontent.com/$dep/$sha/"
 $base = Join-Path $env:LOCALAPPDATA 'Sillon'; $app = Join-Path $base 'app'; $tmp = Join-Path $base 'app.installation'
 New-Item -ItemType Directory -Force $base | Out-Null
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*\Sillon\app\sillon\sillon.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; Wait-Process -Id $_.ProcessId -Timeout 5 -ErrorAction SilentlyContinue }
+# Son lecteur aussi (reconnu à son chemin exact) : resté seul, il garderait l'adresse de Sillon.
+Get-Process soloist -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$base\soloist\soloist.exe" } | Stop-Process -Force -ErrorAction SilentlyContinue
 if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
 foreach ($f in ([string](Invoke-RestMethod -UseBasicParsing ($b + 'sillon/fichiers.txt'))) -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }) {
   $d = Join-Path $tmp $f; New-Item -ItemType Directory -Force (Split-Path $d) | Out-Null

@@ -40,7 +40,11 @@
 - Aucun secret ici : connexion PKCE (le Client ID est saisi dans la page), la clé Soloist est tapée dans la fenêtre de Soloist et ne passe jamais par Sillon.
 - Ne pas redistribuer Soloist. Ne pas l'exposer ailleurs que sur 127.0.0.1 : son API n'a pas de mot de passe. L'ordre `/local` exige l'en-tête `X-Sillon` et l'adresse exacte.
 - Quand Soloist joue, aucune demande de lecture au Web : la limite de demandes de l'accès « Personal » n'est pas publiée. Recherche : 10 résultats par type au plus.
+- La durée annoncée par Soloist est souvent celle d'un autre titre : la bonne vient de `/tracks/{id}`, une seule fois par titre (`poserPiste`). Sans elle, avancement faux et aucune parole.
+- Soloist lancé avec sortie redirigée hérite des connexions de Sillon : elles sont marquées « non héritables », et un Soloist resté seul est arrêté avant de prendre l'adresse (sinon « un autre programme utilise son adresse » après une réinstallation, vu le 25/12/2026).
 - Lecteur réduit : vraie fenêtre WPF (`sillon/mini.cs`, C# 5), ouverte tant que la page garde `GET /local/mini` ; une fenêtre d'Edge garderait sa barre d'adresse. Elle se lance en compilant au démarrage ; en cas d'échec, le reste de Sillon marche.
+- Avancement : pas de trait vertical ni de curseur, c'est le bord de la lumière qui le montre ; au survol, une petite bulle donne le temps visé (traits refusés par Mathis le 25/12/2026).
+- Page artiste (1.3, écran `artiste`) : un appel par rayon (`include_groups`), 10 disques à la fois. L'accès « Personal » ne donne plus les titres populaires, les auditeurs ni les artistes similaires : les titres viennent de la recherche `artist:"nom"`.
 - Lumière (`maree.js`) : le hasard est lu dans une image, jamais calculé avec `sin()` (blocs aux bords nets sur la carte Intel Arc de Mathis, vus le 25/12/2026).
 - Couleurs : deux teintes de la pochette (`teinteDeImage`), plafonnées ; les jaunes foncés sont tirés vers l'ambre (Mathis a vu du gris-vert, 25/12/2026). Écran calme : classe `veille`, la mention Spotify reste visible. Le « mode soirée » (enchaîner des playlists à l'heure) a été proposé et non retenu.
 - Pochettes : jamais rognées, floutées ni recouvertes, coins de 4 ou 8 px (règles de Spotify). Tout nom venu de Spotify passe par `esc()`.
