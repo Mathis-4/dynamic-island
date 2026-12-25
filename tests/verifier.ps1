@@ -66,6 +66,11 @@ $faux = {
     $c = $l.GetContext()
     $chemin = $c.Request.Url.AbsolutePath
     if ($c.Request.HttpMethod -eq 'POST') { $recus.Enqueue($chemin); $t = '{"ok":true}' } else { $t = $rep[$chemin] }
+    # 5.1 : faux site de paroles (phrases inventées)
+    $q = [Uri]::UnescapeDataString($c.Request.Url.Query)
+    $lrc = '[00:20.00]Première phrase inventée\n[01:00.00]Phrase en cours, inventée pour l''essai\n[02:00.00]Phrase suivante, inventée aussi\n[03:00.00]'
+    if ($chemin -eq '/api/get' -and $q -like '*track_name=Chanson d''essai&artist_name=Artiste inventé&duration=200*') { $t = '{"duration":200.0,"syncedLyrics":"' + $lrc + '"}' }
+    if ($chemin -eq '/api/search') { $t = '[]'; if ($q -like '*track_name=Autre titre&artist_name=Premier') { $t = '[{"duration":150.0,"syncedLyrics":"[00:01.00]Mauvaise version\n[00:02.00]Non"},{"duration":201.4,"syncedLyrics":"' + $lrc + '"}]' } }
     if (-not $t) { $c.Response.StatusCode = 404; $t = '{}' }
     $b = [Text.Encoding]::UTF8.GetBytes($t); $c.Response.ContentType = 'application/json; charset=utf-8'
     $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
@@ -75,6 +80,7 @@ $Here = Join-Path $env:TEMP 'pilule-test'; New-Item -ItemType Directory -Force -
 $LogPath = Join-Path $Here 'island.log'; $SkipPath = Join-Path $Here 'skip.txt'
 Set-Content -Path $LogPath -Value 'test' -Encoding UTF8
 . ([scriptblock]::Create((Code '$sync')))
+$sync.parolesUrl = "http://localhost:$port"
 . ([scriptblock]::Create((Code '$noxScript')))
 $demarrer = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Start-Worker' }, $true) | Select-Object -First 1
 . ([scriptblock]::Create($demarrer.Extent.Text))
@@ -156,6 +162,25 @@ Appeler 'ShowToast' @([string][char]0xE767, '', '40', [Windows.Media.Colors]::Wh
 Attendre 1500
 Appeler 'SetExpanded' @($true); Attendre 1300; Capturer '06-musique-maintenant'
 Appeler 'ShowPage' @('PgMusic', 0); Attendre 1300; Capturer '07-musique-page'
+Verifier 'chanson sans paroles : la pilule reste comme avant' ($win.FindName('EPar').Visibility -eq 'Collapsed' -and $win.FindName('CTitleBox').Visibility -eq 'Visible')
+Appeler 'SetExpanded' @($false)
+# 5.1 : paroles (inventées) : phrase en cours et suivante, dans le galet puis dans la page Musique
+function Chanson($cle, $titre, $artiste, $pos) {
+  $sync.timeline = @{ pos = [double]$pos; end = 200.0; at = [DateTime]::Now }
+  $sync.media = @{ key = $cle; title = $titre; artist = $artiste; app = 'Spotify'; art = $art; color = [Island.Fx]::Dominant($art, [Windows.Media.Colors]::White) }
+}
+function Lignes($p) { return $win.FindName($p + '1').Text + ' / ' + $win.FindName($p + '2').Text }
+$attendu = "Phrase en cours, inventée pour l'essai / Phrase suivante, inventée aussi"
+Chanson 'essai2' "Chanson d'essai" 'Artiste inventé' 61
+Attendre 6000; Capturer '10-paroles'
+Verifier 'paroles dans le galet' ($win.FindName('CParBox').Visibility -eq 'Visible' -and (Lignes 'CPar') -eq $attendu) (Lignes 'CPar')
+$gauche = $win.FindName('Shape').Data.Bounds.Left; $droite = [Windows.Controls.Canvas]::GetLeft($g2) + $g2.Width
+Verifier 'paroles : ensemble centré et dans la fenêtre' ([Math]::Abs($gauche + $droite - 600) -lt 2 -and $gauche -gt 8) "$gauche à $droite"
+Appeler 'SetExpanded' @($true); Appeler 'ShowPage' @('PgMusic', 0); Attendre 1500; Capturer '11-paroles-page'
+Verifier 'paroles dans la page Musique' ($win.FindName('EPar').Visibility -eq 'Visible' -and (Lignes 'EPar') -eq $attendu) (Lignes 'EPar')
+Chanson 'essai3' 'Autre titre - Remastered 2011' 'Premier, Second' 1
+Attendre 4000
+Verifier 'paroles : second essai, et titre pendant l''introduction' ((Lignes 'EPar') -eq 'Autre titre - Remastered 2011 · Premier, Second / Première phrase inventée') (Lignes 'EPar')
 Appeler 'SetExpanded' @($false); $sync.playing = $false; Attendre 900
 Appeler 'ShowPeek' @($null, [string][char]0xE787, '#FFFFFF', '#33FFFFFF', 'Agenda', 'Exemple de rendez-vous', 'dans 15 min', 3000, $false); Appeler 'Refresh' @(); Attendre 1100; Capturer '08-agenda'
 Appeler 'ShowPeek' @($null, '', '#FFFFFF', 'nox', 'Nox · feu vert', 'Envoyer ce message d''exemple ?', $null, 3000, $true); Appeler 'Refresh' @(); Attendre 1100; Capturer '09-accord'
