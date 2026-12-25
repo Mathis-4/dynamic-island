@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -47,6 +48,8 @@ public static class SillonMini {
   }
   public static bool Capturer(string fichier) { Fenetre f = active; return f != null && f.Capturer(fichier); }
 
+  public static bool CapturerMenu(string fichier) { Fenetre f = active; return f != null && f.CapturerMenu(fichier); }
+
   class Fenetre {
     public readonly BlockingCollection<string> Ordres = new BlockingCollection<string>();
     readonly Dispatcher fil = Dispatcher.CurrentDispatcher;
@@ -54,6 +57,7 @@ public static class SillonMini {
     readonly Image pochette = new Image(); readonly TextBlock titre = new TextBlock(), artiste = new TextBlock(), temps = new TextBlock();
     readonly System.Windows.Shapes.Path vague = new System.Windows.Shapes.Path(), crete = new System.Windows.Shapes.Path(), icone = new System.Windows.Shapes.Path(), coeur = new System.Windows.Shapes.Path();
     readonly RectangleGeometry passe = new RectangleGeometry(new Rect(0, 0, 0, H)); readonly System.Windows.Shapes.Rectangle ligne = new System.Windows.Shapes.Rectangle();
+    readonly Popup menu = new Popup(); readonly StackPanel choix = new StackPanel(); readonly Border panneau = new Border(); TextBlock choixAime; bool plein;
     string image = ""; double pos, duree; bool joue; DateTime depuis = DateTime.UtcNow;
 
     public Fenetre(Dictionary<string, string> d) {
@@ -86,8 +90,14 @@ public static class SillonMini {
         if (Math.Abs(w.Left - g) + Math.Abs(w.Top - h) > 1) { Retenir(); return; }
         if (duree > 0 && x > 108) { pos = Math.Max(0, Math.Min(.995, x / L)) * duree; depuis = DateTime.UtcNow; Avancer(); Ordres.Add("va:" + (long)pos); }
       };
+      // Clic droit : les mêmes choix que dans la grande fenêtre.
+      choix.Children.Add(Choix("aime", "Ajouter aux titres aimés", false)); choixAime = (TextBlock)((Border)choix.Children[0]).Child;
+      choix.Children.Add(Choix("mix", "Mix de ce titre", false)); choix.Children.Add(Choix("liste", "Ajouter à une playlist", true)); choix.Children.Add(Choix("album", "Voir l’album", true)); choix.Children.Add(Choix("artiste", "Voir l’artiste", true));
+      panneau.CornerRadius = new CornerRadius(14); panneau.Padding = new Thickness(6); panneau.Width = 230; panneau.Child = choix; panneau.BorderThickness = new Thickness(1); panneau.BorderBrush = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
+      menu.Child = panneau; menu.AllowsTransparency = true; menu.StaysOpen = false; menu.Placement = PlacementMode.MousePoint; menu.PlacementTarget = fond;
+      fond.MouseRightButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; if (plein) menu.IsOpen = true; };
       DispatcherTimer t = new DispatcherTimer(); t.Interval = TimeSpan.FromMilliseconds(250); t.Tick += delegate { Avancer(); }; t.Start();
-      w.Closed += delegate { t.Stop(); fil.BeginInvokeShutdown(DispatcherPriority.Background); };
+      w.Closed += delegate { menu.IsOpen = false; t.Stop(); fil.BeginInvokeShutdown(DispatcherPriority.Background); };
       Appliquer(d); Placer();
     }
     public void Ouvrir(ManualResetEvent pret) { w.Show(); pret.Set(); Dispatcher.Run(); }
@@ -107,6 +117,14 @@ public static class SillonMini {
       return b;
     }
 
+    Border Choix(string ordre, string nom, bool grand) {
+      TextBlock x = new TextBlock(); x.Text = nom; x.FontSize = 14; x.FontFamily = w.FontFamily; x.Foreground = Brushes.White; x.VerticalAlignment = VerticalAlignment.Center;
+      Border b = new Border(); b.Height = 38; b.Padding = new Thickness(12, 0, 12, 0); b.CornerRadius = new CornerRadius(9); b.Background = Brushes.Transparent; b.Cursor = Cursors.Hand; b.Child = x;
+      b.MouseEnter += delegate { b.Background = new SolidColorBrush(Color.FromArgb(44, 255, 255, 255)); }; b.MouseLeave += delegate { b.Background = Brushes.Transparent; };
+      b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; menu.IsOpen = false; if (grand) Agrandir(); Ordres.Add(ordre); };
+      return b;
+    }
+
     static string Champ(Dictionary<string, string> d, string k) { string v; return d.TryGetValue(k, out v) ? v : ""; }
     static double Nombre(Dictionary<string, string> d, string k) { double v; return double.TryParse(Champ(d, k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : 0; }
     static Color Teinte(Dictionary<string, string> d, string k, Color sinon) { string v = Champ(d, k); return Regex.IsMatch(v, "^[0-9a-f]{6}$") ? Color.FromRgb(Convert.ToByte(v.Substring(0, 2), 16), Convert.ToByte(v.Substring(2, 2), 16), Convert.ToByte(v.Substring(4, 2), 16)) : sinon; }
@@ -114,6 +132,7 @@ public static class SillonMini {
       titre.Text = Champ(d, "titre") != "" ? Champ(d, "titre") : "Rien en lecture"; artiste.Text = Champ(d, "artistes") != "" ? Champ(d, "artistes") : "Choisis un titre dans Sillon";
       pos = Nombre(d, "pos"); duree = Nombre(d, "duree"); joue = Champ(d, "joue") == "1"; depuis = DateTime.UtcNow;
       Color nuit = Teinte(d, "nuit", Color.FromRgb(27, 32, 48)), a = Teinte(d, "a", Color.FromRgb(120, 136, 210)), b = Teinte(d, "b", Color.FromRgb(120, 96, 160)), clair = Teinte(d, "clair", Colors.White);
+      plein = Champ(d, "titre") != ""; if (!plein) menu.IsOpen = false; choixAime.Text = Champ(d, "aime") == "1" ? "Retirer des titres aimés" : "Ajouter aux titres aimés"; panneau.Background = new SolidColorBrush(nuit);
       fond.Background = new SolidColorBrush(nuit); vague.Fill = new LinearGradientBrush(a, b, 20); crete.Stroke = new SolidColorBrush(clair);
       icone.Data = Geometry.Parse(joue ? Pause : Lire1); icone.Fill = Brushes.White; icone.Stretch = Stretch.Uniform; coeur.Fill = Champ(d, "aime") == "1" ? Brushes.White : null;
       string u = Champ(d, "img"); if (u != image) { image = u; pochette.Source = Pochette(u); }
@@ -143,6 +162,12 @@ public static class SillonMini {
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     static void Agrandir() { IntPtr h = FindWindow("Chrome_WidgetWin_1", "Sillon"); if (h == IntPtr.Zero) return; if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }
 
+    public bool CapturerMenu(string fichier) {
+      return (bool)fil.Invoke(new Func<bool>(delegate {
+        menu.IsOpen = true; panneau.UpdateLayout(); bool ouvert = menu.IsOpen && panneau.ActualHeight > 150; RenderTargetBitmap r = new RenderTargetBitmap((int)panneau.ActualWidth * 2, (int)panneau.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32); r.Render(panneau); menu.IsOpen = false;
+        PngBitmapEncoder e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(r)); using (FileStream f = File.Create(fichier)) e.Save(f); return ouvert;
+      }));
+    }
     public bool Capturer(string fichier) {
       return (bool)fil.Invoke(new Func<bool>(delegate { RenderTargetBitmap r = new RenderTargetBitmap((int)L * 2, (int)H * 2, 192, 192, PixelFormats.Pbgra32); r.Render(fond); PngBitmapEncoder e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(r)); using (FileStream f = File.Create(fichier)) e.Save(f); return w.IsVisible && w.Topmost; }));
     }
