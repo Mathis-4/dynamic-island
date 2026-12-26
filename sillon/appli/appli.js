@@ -503,11 +503,13 @@ function ecouter(d) {
   });
 }
 // Au doigt, l'appui long remplace le clic droit. Le clic qui suit le relâchement est ignoré.
-let long = 0, longX = 0, longY = 0, longue = false;
+// Deux images d'attente avant d'ouvrir : si l'appareil rame, le mouvement du doigt a le temps d'arriver et d'annuler.
+let long = 0, longX = 0, longY = 0, longue = false, appui = 0;
+const finAppui = () => { appui++; clearTimeout(long); };
 if (TAB) {
-  addEventListener('pointerdown', e => { longue = false; clearTimeout(long); if (!e.isPrimary || aTirer(e) || e.target.closest('.menu,.fond,input')) return; longX = e.clientX; longY = e.clientY; const t = e.target; long = setTimeout(() => { if (!t.isConnected || S.menu) return; const x = vise(t); if (!x) return; longue = true; menuSur(x, longX, longY); }, 480); });
-  addEventListener('pointermove', e => { if (Math.abs(e.clientX - longX) + Math.abs(e.clientY - longY) > 12) clearTimeout(long); });
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => clearTimeout(long));
+  addEventListener('pointerdown', e => { longue = false; finAppui(); if (!e.isPrimary || aTirer(e) || e.target.closest('.menu,.fond,input')) return; longX = e.clientX; longY = e.clientY; const t = e.target, n = ++appui; long = setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (n !== appui || !t.isConnected || S.menu) return; const x = vise(t); if (!x) return; longue = true; menuSur(x, longX, longY); })), 480); });
+  addEventListener('pointermove', e => { if (Math.abs(e.clientX - longX) + Math.abs(e.clientY - longY) > 12) finAppui(); });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, finAppui);
   addEventListener('click', e => { if (longue) { longue = false; e.stopPropagation(); e.preventDefault(); } }, true);
   // Bouton retour : ferme ce qui est ouvert, puis revient à Écoute, puis laisse l'appli en fond.
   window.retourAppareil = () => { if (S.menu) act.clore(); else if (S.pop || S.nuit || S.tiroir) { S.pop = S.nuit = S.tiroir = false; maj(); } else if (S.v !== 'ecoute' && sp.connecte()) act.v('ecoute'); else return false; return true; };
