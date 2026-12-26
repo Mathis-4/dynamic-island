@@ -7,7 +7,7 @@ ici="$(cd "$(dirname "$0")" && pwd)"; sortie="$(realpath -m "$1")"; t="$(mktemp 
 plate=/usr/lib/android-sdk/platforms/android-23/android.jar
 v="$(tr -d '\r\n ' < "$ici/../version.txt")"; IFS=. read -r a b c <<< "$v"; code=$((a * 10000 + b * 100 + c))
 mkdir -p "$t/assets/appli/polices" "$t/res" "$t/gen" "$t/classes"
-cp "$ici"/../appli/*.{html,css,js,svg} "$t/assets/appli/"; cp "$ici"/../../fonts/{MonaSans.woff2,AlbertSans-Regular.ttf,AlbertSans-SemiBold.ttf,AlbertSansFin-Light.ttf,AlbertSansTitre-Medium.ttf,OFL-AlbertSans.txt,OFL-MonaSans.txt} "$t/assets/appli/polices/"
+cp "$ici"/../appli/*.{html,css,js,svg} "$ici"/page/* "$t/assets/appli/"; cp "$ici"/../../fonts/{MonaSans.woff2,AlbertSans-Regular.ttf,AlbertSans-SemiBold.ttf,AlbertSansFin-Light.ttf,AlbertSansTitre-Medium.ttf,OFL-AlbertSans.txt,OFL-MonaSans.txt} "$t/assets/appli/polices/"
 cp -r "$ici/res/." "$t/res/"; echo "<resources><string name=\"version\">$v</string></resources>" > "$t/res/values/version.xml"
 aapt2 compile --dir "$t/res" -o "$t/res.zip"
 aapt2 link -o "$t/base.apk" -I "$plate" --manifest "$ici/AndroidManifest.xml" --version-name "$v" --version-code "$code" -A "$t/assets" --java "$t/gen" "$t/res.zip"
