@@ -3,9 +3,14 @@ import { maree, okl } from './maree.js';
 import { parolesDe, rangDe } from './paroles.js';
 import { TR, preparer, recomposer, chercherSouvenirs } from './trouvailles.js';
 import * as nuit from './minuterie.js';
+import { teinteDeImage, fondDe } from './couleurs.js';
+import { attendreLien, adresseLue } from './lien.js';
 const E = sp.E, $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+// Dans l'appli Android (tablette) : pas de lecteur sur place, Sillon commande celui qu'on choisit.
+const TAB = !!window.Appareil; if (TAB) { document.documentElement.classList.add('tactile'); document.querySelector('meta[name=viewport]').content = 'width=1280'; }
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
+const ICI = TAB ? 'Le PC (Sillon)' : 'Ce PC';
 const mn = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
 const S = { v: 'ecoute', tab: 'file', g: 'tout', col: null, q: '', qt: 'track', pop: false, res: null, tiroir: false, mis: new Set(), maiaApres: '', pile: null, menu: null, nuit: false };
 const aimes = new Map();
@@ -89,11 +94,11 @@ const faceDe = p => { if (!p?.albumUri) return null; const c = cols.get(p.albumU
 const souvenirDe = p => { const l = (TR.souvenirs || []).filter(x => x.uri !== p?.uri); return l.length ? l[Math.floor(new Date().getMinutes() / 10) % l.length] : null; };
 const heure = d => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
 const morceaux = {
-  haut: () => { const p = E.piste; if (!p) return `${cov('', 'cov')}<div class="id"><h1 id="gt">Rien en lecture</h1><p class="qui">Lance Maia, ou choisis un titre dans la Bibliothèque.</p><div class="gestes"><button class="b pr" data-a="maia">${ic('lire')}Lancer Maia</button><button class="b" data-a="tiroir">${ic('file')}Écoutés récemment</button></div></div>`;
+  haut: () => { const p = E.piste; if (!p) return `${cov('', 'cov')}<div class="id"><h1 id="gt">Rien en lecture</h1><p class="qui">${TAB ? 'Choisis un titre dans la Bibliothèque.' : 'Lance Maia, ou choisis un titre dans la Bibliothèque.'}</p><div class="gestes">${TAB ? `<button class="b pr" data-a="v" data-v="biblio">${ic('biblio')}Bibliothèque</button>` : `<button class="b pr" data-a="maia">${ic('lire')}Lancer Maia</button>`}<button class="b" data-a="tiroir">${ic('file')}Écoutés récemment</button></div></div>`;
     return `${p.img ? `<img class="cov" src="${esc(p.img)}" alt="Pochette de ${esc(p.album)}">` : cov('', 'cov')}<div class="id"><h1 id="gt" title="${esc(p.nom)}">${esc(p.nom)}</h1><p class="qui" title="${esc(p.artistes)}">${maia() ? 'Choisi par DJ Maia : ' : ''}${noms(p.qui, p.artistes)}</p>${p.album && p.album !== p.nom && p.album !== p.artistes ? `<p class="qui alb" title="${esc(p.album)}">Album : ${p.albumUri ? `<button data-a="album">${esc(p.album)}</button>` : esc(p.album)}</p>` : ''}<div class="gestes">${coeur(p.uri)}${sansParoles ? `<button class="b" data-a="ouvrir" title="Pas de paroles calées pour ce titre : l’ouvrir dans Spotify">${ic('paroles')}Paroles dans Spotify</button>` : `<button class="b" data-a="paroles" aria-pressed="${avecParoles}">${ic('paroles')}Paroles</button>`}<button class="b" data-a="tiroir" aria-pressed="${S.tiroir}">${ic('file')}File d’attente</button></div></div>`; },
   suites: () => { const p = E.piste, f = faceDe(p), so = souvenirDe(p), c = p?.albumUri && cols.get(p.albumUri);
     return tuile('tiroir', E.file[0], 'File d’attente', p ? 'Rien ensuite' : 'Rien pour l’instant') + tuile('glisser', f, 'Face cachée', !p ? 'Rien en lecture' : !c?.fini ? 'Je regarde le disque…' : 'Rien d’autre ici', f && S.mis.has(f.uri), 'face') + tuile('glisser', so, 'Retrouvailles', TR.souvenirs ? 'Pas encore de souvenirs' : 'Je cherche…', so && S.mis.has(so.uri), 'souvenir')
-      + `<button class="su" data-a="maiaApres" aria-pressed="${!!S.maiaApres}" ${maia() ? 'disabled' : ''}><span class="goutte"><i></i></span><span><small>${maia() ? 'Aux commandes' : 'Passer la main'}</small><b>DJ Maia</b></span></button>`; },
+      + (TAB ? '' : `<button class="su" data-a="maiaApres" aria-pressed="${!!S.maiaApres}" ${maia() ? 'disabled' : ''}><span class="goutte"><i></i></span><span><small>${maia() ? 'Aux commandes' : 'Passer la main'}</small><b>DJ Maia</b></span></button>`); },
   mhaut: () => `<h1>DJ Maia</h1><p class="dit">${maia() ? 'Maia choisit et enchaîne. Laisse tourner, ou passe au titre suivant.' : E.soloLogue ? 'Le DJ de Spotify, avec sa voix et ses choix pour toi.' : 'Le DJ de Spotify, avec sa voix. Il lui faut le lecteur de ce PC, à installer une fois dans les réglages.'}</p>`,
   mchoix: () => { const l = choixMaia(); return l.length ? `<h2>Ses derniers choix</h2>${rangs('maia', l)}` : ''; },
   mbas: () => { const p = E.piste; return maia() ? `<div class="mt">${cov(p?.img, 'cov')}<div><h2 title="${esc(p?.nom)}">${esc(p?.nom || 'Maia arrive…')}</h2><p class="doux qui">${noms(p?.qui, p?.artistes)}</p></div></div><div class="mg">${p ? coeur(p.uri) : ''}${bt('lec', E.joue ? 'pause' : 'lire', E.joue ? 'Pause' : 'Lecture', 'pl')}<button class="b" data-a="av">${ic('avant')}Titre suivant</button><button class="b" data-a="parler">${ic('tel')}Changer d’ambiance</button></div>` : `<div>${E.soloLogue ? `<button class="b pr gros" data-a="maia">${ic('lire')}Lancer Maia</button>` : `<button class="b pr gros" data-a="v" data-v="regl">${ic('regl')}Installer le lecteur</button>`}</div>`; },
@@ -109,7 +114,7 @@ const morceaux = {
   },
   tiroir: () => S.tiroir && S.v === 'ecoute' ? `<aside class="tiroir" aria-label="File d’attente"><div class="tl"><div class="seg">${[['file', 'À suivre'], ['album', 'L’album'], ['recents', 'Récents']].map(([k, n]) => `<button data-a="tab" data-v="${k}" aria-pressed="${ongletVu() === k}">${n}</button>`).join('')}</div>${bt('tiroir', 'ferme', 'Fermer')}</div><div class="liste">${suiteDe()}</div></aside>` : '',
   btns: () => { const r = { off: 'Répéter', context: 'Répéter la liste', track: 'Répéter ce titre' }[E.rep]; return bt('alea', 'alea', 'Lecture aléatoire', 'rond', `aria-pressed="${E.alea}"`) + jeu('rond') + `<button class="rond" data-a="rep" aria-label="${r}" title="${r}" aria-pressed="${E.rep !== 'off'}">${ic('rep')}${E.rep === 'track' ? '<em>1</em>' : ''}</button>`; },
-  app: () => { const n = E.app ? E.app.local ? 'Ce PC' : E.app.nom : 'Où écouter'; return `<button class="app" data-a="pop" title="Où écouter">${ic(icApp(E.app))}<span>${esc(n)}</span></button>`; },
+  app: () => { const n = E.app ? E.app.local ? ICI : E.app.nom : 'Où écouter'; return `<button class="app" data-a="pop" title="Où écouter">${ic(icApp(E.app))}<span>${esc(n)}</span></button>`; },
   filtres: () => [['tout', 'Tout'], ['pl', 'Playlists'], ['al', 'Albums']].map(([k, n]) => `<button data-a="g" data-v="${k}" aria-pressed="${S.g === k}">${n}</button>`).join(''),
   cols: () => { const l = [...(S.g !== 'al' ? [...speciales, ...(B.listes || [])] : []), ...(S.g !== 'pl' ? B.albums || [] : [])]; return l.map(c => `<button class="col" data-a="col" data-v="${esc(c.id)}" aria-current="${c === S.col}">${vigCol(c)}<span><b>${esc(c.nom)}</b><small>${esc(c.genre === 'al' ? 'Album · ' + c.sous : c.total != null ? c.total + (c.total > 1 ? ' titres' : ' titre') : c.sous || 'Playlist')}</small></span></button>`).join('') + (B.listes && B.albums ? '' : B.enCours ? '<p class="attente">Chargement…</p>' : ''); },
   tete: () => { const c = S.col; if (!c) return ''; const im = c.img || c.l?.find(p => p?.img)?.img; return `<div class="tete">${cov(im, 'cov')}<div><h2 title="${esc(c.nom)}">${esc(c.nom)}</h2><p>${[c.genre === 'al' ? noms(c.album.artists, c.sous) : esc(c.sous), c.genre === 'al' && (c.album.release_date || '').slice(0, 4), c.total != null && c.total + (c.total > 1 ? ' titres' : ' titre')].filter(Boolean).join(' · ')}</p><div class="bs"><button class="b pr" data-a="lireCol">${ic('lire')}Lire</button><button class="b" data-a="melCol">${ic('alea')}Mélanger</button>${c.genre === 'al' ? `<button class="b" data-a="albumFile" data-v="${esc(c.id)}">${ic('plus')}Ajouter à la file</button>` : ''}</div></div></div>`; },
@@ -122,7 +127,7 @@ const morceaux = {
   bou: () => { const p = E.piste; return p ? `${cov(p.vig, 'vig')}<span><b title="${esc(p.nom)}">${esc(p.nom)}</b><small>${esc(p.artistes)}</small></span>` : `${cov('', 'vig')}<span><b>Rien en lecture</b><small>Choisis un titre</small></span>`; },
   bbt: () => jeu('rond'),
   regl: () => reglages(),
-  pop: () => S.pop ? `<div class="pop" role="group" aria-label="Où écouter"><h3>Où écouter</h3>${S.pop === true ? '<p>Recherche des appareils…</p>' : S.pop.map(a => `<button data-a="app" data-v="${esc(a.id)}" aria-pressed="${E.app ? E.app.local ? a.local : a.nom === E.app.nom : a.actif}">${ic(icApp(a))}${esc(a.local ? 'Ce PC' : a.nom)}</button>`).join('') || '<p>Aucun appareil trouvé. Ouvre Spotify quelque part, ou installe le lecteur de ce PC.</p>'}<button data-a="v" data-v="regl">${ic('regl')}Réglages</button></div>` : '',
+  pop: () => S.pop ? `<div class="pop" role="group" aria-label="Où écouter"><h3>Où écouter</h3>${S.pop === true ? '<p>Recherche des appareils…</p>' : S.pop.map(a => `<button data-a="app" data-v="${esc(a.id)}" aria-pressed="${E.app ? E.app.local ? a.local : a.nom === E.app.nom : a.actif}">${ic(icApp(a))}${esc(a.local ? ICI : a.nom)}</button>`).join('') || '<p>Aucun appareil trouvé. Ouvre Spotify quelque part' + (TAB ? '' : ', ou installe le lecteur de ce PC') + '.</p>'}<button data-a="v" data-v="regl">${ic('regl')}Réglages</button></div>` : '',
   lune: () => nuit.active() ? `<button class="app" data-a="nuit" title="Minuterie de sommeil" aria-pressed="true">${ic('lune')}<span>${nuit.texte()}</span></button>` : bt('nuit', 'lune', 'Minuterie de sommeil'),
   nuit: () => S.nuit ? `<div class="pop" role="group" aria-label="Minuterie de sommeil"><h3>Arrêter la musique</h3>${[[15, 'Dans 15 min'], [30, 'Dans 30 min'], [45, 'Dans 45 min'], [60, 'Dans 1 h'], [0, 'À la fin du titre']].map(([m, t]) => `<button data-a="dormir" data-v="${m}">${ic('lune')}${t}</button>`).join('')}${nuit.active() ? `<button data-a="dormir" data-v="non">${ic('ferme')}Annuler la minuterie</button>` : '<p>Le son baisse doucement avant l’arrêt.</p>'}</div>` : '',
   menu: () => S.menu ? `<div class="fond" data-a="clore"></div><div class="menu" role="group" aria-label="Actions">${contenuMenu(S.menu)}</div>` : ''
@@ -139,7 +144,7 @@ function contenuMenu({ p, c, etape }) {
   }
   if (etape === 'neuf') return `<h3>Nouvelle playlist</h3><label class="champ"><input id="npl" type="text" maxlength="100" placeholder="Son nom" autocomplete="off" aria-label="Nom de la playlist"></label>${ligne('creer', 'dossier', 'Créer et y ranger le titre')}`;
   if (etape === 'liste') return `<h3>Ajouter à une playlist</h3>${sp.peutRanger() ? `${ligne('mNeuf', 'dossier', 'Nouvelle playlist')}<div class="defile">${miennes().map(x => `<button data-a="ranger" data-v="${esc(x.id)}">${vigCol(x)}<span>${esc(x.nom)}</span></button>`).join('')}</div>${B.listes && moi ? '' : `<p>${esc(S.menu.erreur || 'Chargement…')}</p>`}` : `<p>Spotify demande ton accord pour que Sillon modifie tes playlists. C’est à faire une seule fois.</p>${ligne('accord', 'ouvrir', 'Donner mon accord')}`}`;
-  return `<h3>${esc(p.nom)}</h3>${p.jouable ? ligne('mFile', 'plus', 'Ajouter à la file') + ligne('mMix', 'mix', 'Mix de ce titre') : ''}${ligne('mListe', 'dossier', 'Ajouter à une playlist')}${ligne('mAime', 'aime', aimes.get(p.uri) ? 'Retirer des titres aimés' : 'Ajouter aux titres aimés')}${p.albumUri ? ligne('mAlbum', 'biblio', 'Voir l’album') : ''}${versArtistes(p.qui)}`;
+  return `<h3>${esc(p.nom)}</h3>${p.jouable ? ligne('mFile', 'plus', 'Ajouter à la file') + (TAB ? '' : ligne('mMix', 'mix', 'Mix de ce titre')) : ''}${ligne('mListe', 'dossier', 'Ajouter à une playlist')}${ligne('mAime', 'aime', aimes.get(p.uri) ? 'Retirer des titres aimés' : 'Ajouter aux titres aimés')}${p.albumUri ? ligne('mAlbum', 'biblio', 'Voir l’album') : ''}${versArtistes(p.qui)}`;
 }
 // Le menu s'ouvre sous la souris, et reste toujours entier dans la fenêtre.
 function placer() { const m = $('.menu'); if (!m) return; m.style.left = Math.max(8, Math.min(S.menu.x, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, Math.min(S.menu.y, innerHeight - m.offsetHeight - 8)) + 'px'; }
@@ -160,6 +165,7 @@ function menuSur(x, X, Y) {
   S.pop = S.nuit = false; S.menu = { ...(x.genre ? { c: x } : { p: x }), x: X, y: Y, de: document.activeElement }; if (!x.genre) savoirAimes([x]); dessiner(); $('.menu button').focus({ preventScroll: true });
 }
 function ouvrirMenu(e) {
+  if (TAB) return void (e.target.closest('input') || e.preventDefault());
   const t = e.target; if (t.closest('.fond,.menu')) { if (!t.closest('input')) e.preventDefault(); if (t.closest('.fond')) act.clore(); return; } if (t.matches('input:not([type=range])')) return;
   e.preventDefault(); menuSur(vise(t), e.clientX, e.clientY);
 }
@@ -205,17 +211,28 @@ async function artistes() { if (artistes.va) return; artistes.va = true; try { B
 const solos = { inconnu: ['', 'Vérification…'], coupe: ['mal', 'Le programme Sillon est arrêté. Relance-le depuis le Bureau.'], absent: ['', 'Pas encore installé'], telecharge: ['', 'Téléchargement depuis Spotify…'], cle: ['', 'Installé, il manque ta clé'], demarre: ['', 'Démarrage…'], marche: ['ok', 'En marche'], expire: ['mal', 'Version expirée, une mise à jour est nécessaire'], erreur: ['mal', 'Le lecteur s’arrête tout seul. Vérifie ta clé.'], echec: ['mal', 'Le téléchargement a échoué'] };
 const lien = (u, t) => `<a href="${u}" target="_blank" rel="noreferrer">${t}</a>`;
 function reglages() {
+  if (TAB) return reglagesTab();
   const ok = sp.connecte(), e = E.local.etat, [cl, tx] = solos[e] || solos.inconnu;
   return `<section class="carte"><h2>1. Relier ton compte</h2><p class="etat ${ok ? 'ok' : ''}">${ok ? 'Compte relié' : 'Pas encore relié'}</p>${ok ? '<p class="doux">Spotify redemande la connexion tous les 180 jours.</p>' : `<ol><li>Ouvre ${lien('https://developer.spotify.com/dashboard', 'le tableau de bord Spotify')} et crée une application nommée Sillon.</li><li>Dans « Redirect URIs », colle <code id="ret">${esc(sp.RETOUR)}</code></li><li>Coche « Web API » et enregistre.</li><li>Copie le « Client ID » ici.</li></ol>`}<label>Client ID<input id="cid" autocomplete="off" spellcheck="false" value="${esc(sp.client())}"></label><div class="bs"><button class="b pr" data-a="relier">${ok ? 'Reconnecter' : 'Relier à Spotify'}</button>${ok ? '' : '<button class="b" data-a="copier">Copier l’adresse</button>'}</div></section>
 <section class="carte"><h2>2. Écouter sur ce PC</h2><p class="etat ${e === 'marche' && !E.soloLogue ? '' : cl}">${e === 'marche' ? E.soloLogue ? 'En marche et relié' : 'En marche, à relier depuis ton téléphone' : tx}</p><p class="doux">C’est le lecteur officiel de Spotify, sans fenêtre. Sans lui, Sillon commande l’appli Spotify déjà ouverte.</p><ol><li>Installe le lecteur (il vient directement de Spotify).</li><li>Crée une clé sur ${lien('https://developer.spotify.com/dashboard/soloist', 'la page Soloist')}, puis colle-la dans la fenêtre noire qui s’ouvre. Elle ne s’affiche pas, c’est normal.</li><li>Sur ton téléphone, même Wi-Fi : ouvre Spotify, touche l’icône des appareils et choisis « Sillon ».</li></ol><div class="bs"><button class="b ${['absent', 'expire', 'echec'].includes(e) ? 'pr' : ''}" data-a="ordre" data-v="installer" ${['telecharge', 'coupe', 'inconnu'].includes(e) ? 'disabled' : ''}>${['absent', 'echec', 'inconnu', 'coupe', 'telecharge'].includes(e) ? 'Installer le lecteur' : 'Mettre à jour'}</button><button class="b ${['cle', 'erreur'].includes(e) ? 'pr' : ''}" data-a="ordre" data-v="cle" ${['absent', 'telecharge', 'coupe', 'inconnu', 'echec'].includes(e) ? 'disabled' : ''}>Saisir la clé</button></div></section>
+<section class="carte large"><h2>Relier la tablette ou la télé</h2><p class="doux">Ouvre l’appli Sillon là-bas, sur le même Wi-Fi que ce PC. Elle affiche une adresse et un code : recopie les deux ici.</p><div class="bs lien"><input id="adr" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="192.168.1.20 1234" aria-label="Adresse et code affichés"><button class="b ${ok ? 'pr' : ''}" data-a="lierAppareil" ${ok ? '' : 'disabled'}>Relier</button></div></section>
 <section class="carte large"><h2>Raccourcis</h2><p>Espace : lecture ou pause · Flèches gauche et droite : reculer ou avancer de 10 s · Molette sur Écoute : volume · 1, 2, 3, 4 : écrans · A : aimer le titre · S : couper le son · C : chercher · M : lecteur réduit · Clic droit sur un titre ou un album : toutes ses options</p><p class="doux">Sillon ${esc(E.local.version || '')}, appli personnelle, non éditée par Spotify.</p></section>`;
+}
+
+// Tablette : le compte se relie depuis le PC, par un code. Rien à taper ici.
+let relais = null;
+async function ouvrirLien() { if (relais) return; relais = { attente: true }; try { relais = await attendreLien(() => location.replace('/'), m => { relais = null; dit(m); ouvrirLien(); }); } catch (e) { relais = { erreur: e.message }; } maj(); }
+function reglagesTab() {
+  const ok = sp.connecte(); if (!ok) ouvrirLien();
+  return `<section class="carte large"><h2>${ok ? 'Compte relié' : 'Relier ton compte'}</h2>${ok ? '<p class="doux">Spotify redemande la connexion tous les 180 jours.</p><div class="bs"><button class="b" data-a="delier">Relier de nouveau</button></div>' : `<p>Sur ton PC, ouvre Sillon, puis Réglages, « Relier la tablette ou la télé », et recopie ceci :</p><p class="code">${esc(relais?.adresse ? relais.adresse + '  ' + relais.code : relais?.erreur || '…')}</p><p class="doux">Le PC et cet appareil doivent être sur le même Wi-Fi.</p>`}</section>
+<section class="carte large"><h2>Où sort le son</h2><p>La tablette commande la musique, elle ne la joue pas. Choisis l’enceinte, la télé ou le PC avec le bouton « Où écouter », en haut à droite.</p><p>Appui long sur un titre ou un album : toutes ses options.</p><p class="doux">Sillon ${esc(window.Appareil.version())}, appli personnelle, non éditée par Spotify.</p></section>`;
 }
 
 /* ---------- Dessin ---------- */
 function vue(f) { f?.(); S.pop = S.nuit = false; S.menu = null; batir(); }
 let bati = '';
 function batir() {
-  $('header').innerHTML = `<div class="marque"><svg viewBox="0 0 26 24" aria-hidden="true"><path fill="currentColor" opacity=".55" d="M0 13c5-3 8 2 12.500.3 1.700-.7 2.600-1 3.500-1V24H0Z"/><path fill="currentColor" d="M16 1h2.500v23H16z"/></svg>Sillon <small class="doux">avec Spotify</small></div><nav aria-label="Écrans">${[['ecoute', 'Écoute'], ['maia', 'DJ Maia'], ['idees', 'Trouvailles'], ['biblio', 'Bibliothèque']].map(([k, t]) => `<button data-a="v" data-v="${k}" aria-current="${S.v === k}">${t}</button>`).join('')}</nav><div class="outils">${bt('v', 'cherche', 'Rechercher (Ctrl K)', 'rond', `data-v="cherche" aria-pressed="${S.v === 'cherche' || S.v === 'artiste'}"`)}${S.v === 'ecoute' ? '' : vol()}<span data-r="app" style="display:contents"></span><span data-r="lune" style="display:contents"></span>${bt('mini', 'mini', 'Lecteur réduit')}${bt('v', 'regl', 'Réglages', 'rond', `data-v="regl" aria-pressed="${S.v === 'regl'}"`)}</div>`;
+  $('header').innerHTML = `<div class="marque"><svg viewBox="0 0 26 24" aria-hidden="true"><path fill="currentColor" opacity=".55" d="M0 13c5-3 8 2 12.500.3 1.700-.7 2.600-1 3.500-1V24H0Z"/><path fill="currentColor" d="M16 1h2.500v23H16z"/></svg>Sillon <small class="doux">avec Spotify</small></div><nav aria-label="Écrans">${[['ecoute', 'Écoute'], ['maia', 'DJ Maia'], ['idees', 'Trouvailles'], ['biblio', 'Bibliothèque']].filter(([k]) => !TAB || k !== 'maia').map(([k, t]) => `<button data-a="v" data-v="${k}" aria-current="${S.v === k}">${t}</button>`).join('')}</nav><div class="outils">${bt('v', 'cherche', 'Rechercher (Ctrl K)', 'rond', `data-v="cherche" aria-pressed="${S.v === 'cherche' || S.v === 'artiste'}"`)}${S.v === 'ecoute' ? '' : vol()}<span data-r="app" style="display:contents"></span><span data-r="lune" style="display:contents"></span>${TAB ? '' : bt('mini', 'mini', 'Lecteur réduit')}${bt('v', 'regl', 'Réglages', 'rond', `data-v="regl" aria-pressed="${S.v === 'regl'}"`)}</div>`;
   const v = $('#vue'), pied = $('.pied'); v.className = 'v-' + S.v; v.innerHTML = squelettes[S.v]();
   if (bati !== S.v) { v.style.animation = 'none'; v.offsetWidth; v.style.animation = ''; bati = S.v; }
   pied.hidden = S.v === 'ecoute' || S.v === 'maia'; pied.innerHTML = pied.hidden ? '' : `${tour()}<button class="ou" data-a="v" data-v="ecoute" title="Ouvrir Écoute" data-r="bou"></button><div class="cmd" data-r="bbt"></div>`;
@@ -231,7 +248,7 @@ function dessiner() {
   document.querySelectorAll('[data-r]').forEach(e => {
     const n = e.dataset.r, h = morceaux[n](); if (vus.get(e) === h) return;
     const f = document.activeElement, dedans = f && e.contains(f), a = dedans && f.dataset.a, v = dedans && f.dataset.v, cid = dedans && f.id === 'cid' ? f.value : null, haut = e.scrollTop, avant = e.dataset.quoi, quoi = n === 'titres' ? S.col?.id : n === 'disques' ? S.ar.id + rayonVu(S.ar) : '', dl = [...e.querySelectorAll('.liste,.barres,.souv')].map(x => x.scrollTop), cle = n === 'tiroir' ? ongletVu() + (ongletVu() === 'file' ? E.piste?.uri : '') : n === 'idees' ? String(TR.n) : ''; const pareil = e.dataset.cle === cle; e.dataset.cle = cle;
-    const saisie = $('#cid', e)?.value; e.innerHTML = h; vus.set(e, h); e.dataset.quoi = quoi; e.scrollTop = avant === quoi ? haut : 0; if (pareil) e.querySelectorAll('.liste,.barres,.souv').forEach((x, i) => { x.scrollTop = dl[i] || 0; });
+    const saisie = $('#cid', e)?.value, adr = $('#adr', e)?.value; e.innerHTML = h; if (adr) $('#adr', e).value = adr; vus.set(e, h); e.dataset.quoi = quoi; e.scrollTop = avant === quoi ? haut : 0; if (pareil) e.querySelectorAll('.liste,.barres,.souv').forEach((x, i) => { x.scrollTop = dl[i] || 0; });
     if (saisie) $('#cid', e).value = saisie;
     if (cid !== null) $('#cid', e)?.focus(); else if (a) [...e.querySelectorAll('[data-a]')].find(x => x.dataset.a === a && x.dataset.v === v)?.focus({ preventScroll: true });
   });
@@ -242,22 +259,7 @@ function dessiner() {
 const voir = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; voir.unobserve(x.target); const c = S.v === 'biblio' ? S.col : S.v === 'artiste' ? rayon(S.ar, rayonVu(S.ar)) : S.tab === 'album' && E.piste?.albumUri ? albumDe(E.piste) : cols.get('recents'); if (c && !c.fini) charger(c); }), { rootMargin: '400px', scrollMargin: '400px' });
 const volumes = () => { document.querySelectorAll('.ec .li').forEach(e => e.style.setProperty('--cr', E.vol / 100 * HAUT)); document.querySelectorAll('.vol').forEach(e => e.style.setProperty('--l', E.vol + '%')); document.querySelectorAll('.vv').forEach(e => { e.textContent = e.closest('.hv') ? E.vol : E.vol + ' %'; }); document.querySelectorAll('.hv').forEach(e => e.style.setProperty('--v', E.vol / 100)); document.querySelectorAll('.plat').forEach(e => e.style.setProperty('--v', S.v === 'ecoute' ? E.vol / 100 * HAUT : 1)); document.querySelectorAll('.vo').forEach(e => { e.value = E.vol; }); };
 
-// Couleurs : les deux teintes les plus présentes de la pochette, adoucies (jamais fluo). Une pochette d'une seule couleur, ou grise, n'en donne qu'une.
-const teintes = new Map();
-const teinteDeImage = u => { if (!teintes.has(u)) { if (teintes.size > 800) teintes.clear(); teintes.set(u, new Promise(ok => {
-  const i = new Image(), non = () => ok([262, .03, 317, .03]); i.crossOrigin = 'anonymous'; i.onerror = non;
-  i.onload = () => { const c = document.createElement('canvas'), n = c.width = c.height = 28, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, n, n); let d; try { d = x.getImageData(0, 0, n, n).data; } catch { return non(); }
-    const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, b = Array.from({ length: 24 }, () => [0, 0, 0, 0]);
-    for (let k = 0; k < d.length; k += 4) { const R = lin(d[k]), G = lin(d[k + 1]), V = lin(d[k + 2]), l = Math.cbrt(.4122214708 * R + .5363325363 * G + .0514459929 * V), m = Math.cbrt(.2119034982 * R + .6806995451 * G + .1073969566 * V), z = Math.cbrt(.0883024619 * R + .2817188376 * G + .6299787005 * V), A = 1.9779984951 * l - 2.428592205 * m + .4505937099 * z, Z = .0259040371 * l + .7827717662 * m - .808675766 * z, C = Math.hypot(A, Z), q = b[Math.floor(((Math.atan2(Z, A) / Math.PI + 1) * 12)) % 24]; q[0] += C * C; q[1] += A * C; q[2] += Z * C; if (C > .035) q[3]++; }
-    // Chaque teinte compte avec ses deux voisines. Une petite tache vive ne colore pas tout : la force dépend aussi de la place prise.
-    const g = b.map((q, k) => [b[(k + 23) % 24], q, b[(k + 1) % 24]].reduce((a, x) => a.map((v, j) => v + x[j]), [0, 0, 0, 0])), fort = k => g[k][0], ecart = (j, k) => Math.min((j - k + 24) % 24, (k - j + 24) % 24), rang = [...g.keys()].sort((j, k) => fort(k) - fort(j));
-    let j = rang[0], k = rang.find(x => ecart(x, j) > 3 && fort(x) > fort(j) * .1 && g[x][3] > n * n * .04) ?? -1; const terne = x => x >= 17 && x <= 20; if (k >= 0 && terne(j) && !terne(k) && fort(k) > fort(j) * .3) [j, k] = [k, j];
-    const ton = ([, u, v]) => { const h = (Math.atan2(v, u) * 180 / Math.PI + 360) % 360; return h > 72 && h < 112 ? 68 : h; }, force = q => Math.max(.008, Math.min(.07, Math.sqrt(Math.hypot(q[1], q[2]) / Math.max(1, q[3])) * Math.min(1, 2.2 * Math.sqrt(q[3]) / n))); // le jaune foncé vire au kaki : on le tire vers l'ambre
-    const h = ton(g[j]), f = force(g[j]); ok(k >= 0 ? [h, f, ton(g[k]), force(g[k])] : [h, f, h > 30 && h < 125 ? h - 30 : h + 40, f]); };
-  i.src = u; })); } return teintes.get(u); };
 let teinteDe = null, H = 262, C = .03, H2 = 317, C2 = .03;
-// Foncés, les orangés virent au marron et les jaunes-verts au kaki : le fond est presque ramené au graphite.
-const fondDe = (h, c) => Math.min(.062, c) * (h > 25 && h < 140 ? .36 : 1);
 // Part de la fenêtre que la lumière remplit à plein volume.
 const HAUT = .86;
 function poser(h, c, h2 = h + 55, c2 = c) { H = h; C = c; H2 = h2; C2 = c2; const a = $('#app'); a.style.setProperty('--h', h.toFixed(1)); a.style.setProperty('--c', fondDe(h, c).toFixed(3)); plats(); reveil = 60; majMini(); }
@@ -458,6 +460,8 @@ const act = {
   app: async id => { S.pop = false; maj(); await sp.transferer(id); },
   paroles: () => { avecParoles = !avecParoles; localStorage.setItem('sillon.paroles', avecParoles ? 'oui' : 'non'); maj(); },
   ouvrir: () => { const [, t, id] = (E.piste?.uri || '').split(':'); window.open('https://open.spotify.com/' + (id ? t + '/' + id : ''), '_blank', 'noreferrer'); },
+  lierAppareil: async () => { const a = adresseLue($('#adr').value); if (!a) throw new sp.Souci('Recopie l’adresse et le code, par exemple 192.168.1.20 1234.'); dit('Je cherche l’appareil…'); await sp.lierAppareil(a); },
+  delier: () => { sp.oublier(); maj(); },
   relier: () => sp.seConnecter($('#cid').value), copier: async () => { await navigator.clipboard.writeText(sp.RETOUR); dit('Adresse copiée'); },
   ordre: async o => { E.local = await sp.local(o); maj(); if (o === 'cle') dit('Colle ta clé dans la fenêtre noire, puis Entrée.'); }
 };
@@ -472,6 +476,7 @@ function tirer(e) {
 function lacher() { if (!prise) return; const { i, id } = prise; prise = null; glisse = 0; try { i.releasePointerCapture(id); } catch { /* déjà rendu */ } if (i.isConnected) i.dispatchEvent(new Event('change', { bubbles: true })); }
 const aTirer = e => e.target.matches?.('.pos,.vo');
 addEventListener('mousedown', e => { if (aTirer(e)) e.preventDefault(); });
+addEventListener('touchstart', e => { if (aTirer(e)) e.preventDefault(); }, { passive: false }); // au doigt aussi : sans ça, la position partait deux fois
 addEventListener('pointerdown', e => { lacher(); if (e.button || !e.isPrimary || avale || !aTirer(e)) return; const i = e.target; i.focus({ preventScroll: true }); prise = { i, id: e.pointerId }; try { i.setPointerCapture(e.pointerId); } catch { /* souris déjà relâchée */ } tirer(e); });
 addEventListener('pointermove', e => { if (!prise || e.pointerId !== prise.id) return; if (e.buttons & 1 && prise.i.isConnected) tirer(e); else lacher(); });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur', 'contextmenu']) addEventListener(t, lacher);
@@ -494,8 +499,20 @@ function ecouter(d) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && !e.key.startsWith('Arrow') || e.target.matches('input:not([type=range])')) return;
     if (e.key === ' ' && !e.target.closest('button,a')) { e.preventDefault(); faire('lec'); } else if (e.key.toLowerCase() === 'm') faire('mini'); else if (e.key.toLowerCase() === 'c') aide(); else if (e.key.toLowerCase() === 's') faire('muet'); else if (e.key.toLowerCase() === 'a') { if (E.piste) faire('aime', E.piste.uri); }
     else if (E.piste && !e.target.matches('input:not(.pos)') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); sp.aller(Math.max(0, Math.min(E.piste.duree - 1000, sp.position() + (e.key === 'ArrowRight' ? 1e4 : -1e4)))).catch?.(souci); }
-    else if (['1', '2', '3', '4'].includes(e.key)) faire('v', ['ecoute', 'maia', 'idees', 'biblio'][e.key - 1]);
+    else if (['1', '2', '3', '4'].includes(e.key)) faire('v', ['ecoute', TAB ? 'ecoute' : 'maia', 'idees', 'biblio'][e.key - 1]);
   });
+}
+// Au doigt, l'appui long remplace le clic droit. Le clic qui suit le relâchement est ignoré.
+// Deux images d'attente avant d'ouvrir : si l'appareil rame, le mouvement du doigt a le temps d'arriver et d'annuler.
+let long = 0, longX = 0, longY = 0, longue = false, appui = 0;
+const finAppui = () => { appui++; clearTimeout(long); };
+if (TAB) {
+  addEventListener('pointerdown', e => { longue = false; finAppui(); if (!e.isPrimary || aTirer(e) || e.target.closest('.menu,.fond,input')) return; longX = e.clientX; longY = e.clientY; const t = e.target, n = ++appui; long = setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { if (n !== appui || !t.isConnected || S.menu) return; const x = vise(t); if (!x) return; longue = true; menuSur(x, longX, longY); })), 480); });
+  addEventListener('pointermove', e => { if (Math.abs(e.clientX - longX) + Math.abs(e.clientY - longY) > 12) finAppui(); });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, finAppui);
+  addEventListener('click', e => { if (longue) { longue = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  // Bouton retour : ferme ce qui est ouvert, puis revient à Écoute, puis laisse l'appli en fond.
+  window.retourAppareil = () => { if (S.menu) act.clore(); else if (S.pop || S.nuit || S.tiroir) { S.pop = S.nuit = S.tiroir = false; maj(); } else if (S.v !== 'ecoute' && sp.connecte()) act.v('ecoute'); else return false; return true; };
 }
 // Écran calme : sans un geste pendant 25 s, sur Écoute ou Maia, il reste la pochette, le titre et la lumière. Le premier geste ramène tout.
 let geste = Date.now(), sx = 0, sy = 0, avale = false;
@@ -507,9 +524,9 @@ addEventListener('click', e => { if (avale) { avale = false; e.stopPropagation()
 ecouter(document); addEventListener('resize', () => { ajuste(); peindre(); reveil = 60; });
 document.fonts?.load('600 100px "Mona Sans"').then(() => { ajuste(); parVu = ''; reveil = 60; }).catch(() => {});
 sp.surChangement(maj, dit, souci);
-let erreur; try { await sp.retourConnexion(); } catch (e) { erreur = e; }
+let erreur, lie; try { lie = await sp.retourConnexion(); } catch (e) { erreur = e; }
 if (!sp.connecte()) S.v = 'regl';
-batir(); poser(262, .03); if (erreur) souci(erreur);
+batir(); poser(262, .03); if (erreur) souci(erreur); if (lie) dit(lie);
 // Écran Écoute : le reste du disque et les souvenirs, une seule fois chacun, et seulement si on regarde.
 setInterval(() => {
   veiller(); if (document.hidden || !sp.connecte()) return;
@@ -520,4 +537,4 @@ setInterval(() => {
   if (!TR.souvenirs && !TR.cherche && !(TR.pause > Date.now())) chercherSouvenirs().then(maj).catch(() => { TR.pause = Date.now() + 6e5; });
 }, 500);
 let lune = ''; new Worker('horloge.js').onmessage = async () => { try { if (await nuit.battre()) { S.maiaApres = ''; dit('Bonne nuit.'); } } catch (e) { souci(e); } const t = nuit.texte(); if (t !== lune) { lune = t; maj(); } };
-sp.veiller(); sp.releve(300); requestAnimationFrame(image);
+if (!TAB) sp.veiller(); sp.releve(300); requestAnimationFrame(image);

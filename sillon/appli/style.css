@@ -129,7 +129,7 @@ input.r{appearance:none;background:none;cursor:pointer}input.r::-webkit-slider-r
 .tete p button:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* Réglages */
-.reg{overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;grid-template-rows:minmax(max-content,1fr) auto;padding-bottom:12px}.reg .carte{gap:14px;padding:26px 28px}.carte.large>p{max-width:none;margin:0}.reg h2{font-size:28px}.reg .large{grid-column:1/-1}.reg ol{margin:0;padding-left:1.3em;display:grid;gap:9px;max-width:68ch}.reg a{color:inherit}
+.reg{overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;grid-template-rows:minmax(max-content,1fr);padding-bottom:12px}.reg .carte{gap:14px;padding:26px 28px}.carte.large>p{max-width:none;margin:0}.reg h2{font-size:28px}.reg .large{grid-column:1/-1}.reg ol{margin:0;padding-left:1.3em;display:grid;gap:9px;max-width:68ch}.reg a{color:inherit}
 .reg input{height:50px;border-radius:25px;background:var(--voile);padding:0 20px;width:100%;font-size:16px}.reg label{display:grid;gap:7px}.reg code{background:var(--voile);border-radius:8px;padding:3px 9px;font:500 14px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}.reg .etat{display:flex;gap:10px;align-items:center;font-weight:500;color:inherit}.etat::before{content:"";width:11px;height:11px;border-radius:6px;background:var(--doux);flex:none}.etat.ok::before{background:#A9D6C2}.etat.mal::before{background:#FFB3A3}
 
 #app>#couche{position:static}
@@ -155,3 +155,9 @@ input.r{appearance:none;background:none;cursor:pointer}input.r::-webkit-slider-r
  .mchoix{position:static;width:auto;max-height:none;margin:20px 0}.maia{min-height:calc(100dvh - 130px)}.mbas{grid-template-columns:minmax(0,1fr)}.mg{justify-content:flex-start}.pile .l1{grid-template-columns:minmax(0,1fr)}.heure{text-align:left}}
 @media(max-width:560px){#app{--hc:190px;--col:20px}.hv{display:none}.haut{grid-template-columns:minmax(0,1fr)}.id{min-height:0}.ec .li{top:400px}.ec .pos{top:0;height:100%}.bande b,.bande small{display:none}.tl{align-items:start}.fl{grid-template-columns:minmax(0,1fr)}.fl .cov{display:none}.outils .rond:nth-child(n+4){display:none}.pied>.ou{max-width:44vw}.pied .rond:first-child{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Tablette (appli Android) : au doigt, pas de glissière qui défile, et le code à recopier sur le PC */
+.tactile body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}.tactile :is(.pos,.vo){touch-action:none}.tactile .act button{width:46px;height:46px}.tactile .rg{flex-basis:66px}.tactile .vise{translate:-50% calc(-100% - 54px)}
+.code{font:600 64px/1.1 "Mona Sans",sans-serif;font-stretch:85%;letter-spacing:.01em;white-space:pre-wrap;user-select:text}
+.lien{align-items:center}.lien input{flex:0 1 300px}
+.reg{grid-auto-rows:max-content}.reg .carte{min-height:max-content}.tactile .reg{grid-template-rows:none;align-content:start}.tactile .app{max-width:230px}
