@@ -28,6 +28,15 @@ La fenêtre s'ouvre sur les deux réglages à faire une fois : relier le compte,
 - Soloist n'est pas dans ce dépôt (Spotify l'interdit) : il est téléchargé depuis Spotify, et remplacé tout seul au bout de 45 jours (chaque version expire à 90).
 - Mises à jour de Sillon : cherchées au démarrage, posées à la fermeture. Si une version ne s'ouvre pas, la précédente revient.
 
+## Tablette et télé (1.6)
+
+La même appli Android (`sillon.apk`, dans les « Releases » de ce dépôt) sert aux deux :
+
+- **Tablette** : Sillon au doigt. Elle commande la musique et choisit d'où sort le son, elle ne la joue pas. Appui long : toutes les options d'un titre.
+- **Télé (Fire Stick sous Fire OS, Android TV)** : la vague, la pochette et les paroles de ce que Spotify joue, où que sorte le son. OK : pause. Gauche, droite : changer de titre. Bas : paroles.
+
+Pour relier le compte : ouvrir l'appli, puis sur le PC Sillon > Réglages > « Relier la tablette ou la télé », et recopier l'adresse et le code affichés.
+
 ## Désinstaller
 
 Fermer Sillon, puis :

@@ -13,24 +13,43 @@ export class Souci extends Error { constructor(m, code) { super(m); this.code = 
 
 /* ---------- Connexion (PKCE : aucun secret à garder) ---------- */
 const b64 = o => btoa(String.fromCharCode(...new Uint8Array(o))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const defiDe = async v => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))), hasard = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+const versSpotify = (id, etat, defi) => { location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: RETOUR, state: etat, scope: DROITS, code_challenge_method: 'S256', code_challenge: defi }); };
 export async function seConnecter(id) {
   id = id.trim();
   if (!/^[0-9a-f]{32}$/i.test(id)) throw new Souci('Le Client ID fait 32 caractères, des chiffres et des lettres de a à f.');
   LS.setItem(CLIENT, id);
-  const v = b64(crypto.getRandomValues(new Uint8Array(48))), etat = b64(crypto.getRandomValues(new Uint8Array(16)));
+  const v = hasard(48), etat = hasard(16);
   sessionStorage.setItem('sillon.pkce', JSON.stringify({ v, etat }));
-  const d = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   await local('attends').catch(() => {}); // le programme patiente pendant la page de Spotify
-  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: RETOUR, state: etat, scope: DROITS, code_challenge_method: 'S256', code_challenge: d });
+  versSpotify(id, etat, await defiDe(v));
 }
 export async function retourConnexion() {
   if (location.pathname !== '/retour') return;
   const q = new URLSearchParams(location.search), p = JSON.parse(sessionStorage.getItem('sillon.pkce') || 'null');
   history.replaceState(null, '', '/'); sessionStorage.removeItem('sillon.pkce');
+  const l = JSON.parse(sessionStorage.getItem('sillon.lien') || 'null'); sessionStorage.removeItem('sillon.lien');
   if (q.get('error')) throw new Souci('La connexion a été refusée sur la page de Spotify.');
+  if (l && q.get('state') === l.etat) { await chezLui(l, 'relier', { client: client(), c: q.get('code') }); return 'Appareil relié à ton compte'; }
   if (!p || q.get('state') !== p.etat) throw new Souci('La connexion n’a pas abouti. Recommence depuis cette page.');
   await demanderJeton({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: RETOUR, code_verifier: p.v });
 }
+/* ---------- Relier la tablette ou la télé ----------
+   L'appareil garde son secret et n'en montre que l'empreinte (le « défi »). Le PC demande à Spotify un code pour ce défi et le lui passe :
+   lui seul peut le changer en connexion. Aucun jeton ne traverse le réseau de la maison. */
+async function chezLui(a, quoi, x = {}) {
+  let r; try { r = await fetch(`http://${a.ip}:47822/sillon/${quoi}?${new URLSearchParams({ code: a.code, ...x })}`, { cache: 'no-store', signal: AbortSignal.timeout(6000) }); }
+  catch { throw new Souci('Appareil introuvable. Vérifie l’adresse, et que Sillon y est ouvert sur le même Wi-Fi.'); }
+  if (r.status === 403) throw new Souci('Ce n’est pas le bon code. Regarde celui qui est affiché maintenant.');
+  if (!r.ok) throw new Souci('L’appareil n’a pas répondu comme prévu. Recommence.');
+  return r.text();
+}
+export async function lierAppareil(a) {
+  const defi = await chezLui(a, 'defi'), etat = hasard(16); if (!/^[\w-]{43}$/.test(defi)) throw new Souci('L’appareil n’a pas répondu comme prévu. Recommence.');
+  sessionStorage.setItem('sillon.lien', JSON.stringify({ ...a, etat })); await local('attends').catch(() => {}); versSpotify(client(), etat, defi);
+}
+// Côté appareil : le secret, son empreinte, puis l'échange du code reçu.
+export async function preparerLien() { const v = hasard(48); return { defi: await defiDe(v), finir: async (id, code) => { if (!/^[0-9a-f]{32}$/i.test(id)) throw new Souci('Le PC n’a pas envoyé le bon identifiant.'); LS.setItem(CLIENT, id); await demanderJeton({ grant_type: 'authorization_code', code, redirect_uri: RETOUR, code_verifier: v }); } }; }
 export const oublier = () => LS.removeItem(JETON);
 async function demanderJeton(champs) {
   const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams({ client_id: client(), ...champs }) });
@@ -168,7 +187,7 @@ async function relever() {
       suite = !E.joue ? 20e3 : Math.min(document.hidden ? 30e3 : 8e3, E.piste.duree - E.pos + 700);
     } else { caler(position(), false); E.app = null; }
     avertir();
-  } catch (e) { suite = e.code === 'quota' ? 6e5 : 30e3; if (e.code === 'connexion') perdu(e); }
+  } catch (e) { suite = e.code === 'quota' ? Math.max(5e3, quota - Date.now() + 500) : 30e3; if (e.code === 'connexion') perdu(e); }
   releve(Math.max(1000, suite));
 }
 async function lireFile() { try { const d = await api('GET', '/me/player/queue'); if (!E.soloActif) { E.file = (d?.queue || []).map(t => piste(t)); avertir(); } } catch { /* la file reste celle d'avant */ } }

@@ -30,16 +30,43 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: sillon-page, path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
+  android:
+    name: Appli Android (${{ matrix.nom }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: tablette, api: 34, cible: google_apis, arch: x86_64, profil: pixel_c }
+          - { nom: tele, api: 30, cible: android-tv, arch: x86, profil: tv_1080p }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends aapt apksigner zipalign libandroid-23-java dalvik-exchange
+      - run: sillon/android/construire.sh "$RUNNER_TEMP/sillon.apk"
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.cible }}
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profil }}
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: sillon/tests/android.sh "$RUNNER_TEMP/sillon.apk" "$RUNNER_TEMP/captures" ${{ matrix.nom }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'sillon-android-${{ matrix.nom }}', path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
   captures:
     name: Ranger les captures (branche « captures-sillon »)
-    needs: windows
+    needs: [windows, android]
     if: always() && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: sillon-windows, path: captures }
+        with: { pattern: 'sillon-[wa]*', path: captures, merge-multiple: true }
       - name: Remplacer la branche captures-sillon (images seules, données inventées)
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
