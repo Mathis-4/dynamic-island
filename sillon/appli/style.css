@@ -5,7 +5,7 @@
 @font-face{font-family:"Albert Sans";font-weight:600 700;font-display:swap;src:url(polices/AlbertSans-SemiBold.ttf)}
 @property --h{syntax:"<number>";inherits:true;initial-value:250}
 *{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%}
-body{color-scheme:dark;background:#22252E;color:#F6F6F8;font:400 15px/1.4 "Albert Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+body{color-scheme:dark;background:#22252E;color:#F6F6F8;font:400 15px/1.4 "Albert Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;user-select:none}input{user-select:text}
 button,input,select{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0}button{cursor:pointer;text-align:left}
 h1,h2,h3,p{margin:0;font-weight:inherit}img{display:block}[hidden]{display:none!important}
 :focus-visible{outline:2px solid #fff;outline-offset:3px}
