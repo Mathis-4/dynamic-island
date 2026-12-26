@@ -462,6 +462,20 @@ const act = {
   ordre: async o => { E.local = await sp.local(o); maj(); if (o === 'cle') dit('Colle ta clé dans la fenêtre noire, puis Entrée.'); }
 };
 let avantMuet = 40; const faire = async (a, v) => { try { await act[a](v); } catch (e) { souci(e); } };
+// Position et volume se glissent ici, pas par la glissière d'Edge : si le relâchement du bouton se perd (fenêtre qui s'ouvre, glisser
+// d'un texte, changement de fenêtre), la sienne pouvait rester accrochée à la souris. Ici, sans bouton enfoncé, rien ne bouge.
+let prise = null;
+function tirer(e) {
+  const { i } = prise, b = i.getBoundingClientRect(), part = i.closest('.hv') ? 1 - (e.clientY - b.top) / b.height : (e.clientX - b.left) / b.width, v = String(Math.round(Math.max(0, Math.min(1, part)) * i.max));
+  if (i.value !== v || !prise.vu) { prise.vu = true; i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }
+}
+function lacher() { if (!prise) return; const { i, id } = prise; prise = null; glisse = 0; try { i.releasePointerCapture(id); } catch { /* déjà rendu */ } if (i.isConnected) i.dispatchEvent(new Event('change', { bubbles: true })); }
+const aTirer = e => e.target.matches?.('.pos,.vo');
+addEventListener('mousedown', e => { if (aTirer(e)) e.preventDefault(); });
+addEventListener('pointerdown', e => { lacher(); if (e.button || !e.isPrimary || avale || !aTirer(e)) return; const i = e.target; i.focus({ preventScroll: true }); prise = { i, id: e.pointerId }; try { i.setPointerCapture(e.pointerId); } catch { /* souris déjà relâchée */ } tirer(e); });
+addEventListener('pointermove', e => { if (!prise || e.pointerId !== prise.id) return; if (e.buttons & 1 && prise.i.isConnected) tirer(e); else lacher(); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur', 'contextmenu']) addEventListener(t, lacher);
+addEventListener('dragstart', e => e.preventDefault());
 let finVise; // le temps visé suit la souris, et s'efface quand elle s'arrête
 function ecouter(d) {
   d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) return faire(b.dataset.a, b.dataset.v); if ((S.pop || S.nuit) && !e.target.closest('.pop')) { S.pop = S.nuit = false; maj(); } });
