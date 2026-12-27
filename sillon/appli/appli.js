@@ -127,6 +127,7 @@ const morceaux = {
   bou: () => { const p = E.piste; return p ? `${cov(p.vig, 'vig')}<span><b title="${esc(p.nom)}">${esc(p.nom)}</b><small>${esc(p.artistes)}</small></span>` : `${cov('', 'vig')}<span><b>Rien en lecture</b><small>Choisis un titre</small></span>`; },
   bbt: () => jeu('rond'),
   regl: () => reglages(),
+  neuf: () => neuve && !S.neufTard ? `<div class="neuf" role="status"><p><b>Nouvelle version disponible</b> <span class="doux">${esc(neuve)}</span></p><button class="b pr" data-a="majAppli">Mettre à jour</button><button class="b" data-a="neufTard">Plus tard</button></div>` : '',
   pop: () => S.pop ? `<div class="pop" role="group" aria-label="Où écouter"><h3>Où écouter</h3>${S.pop === true ? '<p>Recherche des appareils…</p>' : S.pop.map(a => `<button data-a="app" data-v="${esc(a.id)}" aria-pressed="${E.app ? E.app.local ? a.local : a.nom === E.app.nom : a.actif}">${ic(icApp(a))}${esc(a.local ? ICI : a.nom)}</button>`).join('') || '<p>Aucun appareil trouvé. Ouvre Spotify quelque part' + (TAB ? '' : ', ou installe le lecteur de ce PC') + '.</p>'}<button data-a="v" data-v="regl">${ic('regl')}Réglages</button></div>` : '',
   lune: () => nuit.active() ? `<button class="app" data-a="nuit" title="Minuterie de sommeil" aria-pressed="true">${ic('lune')}<span>${nuit.texte()}</span></button>` : bt('nuit', 'lune', 'Minuterie de sommeil'),
   nuit: () => S.nuit ? `<div class="pop" role="group" aria-label="Minuterie de sommeil"><h3>Arrêter la musique</h3>${[[15, 'Dans 15 min'], [30, 'Dans 30 min'], [45, 'Dans 45 min'], [60, 'Dans 1 h'], [0, 'À la fin du titre']].map(([m, t]) => `<button data-a="dormir" data-v="${m}">${ic('lune')}${t}</button>`).join('')}${nuit.active() ? `<button data-a="dormir" data-v="non">${ic('ferme')}Annuler la minuterie</button>` : '<p>Le son baisse doucement avant l’arrêt.</p>'}</div>` : '',
@@ -225,12 +226,12 @@ async function ouvrirLien() { if (relais) return; relais = { attente: true }; tr
 function reglagesTab() {
   const ok = sp.connecte(); if (!ok) ouvrirLien();
   return `<section class="carte large"><h2>${ok ? 'Compte relié' : 'Relier ton compte'}</h2>${ok ? '<p class="doux">Spotify redemande la connexion tous les 180 jours.</p><div class="bs"><button class="b" data-a="delier">Relier de nouveau</button></div>' : `<p>Sur ton PC, ouvre Sillon, puis Réglages, « Relier la tablette ou la télé », et recopie ceci :</p><p class="code">${esc(relais?.adresse ? relais.adresse + '  ' + relais.code : relais?.erreur || '…')}</p><p class="doux">Le PC et cet appareil doivent être sur le même Wi-Fi.</p>`}</section>
-<section class="carte large"><h2>Où sort le son</h2><p>La tablette commande la musique, elle ne la joue pas. Choisis l’enceinte, la télé ou le PC avec le bouton « Où écouter », en haut à droite.</p><p>Appui long sur un titre ou un album : toutes ses options.</p><p class="doux">Sillon ${esc(window.Appareil.version())}, appli personnelle, non éditée par Spotify.</p></section>`;
+<section class="carte large"><h2>Où sort le son</h2><p>La tablette commande la musique, elle ne la joue pas. Choisis l’enceinte, la télé ou le PC avec le bouton « Où écouter », en haut à droite.</p><p>Appui long sur un titre ou un album : toutes ses options.</p><p class="doux">Sillon ${esc(window.Appareil.version())}, appli personnelle, non éditée par Spotify.</p>${neuve ? `<div class="bs"><button class="b pr" data-a="majAppli">Installer la version ${esc(neuve)}</button></div>` : ''}</section>`;
 }
 
 /* ---------- Dessin ---------- */
 function vue(f) { f?.(); S.pop = S.nuit = false; S.menu = null; batir(); }
-let bati = '';
+let bati = '', neuve = ''; // neuve : version plus récente trouvée par l'appli Android
 function batir() {
   $('header').innerHTML = `<div class="marque"><svg viewBox="0 0 26 24" aria-hidden="true"><path fill="currentColor" opacity=".55" d="M0 13c5-3 8 2 12.500.3 1.700-.7 2.600-1 3.500-1V24H0Z"/><path fill="currentColor" d="M16 1h2.500v23H16z"/></svg>Sillon <small class="doux">avec Spotify</small></div><nav aria-label="Écrans">${[['ecoute', 'Écoute'], ['maia', 'DJ Maia'], ['idees', 'Trouvailles'], ['biblio', 'Bibliothèque']].filter(([k]) => !TAB || k !== 'maia').map(([k, t]) => `<button data-a="v" data-v="${k}" aria-current="${S.v === k}">${t}</button>`).join('')}</nav><div class="outils">${bt('v', 'cherche', 'Rechercher (Ctrl K)', 'rond', `data-v="cherche" aria-pressed="${S.v === 'cherche' || S.v === 'artiste'}"`)}${S.v === 'ecoute' ? '' : vol()}<span data-r="app" style="display:contents"></span><span data-r="lune" style="display:contents"></span>${TAB ? '' : bt('mini', 'mini', 'Lecteur réduit')}${bt('v', 'regl', 'Réglages', 'rond', `data-v="regl" aria-pressed="${S.v === 'regl'}"`)}</div>`;
   const v = $('#vue'), pied = $('.pied'); v.className = 'v-' + S.v; v.innerHTML = squelettes[S.v]();
@@ -410,6 +411,7 @@ const lireCol = (c, i = 0, mel = false) => {
   const l = (c.l || []).slice(i).filter(p => p?.jouable).map(p => p.uri); if (!l.length) throw new sp.Souci('Cette liste est vide.'); return sp.jouer({ uris: l.slice(0, 100) }, mel);
 };
 const act = {
+  majAppli: () => window.Appareil.installerMaj(), neufTard: () => { S.neufTard = true; maj(); },
   v: k => vue(() => { S.v = k; }), tiroir: () => { S.tiroir = !S.tiroir; S.pop = S.nuit = false; maj(); },
   maia: () => { sp.lancerDJ(); if (S.v !== 'maia' && S.v !== 'ecoute') vue(() => { S.v = 'maia'; }); dit('Maia arrive…'); },
   maiaApres: () => { if (S.maiaApres) { S.maiaApres = ''; return maj(); } if (!E.soloLogue) throw new sp.Souci('Maia a besoin du lecteur de ce PC. Installe-le dans les réglages.'); if (!E.piste || !E.joue) return act.maia(); S.maiaApres = E.piste.uri; maj(); dit('Maia prendra la suite à la fin du titre'); },
@@ -537,4 +539,8 @@ setInterval(() => {
   if (!TR.souvenirs && !TR.cherche && !(TR.pause > Date.now())) chercherSouvenirs().then(maj).catch(() => { TR.pause = Date.now() + 6e5; });
 }, 500);
 let lune = ''; new Worker('horloge.js').onmessage = async () => { try { if (await nuit.battre()) { S.maiaApres = ''; dit('Bonne nuit.'); } } catch (e) { souci(e); } const t = nuit.texte(); if (t !== lune) { lune = t; maj(); } };
+if (TAB && window.Appareil.chercherMaj) {
+  window.majDispo = v => { if (v !== neuve) { neuve = v; S.neufTard = false; S.v === 'regl' ? batir() : maj(); } }; window.majEtat = (e, t) => dit(t);
+  const chercher = () => window.Appareil.chercherMaj(); chercher(); setInterval(chercher, 6 * 36e5);
+}
 if (!TAB) sp.veiller(); sp.releve(300); requestAnimationFrame(image);

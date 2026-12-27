@@ -8,7 +8,7 @@ const E = sp.E, $ = s => document.querySelector(s), mn = ms => { const s = Math.
 if (!AbortSignal.timeout) AbortSignal.timeout = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 
 /* ---------- Ce qui s'affiche ---------- */
-let td; const dit = m => { $('#dit').textContent = m; $('#dit').classList.add('on'); clearTimeout(td); td = setTimeout(() => $('#dit').classList.remove('on'), 4000); };
+let td; const dit = (m, d = 4000) => { $('#dit').textContent = m; $('#dit').classList.add('on'); clearTimeout(td); td = setTimeout(() => $('#dit').classList.remove('on'), d); };
 let ta; const aide = () => { $('#aide').classList.add('on'); clearTimeout(ta); ta = setTimeout(() => $('#aide').classList.remove('on'), 6000); };
 let vu = '', H = 262, C = .03, H2 = 317, C2 = .03, liee = false;
 const rgb = (L, c, h) => 'rgb(' + okl(L, c, h).map(x => Math.round(Math.min(1, x) ** (1 / 2.2) * 255)).join(',') + ')';
@@ -56,11 +56,16 @@ function image(t) {
 /* ---------- Télécommande ---------- */
 const faire = async f => { try { await f(); } catch (e) { dit(e instanceof sp.Souci ? e.message : 'Quelque chose n’a pas marché. Réessaie.'); if (e.code === 'connexion') montrer(); } };
 const ordres = { lec: () => sp.lecture(), av: () => sp.suivant(), arr: () => sp.precedent(), paroles: () => { avec = !avec; localStorage.setItem('sillon.paroles', avec ? 'oui' : 'non'); paroles(); if (!avec) dit('Paroles coupées'); else if (!de) dit('Pas de paroles calées pour ce titre'); } };
-const touches = { Enter: 'lec', ' ': 'lec', ArrowRight: 'av', ArrowLeft: 'arr', ArrowDown: 'paroles', ArrowUp: '' };
-window.toucheTele = n => { aide(); if (sp.connecte() && E.piste && ordres[n]) faire(ordres[n]); };
+const touches = { Enter: 'lec', ' ': 'lec', ArrowRight: 'av', ArrowLeft: 'arr', ArrowDown: 'paroles', ArrowUp: 'maj' };
+window.toucheTele = n => { aide(); if (n === 'maj') { if (neuve) window.Appareil.installerMaj(); return; } if (sp.connecte() && E.piste && ordres[n]) faire(ordres[n]); };
 addEventListener('keydown', e => { if (e.key in touches) { e.preventDefault(); if (!e.repeat) window.toucheTele(touches[e.key]); } });
 
+/* ---------- Nouvelle version ---------- */
+let neuve = ''; const chercher = () => { if (window.Appareil && window.Appareil.chercherMaj) window.Appareil.chercherMaj(); };
+window.majDispo = v => { if (v === neuve) return; neuve = v; $('#neuf').hidden = false; dit('Nouvelle version disponible (' + v + '). Haut : mettre à jour', 15000); };
+window.majEtat = (e, t) => dit(t, e === 'non' ? 12000 : 30000);
+
 sp.surChangement(montrer, dit, montrer);
-poser(262, .03, 317, .03); montrer(); sp.releve(300); requestAnimationFrame(image);
+poser(262, .03, 317, .03); montrer(); sp.releve(300); requestAnimationFrame(image); chercher(); setInterval(chercher, 6 * 36e5);
 if (document.fonts) document.fonts.load('600 90px "Mona Sans"').then(ajuste, () => {});
 setInterval(() => { if (!E.piste || $('#jeu').hidden) return; const pos = sp.position(), a = mn(pos); if ($('#temps b').textContent !== a) { $('#temps b').textContent = a; $('#temps span').textContent = 'sur ' + mn(E.piste.duree); } paroles(); }, 200);

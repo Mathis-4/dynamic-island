@@ -161,3 +161,4 @@ input.r{appearance:none;background:none;cursor:pointer}input.r::-webkit-slider-r
 .code{font:600 64px/1.1 "Mona Sans",sans-serif;font-stretch:85%;letter-spacing:.01em;white-space:pre-wrap;user-select:text}
 .lien{align-items:center}.lien input{flex:0 1 300px}
 .reg{grid-auto-rows:max-content}.reg .carte{min-height:max-content}.tactile .reg{grid-template-rows:none;align-content:start}.tactile .app{max-width:230px}
+.neuf{position:absolute;left:50%;bottom:112px;translate:-50% 0;display:flex;align-items:center;gap:12px;padding:14px 14px 14px 24px;border-radius:37px;background:#171a22;box-shadow:0 0 0 1px rgb(255 255 255/.1),0 18px 50px rgb(0 0 0/.45);z-index:8;white-space:nowrap}.neuf p{margin:0 10px 0 0}.neuf .b{margin:0}

@@ -3,6 +3,7 @@
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <uses-feature android:name="android.software.leanback" android:required="false" />
   <!-- allowBackup non : la connexion à Spotify reste sur l'appareil. Trafic en clair : la page est servie par l'appli elle-même sous 127.0.0.1. -->
@@ -14,5 +15,6 @@
         <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
       </intent-filter>
     </activity>
+    <receiver android:name=".Maj$Retour" android:exported="false" />
   </application>
 </manifest>

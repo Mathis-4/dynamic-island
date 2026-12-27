@@ -183,14 +183,16 @@ async function relever() {
     if (d?.item) {
       E.piste = piste(d.item); caler(d.progress_ms || 0, d.is_playing); E.vol = d.device?.volume_percent ?? E.vol; E.alea = !!d.shuffle_state; E.rep = d.repeat_state || 'off'; E.ctx = d.context?.uri || '';
       E.app = d.device && { id: d.device.id, nom: d.device.name, type: d.device.type, local: d.device.name === NOM };
-      if (derniere !== E.piste.uri) { derniere = E.piste.uri; lireFile(); }
+      // La file est aussi relue de temps en temps : un titre a pu être ajouté depuis un autre appareil.
+      if (derniere !== E.piste.uri || !document.hidden && Date.now() - fileLue > 15e3) { derniere = E.piste.uri; lireFile(); }
       suite = !E.joue ? 20e3 : Math.min(document.hidden ? 30e3 : 8e3, E.piste.duree - E.pos + 700);
     } else { caler(position(), false); E.app = null; }
     avertir();
   } catch (e) { suite = e.code === 'quota' ? Math.max(5e3, quota - Date.now() + 500) : 30e3; if (e.code === 'connexion') perdu(e); }
   releve(Math.max(1000, suite));
 }
-async function lireFile() { try { const d = await api('GET', '/me/player/queue'); if (!E.soloActif) { E.file = (d?.queue || []).map(t => piste(t)); avertir(); } } catch { /* la file reste celle d'avant */ } }
+let fileLue = 0;
+async function lireFile() { fileLue = Date.now(); try { const d = await api('GET', '/me/player/queue'); if (!E.soloActif) { E.file = (d?.queue || []).map(t => piste(t)); avertir(); } } catch { /* la file reste celle d'avant */ } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !E.soloActif) releve(200); });
 
 /* ---------- Le petit programme sur ce PC ---------- */
