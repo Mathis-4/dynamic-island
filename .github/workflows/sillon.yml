@@ -59,7 +59,7 @@ jobs:
           profile: ${{ matrix.profil }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: sillon/tests/android.sh "$RUNNER_TEMP/sillon.apk" "$RUNNER_TEMP/captures" ${{ matrix.nom }} "$RUNNER_TEMP/maj"
+          script: sillon/tests/android.sh "$RUNNER_TEMP/sillon.apk" "$RUNNER_TEMP/captures" ${{ matrix.nom }} "$RUNNER_TEMP/maj" "$RUNNER_TEMP/demandes.apk"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'sillon-android-${{ matrix.nom }}', path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
