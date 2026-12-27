@@ -71,9 +71,9 @@ public class Principale extends Activity {
   @Override protected void onDestroy() { fermerLien(); vue.destroy(); super.onDestroy(); }
 
   @Override public void onBackPressed() {
-    if (tele) { finish(); return; }
-    vue.evaluateJavascript("window.retourAppareil ? window.retourAppareil() : false", new android.webkit.ValueCallback<String>() {
-      @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); }
+    final String retour = tele ? "retourTele" : "retourAppareil";
+    vue.evaluateJavascript("window." + retour + " ? window." + retour + "() : false", new android.webkit.ValueCallback<String>() {
+      @Override public void onReceiveValue(String v) { if ("true".equals(v)) return; if (tele) finish(); else moveTaskToBack(true); }
     });
   }
 
@@ -85,11 +85,12 @@ public class Principale extends Activity {
         case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: o = "lec"; break;
         case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_MEDIA_NEXT: case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: o = "av"; break;
         case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_MEDIA_PREVIOUS: case KeyEvent.KEYCODE_MEDIA_REWIND: o = "arr"; break;
-        case KeyEvent.KEYCODE_DPAD_DOWN: o = "paroles"; break;
-        case KeyEvent.KEYCODE_DPAD_UP: o = "maj"; break;
+        case KeyEvent.KEYCODE_DPAD_DOWN: o = "moins"; break;
+        case KeyEvent.KEYCODE_MENU: o = "paroles"; break;
+        case KeyEvent.KEYCODE_DPAD_UP: o = "plus"; break;
         default: break;
       }
-      if (o != null) { if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) dire("window.toucheTele && window.toucheTele('" + o + "')"); return true; }
+      if (o != null) { if (e.getAction() == KeyEvent.ACTION_DOWN && (e.getRepeatCount() == 0 || o.equals("plus") || o.equals("moins"))) dire("window.toucheTele && window.toucheTele('" + o + "')"); return true; }
     }
     return super.dispatchKeyEvent(e);
   }

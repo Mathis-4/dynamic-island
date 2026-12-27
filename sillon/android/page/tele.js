@@ -58,14 +58,17 @@ function image(t) {
 
 /* ---------- Télécommande ---------- */
 const faire = async f => { try { await f(); } catch (e) { dit(e instanceof sp.Souci ? e.message : 'Quelque chose n’a pas marché. Réessaie.'); if (e.code === 'connexion') montrer(); } };
-const ordres = { lec: () => sp.lecture(), av: () => sp.suivant(), arr: () => sp.precedent(), paroles: () => { avec = !avec; localStorage.setItem('sillon.paroles', avec ? 'oui' : 'non'); paroles(); if (!avec) dit('Paroles coupées'); else if (!de) dit('Pas de paroles calées pour ce titre'); } };
-const touches = { Enter: 'lec', ' ': 'lec', ArrowRight: 'av', ArrowLeft: 'arr', ArrowDown: 'paroles', ArrowUp: 'maj' };
-window.toucheTele = n => { aide(); if (n === 'maj') { if (neuve) window.Appareil.installerMaj(); return; } if (sp.connecte() && E.piste && ordres[n]) faire(ordres[n]); };
-addEventListener('keydown', e => { if (e.key in touches) { e.preventDefault(); if (!e.repeat) window.toucheTele(touches[e.key]); } });
+const son = d => { if (E.fixe) return dit('Règle le volume sur l’enceinte : elle ne laisse pas Spotify le faire'); sp.cran(d); dit('Volume ' + E.vol + ' %'); };
+const ordres = { plus: () => son(5), moins: () => son(-5), lec: () => sp.lecture(), av: () => sp.suivant(), arr: () => sp.precedent(), paroles: () => { avec = !avec; localStorage.setItem('sillon.paroles', avec ? 'oui' : 'non'); paroles(); if (!avec) dit('Paroles coupées'); else if (!de) dit('Pas de paroles calées pour ce titre'); } };
+const touches = { Enter: 'lec', ' ': 'lec', ArrowRight: 'av', ArrowLeft: 'arr', ArrowDown: 'moins', ArrowUp: 'plus', ContextMenu: 'paroles', m: 'paroles' };
+window.toucheTele = n => { if (n === 'lec' && !$('#neuf').hidden) { cacher(); window.Appareil.installerMaj(); return; } aide(); if (sp.connecte() && E.piste && ordres[n]) faire(ordres[n]); };
+addEventListener('keydown', e => { if (e.key in touches) { e.preventDefault(); if (!e.repeat || /plus|moins/.test(touches[e.key])) window.toucheTele(touches[e.key]); } });
 
 /* ---------- Nouvelle version ---------- */
-let neuve = ''; const chercher = () => { if (window.Appareil && window.Appareil.chercherMaj) window.Appareil.chercherMaj(); };
-window.majDispo = v => { if (v === neuve) return; neuve = v; $('#neuf').hidden = false; dit('Nouvelle version disponible (' + v + '). Haut : mettre à jour', 15000); };
+let neuve = '', tn; const cacher = () => { clearTimeout(tn); $('#neuf').hidden = true; }; const chercher = () => { if (window.Appareil && window.Appareil.chercherMaj) window.Appareil.chercherMaj(); };
+window.majDispo = v => { if (v === neuve) return; neuve = v; $('#neuf span').textContent = v; $('#neuf').hidden = false; tn = setTimeout(cacher, 30000); };
+// Retour : ferme l'annonce. Elle reviendra à la prochaine ouverture.
+window.retourTele = () => { if ($('#neuf').hidden) return false; cacher(); return true; };
 window.majEtat = (e, t) => dit(t, e === 'non' ? 12000 : 30000);
 
 sp.surChangement(montrer, dit, montrer);

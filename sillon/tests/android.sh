@@ -31,7 +31,7 @@ P
 appuyer() { local xy; for i in $(seq 20); do if xy="$(bouton "$1")"; then adb shell input tap $xy; return 0; fi; sleep 1; done; cp /tmp/e.xml "$dossier/android-$nom-ecran.txt" || true; photo bouton-absent; echo "Bouton absent : $1"; return 1; }
 avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
 [ "$nom" = tablette ] && appuyer "got it" || true
-if [ "$nom" = tele ]; then adb shell input keyevent KEYCODE_DPAD_UP; else appuyer "mettre à jour"; fi
+if [ "$nom" = tele ]; then adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
 sleep 6; photo 5-accord; appuyer "update|install"
 for i in $(seq 30); do [ "$(version)" = 99.0.0 ] && break; sleep 1; done; photo 6-apres
 [ "$(version)" = 99.0.0 ] || { echo "Toujours en $(version)"; exit 1; }; dire "mise à jour de $avant vers $(version)"

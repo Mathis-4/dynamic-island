@@ -33,11 +33,11 @@ La fenêtre s'ouvre sur les deux réglages à faire une fois : relier le compte,
 La même appli Android (`sillon.apk`, dans les « Releases » de ce dépôt pour la première installation) sert aux deux :
 
 - **Tablette** : Sillon au doigt. Elle commande la musique et choisit d'où sort le son, elle ne la joue pas. Appui long : toutes les options d'un titre. Sur Écoute, tout reste visible : commandes, volume, et à droite la file, les paroles, l'album ou les titres récents. Si l'appareil qui joue n'accepte pas que Spotify règle son volume, le réglage le dit.
-- **Télé (Fire Stick sous Fire OS, Android TV)** : la vague, la pochette et les paroles de ce que Spotify joue, où que sorte le son. OK : pause. Gauche, droite : changer de titre. Bas : paroles.
+- **Télé (Fire Stick sous Fire OS, Android TV)** : la vague, la pochette et les paroles de ce que Spotify joue, où que sorte le son. OK : pause. Gauche, droite : changer de titre. Haut, bas : volume. Menu : paroles.
 
 Pour relier le compte : ouvrir l'appli, puis sur le PC Sillon > Réglages > « Relier la tablette ou la télé », et recopier l'adresse et le code affichés.
 
-Mises à jour (1.6.1) : l'appli regarde à l'ouverture puis toutes les 6 heures la branche `appli-android` (`version.txt` et `sillon-<version>.apk`). Bouton « Mettre à jour » sur la tablette, touche Haut sur la télé ; Android demande toujours l'accord. Le compte reste relié.
+Mises à jour (1.6.1) : l'appli regarde à l'ouverture puis toutes les 6 heures la branche `appli-android` (`version.txt` et `sillon-<version>.apk`). Bouton « Mettre à jour » sur la tablette, touche OK sur l'annonce à la télé ; Android demande toujours l'accord. Le compte reste relié.
 
 ## Désinstaller
 

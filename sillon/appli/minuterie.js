@@ -20,6 +20,6 @@ export async function battre() {
     try { await sp.lecture(); } finally { if (v !== null) setTimeout(() => sp.volume(v), 700); } return true;
   }
   if (r >= long) rendre();
-  else if (!N.main && Date.now() - pose >= (E.soloActif ? 0 : 5000)) { N.v ??= E.vol; const v = Math.round(N.v * r / long); if (v !== E.vol) { pose = Date.now(); sp.volume(v); } }
+  else if (!N.main && E.volSu && Date.now() - pose >= (E.soloActif ? 0 : 5000)) { N.v ??= E.vol; const v = Math.round(N.v * r / long); if (v !== E.vol) { pose = Date.now(); sp.volume(v); } }
   return false;
 }
