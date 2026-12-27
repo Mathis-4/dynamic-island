@@ -1,5 +1,5 @@
 import * as sp from './spotify.js';
-import { maree, okl } from './maree.js';
+import { lumiere, okl } from './maree.js';
 import { parolesDe, rangDe } from './paroles.js';
 import { TR, preparer, recomposer, chercherSouvenirs } from './trouvailles.js';
 import * as nuit from './minuterie.js';
@@ -273,8 +273,7 @@ function poser(h, c, h2 = h + 55, c2 = c) { H = h; C = c; H2 = h2; C2 = c2; cons
 function teinte() { const u = E.piste?.vig || ''; if (u === teinteDe) return; teinteDe = u; if (!u) return poser(262, .03); teinteDeImage(u).then(t => { if (u === teinteDe) poser(...t); }); }
 
 /* ---------- La marée ---------- */
-let M = null; try { M = maree($('#gl')); } catch (e) { console.warn('marée animée indisponible', e.message); }
-$('#gl').addEventListener('webglcontextlost', () => { M = null; $('#gl').hidden = true; plats(); });
+const M = lumiere('gl', () => { $('#gl').hidden = true; plats(); });
 let dernier = '', elan = 0, niv = 0, tps = 0, reveil = 90, lieu = null, co = null, ombre = 0, glisse = 0, av = 0, peint = 0;
 // Ce que Maia vient de passer : les titres vus ici, sinon ceux que l'historique de Spotify dit venir d'elle. Gardé le temps de la fenêtre.
 const passes = [];
@@ -304,7 +303,7 @@ function ajuste() {
   for (let t = innerWidth <= 560 ? 44 : TAB ? 60 : Math.min(104, innerHeight * .115); t >= 26; t -= 2) { g.style.setProperty('--gt', t + 'px'); if (g.scrollWidth <= W + 1 && g.scrollHeight <= Math.max(reste, t * 1.15)) break; }
 }
 // Lumière sans relief, si la carte graphique ne suit pas.
-function plats() { $('#app').classList.toggle('plate', !M); document.querySelectorAll('.plat').forEach(e => { e.hidden = !!M; }); }
+function plats() { $('#app').classList.toggle('plate', $('#gl').hidden); document.querySelectorAll('.plat').forEach(e => { e.hidden = !$('#gl').hidden; }); }
 const teintees = new WeakSet();
 function petits() { document.querySelectorAll('.bande [data-u]').forEach(e => { if (teintees.has(e)) return; teintees.add(e); teinteDeImage(e.dataset.u).then(([h, c]) => { e.style.setProperty('--g', h.toFixed(0)); e.style.setProperty('--k', fondDe(h, c).toFixed(3)); }); }); }
 
@@ -353,7 +352,7 @@ const vers = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 // Dessin en continu seulement quand quelque chose bouge et que la fenêtre se voit, 30 images par seconde hors geste (batterie).
 function image(t) {
   requestAnimationFrame(image); const dt = Math.min(.05, (t - av) / 1000); if (dt < (glisse || reveil > 30 ? .012 : .028)) return; av = t;
-  if (E.joue) peindre(); if (!M || document.hidden || !innerHeight) return; // taille pas encore connue (Android, au lancement) : diviser par zéro noircirait l'écran pour de bon
+  if (E.joue) peindre(); if (!M.va || document.hidden || !innerHeight) return; // taille pas encore connue (Android, au lancement) : diviser par zéro noircirait l'écran pour de bon
   const doux = !calme.matches, k = doux ? 1 - Math.exp(-dt * 7) : 1; niv += (Math.min(1, vibration(dt) + elan * .6) - niv) * Math.min(1, dt * 18); elan *= Math.exp(-dt * 1.8); if (elan < .01) elan = 0;
   if (doux) tps += dt * (E.joue ? 1 + elan : .3);
   if (E.joue && doux || elan) reveil = Math.max(reveil, 30); if (reveil < 0 && (!TAB || t - peint < 2000)) return; reveil = Math.max(-1, reveil - 1); peint = t; // Android jette parfois l'image d'une page immobile : la tablette la redessine toutes les 2 s
@@ -363,7 +362,7 @@ function image(t) {
   const om = !TAB && S.v === 'ecoute' && $('.par')?.clientHeight ? 1 : 0; ombre += (om - ombre) * (doux ? 1 - Math.exp(-dt * 3) : 1); if (Math.abs(om - ombre) > .01) reveil = Math.max(reveil, 45);
   const kaki = H > 75 && H < 140 ? .6 : 1, c = C * kaki, tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.54, Math.max(.05, C2 * 1.8), H2), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)];
   co = co ? vers(co, tons, doux ? 1 - Math.exp(-dt * 3.2) : 1) : tons; if (Math.abs(co[0] - tons[0]) + Math.abs(co[2] - tons[2]) > .004) reveil = Math.max(reveil, 45);
-  M({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, Math.min(1, Math.sqrt(1.4e6 / (innerWidth * innerHeight))));
+  M.peindre({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, Math.min(1, Math.sqrt(1.4e6 / (innerWidth * innerHeight))));
 }
 
 /* ---------- Windows voit la musique (touches du clavier, pilule) ---------- */

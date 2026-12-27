@@ -1,6 +1,6 @@
 // L'écran de la télé : la vague, la pochette, le titre et les paroles. Il montre ce que Spotify joue, où que sorte le son.
 import * as sp from './spotify.js';
-import { maree, okl } from './maree.js';
+import { lumiere, okl } from './maree.js';
 import { parolesDe, rangDe } from './paroles.js';
 import { teinteDeImage, fondDe } from './couleurs.js';
 import { attendreLien } from './lien.js';
@@ -45,11 +45,10 @@ function paroles() {
 }
 
 /* ---------- La vague ---------- */
-let M = null; try { M = maree($('#gl')); } catch (e) { console.warn('vague indisponible', e.message); } if (!M) $('#plat').hidden = false;
-$('#gl').addEventListener('webglcontextlost', () => { M = null; $('#plat').hidden = false; });
+const M = lumiere('gl', () => { $('#gl').hidden = true; $('#plat').hidden = false; });
 let av = 0, tps = 0, elan = 0, niv = 0, lieu = null, co = null, ombre = 0, ech = .6, lents = 0, vus = 0; const vers = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 function image(t) {
-  requestAnimationFrame(image); const ecart = t - av; if (ecart < 28) return; av = t; const dt = Math.min(.08, ecart / 1000); if (!M || document.hidden) return;
+  requestAnimationFrame(image); const ecart = t - av; if (ecart < 28) return; av = t; const dt = Math.min(.08, ecart / 1000); if (!M.va || document.hidden) return;
   // Le Stick a une petite carte graphique : si les images traînent, la vague est dessinée plus petite. Elle est floue par nature, ça ne se voit pas.
   if (ecart < 500) { vus++; if (ecart > 45) lents++; } if (vus === 60) { if (lents > 20 && ech > .25) ech *= .75; vus = lents = 0; }
   const ok = sp.connecte() && E.piste, D = ok ? E.piste.duree : 0, joue = ok && E.joue, k = 1 - Math.exp(-dt * 4);
@@ -60,7 +59,7 @@ function image(t) {
   const cible = D ? [sp.position() / D, .135] : [1.01, .24]; lieu = lieu ? vers(lieu, cible, k) : cible;
   ombre += ((de ? 1 : 0) - ombre) * (1 - Math.exp(-dt * 3));
   const c = C * (H > 75 && H < 140 ? .6 : 1), tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.54, Math.max(.05, C2 * 1.8), H2), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)]; co = co ? vers(co, tons, 1 - Math.exp(-dt * 3.2)) : tons;
-  M({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, ech);
+  M.peindre({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, ech);
 }
 
 /* ---------- Télécommande ---------- */
