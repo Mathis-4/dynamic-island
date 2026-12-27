@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installe l'appli sur un appareil simulé, l'ouvre, et vérifie que la page tourne et attend le PC. Usage : android.sh <apk> <captures> <nom> <dossier de la version suivante>
+# Installe l'appli sur un appareil simulé, l'ouvre, et vérifie que la page tourne et attend le PC. Usage : android.sh <apk> <captures> <nom> <dossier de la version suivante> [apk avec faux compte]
 set -euo pipefail
 apk="$1"; dossier="$2"; nom="$3"; maj="$4"; mkdir -p "$dossier"; dire() { echo "ok $*"; }
 photo() { adb exec-out screencap -p > "$dossier/android-$nom-$1.png"; }
@@ -29,18 +29,21 @@ else: sys.exit(1)
 P
 }
 appuyer() { local xy; for i in $(seq 20); do if xy="$(bouton "$1")"; then adb shell input tap $xy; return 0; fi; sleep 1; done; cp /tmp/e.xml "$dossier/android-$nom-ecran.txt" || true; photo bouton-absent; echo "Bouton absent : $1"; return 1; }
-# Les demandes : ouvertes depuis l'écran, puis la page des invités doit répondre alors qu'une autre appli est devant.
+# Les demandes : ouvertes depuis l'écran, puis la page des invités doit répondre alors qu'une autre appli est devant. Faux compte, fausses réponses de Spotify.
 if [ "$nom" = tablette ]; then
-  adb forward tcp:27823 tcp:47823; invite() { curl -s -m 14 -H "X-Sillon: 1" "$@" || true; }
-  appuyer "got it" || true; appuyer "écoute"; appuyer "demandes"; appuyer "ouvrir les demandes"; sleep 3; bouton "allow" > /dev/null && appuyer "allow"; sleep 2; photo 8-demandes
-  bouton x > /dev/null || true; code="$(grep -o ':47823/[a-z0-9]\{4\}' /tmp/e.xml | head -1 | cut -d/ -f2)"; [ -n "$code" ] || { echo "Pas de code affiché"; exit 1; }
-  invite "http://127.0.0.1:27823/$code/" | grep -q "Propose un titre"; dire "la page des invités est servie"
-  adb shell input keyevent KEYCODE_HOME; sleep 20; adb shell dumpsys activity services app.sillon | grep -q "isForeground=true"
-  r="$(invite -X POST -d "" "http://127.0.0.1:27823/$code/suivi")"; echo "$r"; echo "$r" | grep -q '"place":3'; dire "la tablette répond aux invités pendant qu'une autre appli est devant"
-  adb shell input keyevent KEYCODE_SLEEP; sleep 15; invite -X POST -d "" "http://127.0.0.1:27823/$code/suivi" | grep -q '"place":3'; dire "et écran éteint"; adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true
+  demo="$5"; adb install -r "$demo"; adb shell am start -W -n app.sillon/.Principale; adb forward tcp:27823 tcp:47823; invite() { curl -s -m 14 -H "X-Sillon: 1" "$@" || true; }; sleep 6
+  appuyer "got it" || true; appuyer "demandes"; appuyer "ouvrir les demandes"; sleep 3; if bouton "allow" > /dev/null; then appuyer "allow"; fi; sleep 2; bouton "fermer" > /dev/null; photo 8-demandes
+  code="$(grep -o ':47823/[a-z0-9]\{4\}' /tmp/e.xml | head -1 | cut -d/ -f2)"; [ -n "$code" ] || { echo "Pas de code affiché"; exit 1; }; ici="http://127.0.0.1:27823/$code"
+  invite "$ici/" | grep "Propose un titre" > /dev/null; dire "la page des invités est servie"
+  adb shell input keyevent KEYCODE_HOME; sleep 20; adb shell dumpsys activity services app.sillon | grep "isForeground=true" > /dev/null
+  r="$(invite -X POST -d "q=essai" "$ici/cherche")"; echo "$r"; echo "$r" | grep -q 'spotify:track:essai1'; r="$(invite -X POST -d "q=spotify:track:essai1&prenom=Invité" "$ici/demande")"; echo "$r"; echo "$r" | grep -q '"place":2'; dire "un invité cherche et propose pendant qu'une autre appli est devant"
+  adb shell input keyevent KEYCODE_SLEEP; sleep 15; r="$(invite -X POST -d "" "$ici/suivi")"; echo "$r"; echo "$r" | grep -q '"place":2'; dire "et écran éteint"
+  adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true; adb shell am start -W -n app.sillon/.Principale; sleep 3; photo 9-demande-recue; bouton "accepter" > /dev/null; dire "la demande attend sur la tablette"
   if adb logcat -d | grep -E "FATAL EXCEPTION"; then exit 1; fi
+  adb shell pm clear app.sillon; adb install -r "$apk"
 fi
 avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
+[ "$nom" = tablette ] && bouton "got it" > /dev/null && appuyer "got it" || true
 if [ "$nom" = tele ]; then adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
 sleep 6; photo 5-accord; appuyer "update|install"
 for i in $(seq 30); do [ "$(version)" = 99.0.0 ] && break; sleep 1; done; photo 6-apres
