@@ -147,7 +147,7 @@ function ouvrirSolo(port) {
 }
 function actif(oui) {
   if (oui === undefined || oui === E.soloActif) return;
-  E.soloActif = oui;
+  E.soloActif = oui; if (oui) E.fixe = false;
   if (oui) { clearTimeout(minuteur); E.app = { nom: NOM, local: true }; envoi('get_state'); envoi('get_queue', { limit: 40 }); } else { E.app = null; releve(600); }
 }
 function recu(d) {
@@ -181,7 +181,7 @@ async function relever() {
     const d = await api('GET', '/me/player?additional_types=track,episode');
     if (E.soloActif) return;
     if (d?.item) {
-      E.piste = piste(d.item); caler(d.progress_ms || 0, d.is_playing); E.vol = d.device?.volume_percent ?? E.vol; E.alea = !!d.shuffle_state; E.rep = d.repeat_state || 'off'; E.ctx = d.context?.uri || '';
+      E.piste = piste(d.item); caler(d.progress_ms || 0, d.is_playing); E.vol = d.device?.volume_percent ?? E.vol; E.fixe = d.device?.supports_volume === false; E.alea = !!d.shuffle_state; E.rep = d.repeat_state || 'off'; E.ctx = d.context?.uri || '';
       E.app = d.device && { id: d.device.id, nom: d.device.name, type: d.device.type, local: d.device.name === NOM };
       // La file est aussi relue de temps en temps : un titre a pu être ajouté depuis un autre appareil.
       if (derniere !== E.piste.uri || !document.hidden && Date.now() - fileLue > 15e3) { derniere = E.piste.uri; lireFile(); }
@@ -221,7 +221,7 @@ export const lecture = async () => {
 export const suivant = () => E.soloActif ? envoi('skip_next') : web('POST', '/next');
 export const precedent = () => position() > 3000 ? aller(0) : E.soloActif ? envoi('skip_prev') : web('POST', '/previous');
 export const aller = async ms => { ms = Math.round(ms); caler(ms); avertir(); return E.soloActif ? envoi('seek', { position_ms: ms }) : web('PUT', '/seek?position_ms=' + ms); };
-let tv; export const volume = v => { E.vol = Math.max(0, Math.min(100, Math.round(v))); clearTimeout(tv); tv = setTimeout(() => Promise.resolve().then(() => E.soloActif ? envoi('set_volume', { volume: E.vol }) : web('PUT', '/volume?volume_percent=' + E.vol)).catch(e => dire(e.message)), 160); };
+let tv; export const volume = v => { E.vol = Math.max(0, Math.min(100, Math.round(v))); clearTimeout(tv); tv = setTimeout(() => Promise.resolve().then(() => E.soloActif ? envoi('set_volume', { volume: E.vol }) : web('PUT', '/volume?volume_percent=' + E.vol)).catch(e => { if (e.code === 403 && !E.soloActif) { dire('Cet appareil ne laisse pas Spotify régler son volume.'); releve(300); } else dire(e.message); }), 160); };
 export const aleatoire = async () => { E.alea = !E.alea; avertir(); return E.soloActif ? envoi('set_shuffle', { enabled: E.alea }) : web('PUT', '/shuffle?state=' + E.alea); };
 export const repeter = async () => {
   E.rep = { off: 'context', context: 'track', track: 'off' }[E.rep]; avertir();

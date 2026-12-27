@@ -13,9 +13,11 @@ let ta; const aide = () => { $('#aide').classList.add('on'); clearTimeout(ta); t
 let vu = '', H = 262, C = .03, H2 = 317, C2 = .03, liee = false;
 const rgb = (L, c, h) => 'rgb(' + okl(L, c, h).map(x => Math.round(Math.min(1, x) ** (1 / 2.2) * 255)).join(',') + ')';
 function poser(h, c, h2, c2) { H = h; C = c; H2 = h2; C2 = c2; const b = document.body.style; b.setProperty('--doux', rgb(.87, c * .4, h)); b.setProperty('--vif', rgb(.95, c * .9, h + 14)); b.setProperty('--nuit', rgb(.22, fondDe(h, c) * .7, h)); }
-function ajuste() { const t = $('#titre'); for (let n = 92; n >= 34; n -= 2) { t.style.fontSize = n + 'px'; if (t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= Math.max(215, n * 1.2)) break; } }
+function ajuste() { const t = $('#titre'), petit = document.body.classList.contains('avec'); for (let n = petit ? 46 : 92; n >= (petit ? 26 : 34); n -= 2) { t.style.fontSize = n + 'px'; if (t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= Math.max(petit ? 84 : 215, n * 1.2)) break; } }
+// Le titre suivant. Juste après un changement, la file reçue commence parfois encore par le titre en cours.
+function ensuite() { const p = E.piste, q = p && (E.file || []).find(x => x.uri && x.uri !== p.uri), e = $('#suite'), cle = q ? q.uri : ''; if (e.dataset.u === cle) return; e.dataset.u = cle; e.hidden = !q; if (!q) return; const [, b, s] = e.firstChild.children; b.textContent = q.nom; s.textContent = q.artistes; const i = e.lastChild, v = q.vig || q.img; i.hidden = !v; if (v) i.src = v; }
 function montrer() {
-  const ok = sp.connecte(), p = E.piste; $('#lien').hidden = ok; $('#rien').hidden = !ok || !!p; $('#jeu').hidden = !ok || !p; if (!ok) return relier();
+  const ok = sp.connecte(), p = E.piste; $('#lien').hidden = ok; $('#rien').hidden = !ok || !!p; $('#jeu').hidden = !ok || !p; if (!ok) return relier(); ensuite();
   if (!p || vu === p.uri) return; const premier = !vu; vu = p.uri; $('#titre').textContent = p.nom; $('#qui').textContent = p.artistes; $('#cov').hidden = !p.img; if (p.img) $('#cov').src = p.img; paroles(); ajuste(); if (premier) aide(); else elan = 1;
   if (p.vig) teinteDeImage(p.vig).then(t => { if (vu === p.uri) poser(...t); }); else poser(262, .03, 317, .03);
 }
@@ -32,7 +34,7 @@ function paroles() {
   if (de !== l) { de = l; rang = null; b.textContent = ''; for (const x of l) { const q = document.createElement('p'); q.textContent = x.x; b.append(q); } }
   const i = rangDe(l, sp.position() / 1000); if (i === rang) return; rang = i;
   let c = i; while (c < l.length - 1 && !(l[c] && l[c].x)) c++;
-  [...b.children].forEach((q, k) => { q.className = k === i ? 'on' : k < c ? 'dit' : ''; }); b.style.transform = `translateY(${Math.round(150 - b.children[c].offsetTop)}px)`;
+  [...b.children].forEach((q, k) => { q.className = k === i ? 'on' : k < c ? 'dit' : ''; }); b.style.transform = `translateY(${Math.round(84 - b.children[c].offsetTop)}px)`;
 }
 
 /* ---------- La vague ---------- */
@@ -46,8 +48,9 @@ function image(t) {
   const ok = sp.connecte() && E.piste, D = ok ? E.piste.duree : 0, joue = ok && E.joue, k = 1 - Math.exp(-dt * 4);
   elan *= Math.exp(-dt * 1.8); tps += dt * (joue ? 1 + elan : .3);
   // Le son sort d'une autre appli ou d'une enceinte : son niveau n'est pas lisible d'ici. La surface ondule d'elle-même, sans prétendre suivre le rythme.
+  // Un liseré en bas, qui avance avec le titre : la place est aux paroles (choix de Mathis le 27/12/2026).
   niv += ((joue ? .22 + .12 * Math.sin(tps * 1.7) + .08 * Math.sin(tps * 2.9) : 0) + elan * .5 - niv) * Math.min(1, dt * 6);
-  const cible = D ? [sp.position() / D, .3 + .4 * E.vol / 100] : [1.01, .24]; lieu = lieu ? vers(lieu, cible, k) : cible;
+  const cible = D ? [sp.position() / D, .135] : [1.01, .24]; lieu = lieu ? vers(lieu, cible, k) : cible;
   ombre += ((de ? 1 : 0) - ombre) * (1 - Math.exp(-dt * 3));
   const c = C * (H > 75 && H < 140 ? .6 : 1), tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.54, Math.max(.05, C2 * 1.8), H2), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)]; co = co ? vers(co, tons, 1 - Math.exp(-dt * 3.2)) : tons;
   M({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, ech);

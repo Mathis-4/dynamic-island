@@ -6,8 +6,8 @@ photo() { adb exec-out screencap -p > "$dossier/android-$nom-$1.png"; }
 (cd "$maj" && exec python3 -m http.server 8099) > "$dossier/android-$nom-serveur.txt" 2>&1 & serveur=$!
 fin() { kill $serveur || true; adb logcat -d > "$dossier/android-$nom-journal.txt" || true; }; trap fin EXIT
 adb install -r "$apk"; adb logcat -c; adb shell am start -W -n app.sillon/.Principale
-adb forward tcp:47822 tcp:47822
-essai() { curl -s -o /dev/null -w '%{http_code}' -m 5 -H "Origin: $1" "http://127.0.0.1:47822/sillon/defi?code=xxxx" || true; }
+adb forward tcp:27822 tcp:47822
+essai() { curl -s -o /dev/null -w '%{http_code}' -m 5 -H "Origin: $1" "http://127.0.0.1:27822/sillon/defi?code=xxxx" || true; }
 # La porte ne s'ouvre que si la page a démarré, fait son calcul et appelé l'appli.
 for i in $(seq 40); do [ "$(essai https://ailleurs.example)" = 403 ] && break; sleep 2; done
 photo 1-ouverture

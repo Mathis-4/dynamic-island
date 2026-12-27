@@ -7,15 +7,18 @@ body{background:#1b1d26;color:#F6F6F8;font:400 24px/1.35 "Albert Sans",system-ui
 #gl,#plat{position:fixed;left:0;top:0;width:100%;height:100%}#plat{background:linear-gradient(120deg,var(--nuit),#3a3f55)}
 main{position:fixed;left:0;top:0;width:100%;height:100%}
 h1{font:600 76px/1.02 "Mona Sans","Albert Sans",sans-serif;font-stretch:88%;letter-spacing:-.03em}
-#haut{position:absolute;left:64px;top:52px;right:64px;display:flex;align-items:flex-end}.avec #haut{right:600px}
-#cov{width:260px;height:260px;border-radius:8px;object-fit:contain;flex:none;margin-right:36px}#id{min-width:0;flex:1}
+#haut{position:absolute;left:64px;top:170px;right:64px;display:flex;align-items:center}
+#cov{width:300px;height:300px;border-radius:8px;object-fit:contain;flex:none;margin-right:44px}#id{min-width:0;flex:1}
 #titre{overflow-wrap:break-word;overflow:hidden;padding-bottom:.12em}
 #qui{font-size:28px;margin-top:8px;color:var(--doux);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#temps{position:absolute;left:64px;bottom:44px}#temps b{font:500 52px/1 "Mona Sans",sans-serif;font-stretch:85%;display:block}#temps span{color:var(--doux)}
-#par{position:absolute;right:48px;top:56px;width:520px;height:560px;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 66%,transparent)}
+/* Avec des paroles, elles prennent l'écran : la pochette et le titre se rangent en haut. */
+.avec #haut{top:40px;right:520px}.avec #cov{width:124px;height:124px;margin-right:26px}.avec #qui{font-size:25px;margin-top:2px}
+#suite{position:absolute;right:64px;top:59px;max-width:420px;display:flex;align-items:center;text-align:right}#suite div{min-width:0}#suite b,#suite small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#suite b{font-weight:600;font-size:25px}#suite small{font-size:21px;color:var(--doux)}#suite img{width:86px;height:86px;border-radius:4px;object-fit:contain;flex:none;margin-left:20px}
+#temps{position:absolute;left:64px;bottom:26px;font-size:24px}#temps b{font-weight:600;margin-right:8px}
+#par{position:absolute;left:64px;right:64px;top:184px;height:424px;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 15%,#000 78%,transparent)}
 #par div{transition:transform .55s cubic-bezier(.22,1,.36,1)}
-#par p{padding:9px 0;font:600 44px/1.1 "Mona Sans","Albert Sans",sans-serif;font-stretch:88%;letter-spacing:-.02em;overflow-wrap:break-word;opacity:.62;transform:scale(.72);transform-origin:0 50%;transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .45s}
-#par p.dit{opacity:.36}#par p.on{opacity:1;transform:none;color:var(--vif)}#par p:empty{padding:0}
+#par p{padding:7px 0;font:600 74px/1.05 "Mona Sans","Albert Sans",sans-serif;font-stretch:88%;letter-spacing:-.03em;overflow-wrap:break-word;opacity:.58;transform:scale(.64);transform-origin:0 50%;transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .45s}
+#par p.dit{opacity:.32}#par p.on{opacity:1;transform:none;color:var(--vif)}#par p:empty{padding:0}
 #lien,#rien{padding:120px 96px}#lien p,#rien p{margin-top:22px;max-width:900px;font-size:30px}#lien #code{font:600 104px/1.1 "Mona Sans",sans-serif;font-stretch:85%;max-width:none;margin-top:36px;white-space:pre}
-#aide{position:fixed;right:48px;bottom:40px;padding:14px 24px;border-radius:26px;background:rgba(16,18,26,.72);font-size:21px;opacity:0;transition:opacity .4s}#aide i{display:inline-block;width:26px}#aide.on{opacity:1}
-#dit{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#F6F6F8;color:#22242b;padding:14px 26px;border-radius:28px;opacity:0;transition:opacity .25s;max-width:1000px}#dit.on{opacity:1}
+#aide{position:fixed;right:64px;bottom:112px;padding:14px 24px;border-radius:26px;background:rgba(16,18,26,.72);font-size:21px;opacity:0;transition:opacity .4s}#aide i{display:inline-block;width:26px}#aide.on{opacity:1}
+#dit{position:fixed;left:50%;bottom:182px;transform:translateX(-50%);background:#F6F6F8;color:#22242b;padding:14px 26px;border-radius:28px;opacity:0;transition:opacity .25s;width:max-content;max-width:1000px}#dit.on{opacity:1}
