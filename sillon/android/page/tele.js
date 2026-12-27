@@ -4,6 +4,7 @@ import { maree, okl } from './maree.js';
 import { parolesDe, rangDe } from './paroles.js';
 import { teinteDeImage, fondDe } from './couleurs.js';
 import { attendreLien } from './lien.js';
+import { dessinQr } from './qr.js';
 const E = sp.E, $ = s => document.querySelector(s), mn = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 if (!AbortSignal.timeout) AbortSignal.timeout = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 
@@ -15,10 +16,16 @@ const rgb = (L, c, h) => 'rgb(' + okl(L, c, h).map(x => Math.round(Math.min(1, x
 function poser(h, c, h2, c2) { H = h; C = c; H2 = h2; C2 = c2; const b = document.body.style; b.setProperty('--doux', rgb(.87, c * .4, h)); b.setProperty('--vif', rgb(.95, c * .9, h + 14)); b.setProperty('--nuit', rgb(.22, fondDe(h, c) * .7, h)); }
 function ajuste() { const t = $('#titre'), petit = document.body.classList.contains('avec'); for (let n = petit ? 46 : 92; n >= (petit ? 26 : 34); n -= 2) { t.style.fontSize = n + 'px'; if (t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= Math.max(petit ? 84 : 215, n * 1.2)) break; } }
 // Le titre suivant. Juste après un changement, la file reçue commence parfois encore par le titre en cours.
-function ensuite() { const p = E.piste, q = p && (E.file || []).find(x => x.uri && x.uri !== p.uri), e = $('#suite'), cle = q ? q.uri : ''; if (e.dataset.u === cle) return; e.dataset.u = cle; e.hidden = !q; if (!q) return; const [, b, s] = e.firstChild.children; b.textContent = q.nom; s.textContent = q.artistes; const i = e.lastChild, v = q.vig || q.img; i.hidden = !v; if (v) i.src = v; }
+function ensuite() { const p = E.piste, q = p && (E.file || []).find(x => x.uri && x.uri !== p.uri), e = $('#suite'), cle = q ? q.uri : ''; $('#suite small').textContent = q && offerts[q.uri] ? 'Ensuite, proposé par ' + offerts[q.uri] : 'Ensuite'; if (e.dataset.u === cle) return; e.dataset.u = cle; e.hidden = !q; if (!q) return; const [, b, s] = e.firstChild.children; b.textContent = q.nom; s.textContent = q.artistes; const i = e.lastChild, v = q.vig || q.img; i.hidden = !v; if (v) i.src = v; }
+// « Les demandes » : la tablette dit à la télé quel code montrer, et qui a proposé quoi.
+let offerts = {}; const credit = () => { const p = E.piste; if (p) $('#qui').textContent = p.artistes + (offerts[p.uri] ? ', proposé par ' + offerts[p.uri] : ''); };
+window.demandesTele = (adresse, json) => {
+  let d = {}; try { d = JSON.parse(json); } catch (e) { /* réponse abîmée */ } if (d.cale) sp.cale.garder(d.cale); const b = $('#invit'), on = !!(d.ouvert && adresse); offerts = on && d.par || {}; credit(); ensuite();
+  if (on && b.dataset.a !== adresse) { b.dataset.a = adresse; b.lastChild.innerHTML = dessinQr(adresse); } b.hidden = !on; if (document.body.classList.contains('invite') !== on) { document.body.classList.toggle('invite', on); ajuste(); }
+};
 function montrer() {
   const ok = sp.connecte(), p = E.piste; $('#lien').hidden = ok; $('#rien').hidden = !ok || !!p; $('#jeu').hidden = !ok || !p; if (!ok) return relier(); ensuite();
-  if (!p || vu === p.uri) return; const premier = !vu; vu = p.uri; $('#titre').textContent = p.nom; $('#qui').textContent = p.artistes; $('#cov').hidden = !p.img; if (p.img) $('#cov').src = p.img; paroles(); ajuste(); if (premier) aide(); else elan = 1;
+  if (!p || vu === p.uri) return; const premier = !vu; vu = p.uri; $('#titre').textContent = p.nom; credit(); $('#cov').hidden = !p.img; if (p.img) $('#cov').src = p.img; paroles(); ajuste(); if (premier) aide(); else elan = 1;
   if (p.vig) teinteDeImage(p.vig).then(t => { if (vu === p.uri) poser(...t); }); else poser(262, .03, 317, .03);
 }
 async function relier() {
@@ -32,7 +39,7 @@ function paroles() {
   const p = E.piste, l = p && avec ? parolesDe(p, paroles) : null, b = $('#par div'); $('#par').hidden = !l;
   if (document.body.classList.contains('avec') !== !!l) { document.body.classList.toggle('avec', !!l); ajuste(); } if (!l) { de = null; return; }
   if (de !== l) { de = l; rang = null; b.textContent = ''; for (const x of l) { const q = document.createElement('p'); q.textContent = x.x; b.append(q); } }
-  const i = rangDe(l, sp.position() / 1000); if (i === rang) return; rang = i;
+  const i = rangDe(l, sp.instant()); if (i === rang) return; rang = i;
   let c = i; while (c < l.length - 1 && !(l[c] && l[c].x)) c++;
   [...b.children].forEach((q, k) => { q.className = k === i ? 'on' : k < c ? 'dit' : ''; }); b.style.transform = `translateY(${Math.round(84 - b.children[c].offsetTop)}px)`;
 }

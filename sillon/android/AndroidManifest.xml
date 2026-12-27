@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.sillon">
-  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- Les demandes : rester joignable écran éteint, et entendre la télé chercher la tablette. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <uses-feature android:name="android.software.leanback" android:required="false" />
   <!-- allowBackup non : la connexion à Spotify reste sur l'appareil. Trafic en clair : la page est servie par l'appli elle-même sous 127.0.0.1. -->
@@ -15,6 +21,7 @@
         <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
       </intent-filter>
     </activity>
+    <service android:name=".Veille" android:exported="false" />
     <receiver android:name=".Maj$Retour" android:exported="false" />
   </application>
 </manifest>

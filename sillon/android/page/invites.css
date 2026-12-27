@@ -1,0 +1,18 @@
+@font-face{font-family:"Mona Sans";font-weight:200 900;font-stretch:75% 125%;font-display:swap;src:url(titre.woff2) format("woff2")}
+@font-face{font-family:"Albert Sans";font-weight:400;font-display:swap;src:url(texte.ttf)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{background:#1b1e29}body{margin:0;min-height:100vh;color:#f6f6f8;font:400 17px/1.4 "Albert Sans",system-ui,sans-serif;background:linear-gradient(115deg,#4a5788,#343a5c 34%,#1b1e29 72%) 0 0/100% 210px no-repeat;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:absolute;left:0;right:0;top:0;height:211px;background:linear-gradient(transparent 20%,#1b1e29);pointer-events:none}
+main{position:relative;max-width:560px;margin:0 auto;padding:44px 20px 32px;min-height:100vh;display:flex;flex-direction:column}
+h1{margin:0 0 26px;font:600 42px/1 "Mona Sans",system-ui,sans-serif;font-stretch:88%;letter-spacing:-.03em}
+h2{margin:34px 0 6px;font:600 24px/1.1 "Mona Sans",system-ui,sans-serif;font-stretch:90%;letter-spacing:-.02em}
+label{display:block;margin:0 0 7px;color:#cfd3e4}
+input{width:100%;height:52px;padding:0 18px;border:0;border-radius:26px;background:#0f1119;color:#fff;font:inherit;-webkit-appearance:none;appearance:none}input::placeholder{color:#9da2b6}#qui{margin-bottom:18px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #dfe4f8;outline-offset:2px}
+.c{position:relative}.c input{padding-right:124px}
+button{height:44px;padding:0 18px;border:0;border-radius:22px;background:#dfe4f8;color:#1b1e29;font:inherit;font-weight:600;touch-action:manipulation}.c button{position:absolute;right:4px;top:4px}button:active{transform:scale(.96)}button:disabled{background:#343a50;color:#cfd3e4}
+#dit{margin:18px 0 0;padding:14px 18px;border-radius:18px;background:#0f1119}#dit.bon{background:#dfe4f8;color:#1b1e29}
+#res{margin-top:14px}.l{display:flex;align-items:center;gap:14px;padding:9px 0}.l img,.l .v{width:54px;height:54px;border-radius:4px;flex:none;background:#0f1119;object-fit:contain;display:block}.l p{margin:0;flex:1;min-width:0}.l b,.l small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.l b{font-weight:600}.l small{font-size:15px;color:#cfd3e4}
+.l em{flex:none;font-style:normal;font-size:15px;color:#cfd3e4}.l em.oui{color:#fff}
+footer{margin-top:auto;padding-top:40px;font-size:14px;color:#a9aec2}
+@media (max-width:350px){h1{font-size:36px}}

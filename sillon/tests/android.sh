@@ -29,8 +29,18 @@ else: sys.exit(1)
 P
 }
 appuyer() { local xy; for i in $(seq 20); do if xy="$(bouton "$1")"; then adb shell input tap $xy; return 0; fi; sleep 1; done; cp /tmp/e.xml "$dossier/android-$nom-ecran.txt" || true; photo bouton-absent; echo "Bouton absent : $1"; return 1; }
+# Les demandes : ouvertes depuis l'écran, puis la page des invités doit répondre alors qu'une autre appli est devant.
+if [ "$nom" = tablette ]; then
+  adb forward tcp:27823 tcp:47823; invite() { curl -s -m 14 -H "X-Sillon: 1" "$@" || true; }
+  appuyer "got it" || true; appuyer "écoute"; appuyer "demandes"; appuyer "ouvrir les demandes"; sleep 3; bouton "allow" > /dev/null && appuyer "allow"; sleep 2; photo 8-demandes
+  bouton x > /dev/null || true; code="$(grep -o ':47823/[a-z0-9]\{4\}' /tmp/e.xml | head -1 | cut -d/ -f2)"; [ -n "$code" ] || { echo "Pas de code affiché"; exit 1; }
+  invite "http://127.0.0.1:27823/$code/" | grep -q "Propose un titre"; dire "la page des invités est servie"
+  adb shell input keyevent KEYCODE_HOME; sleep 20; adb shell dumpsys activity services app.sillon | grep -q "isForeground=true"
+  r="$(invite -X POST -d "" "http://127.0.0.1:27823/$code/suivi")"; echo "$r"; echo "$r" | grep -q '"place":3'; dire "la tablette répond aux invités pendant qu'une autre appli est devant"
+  adb shell input keyevent KEYCODE_SLEEP; sleep 15; invite -X POST -d "" "http://127.0.0.1:27823/$code/suivi" | grep -q '"place":3'; dire "et écran éteint"; adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true
+  if adb logcat -d | grep -E "FATAL EXCEPTION"; then exit 1; fi
+fi
 avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
-[ "$nom" = tablette ] && appuyer "got it" || true
 if [ "$nom" = tele ]; then adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
 sleep 6; photo 5-accord; appuyer "update|install"
 for i in $(seq 30); do [ "$(version)" = 99.0.0 ] && break; sleep 1; done; photo 6-apres
