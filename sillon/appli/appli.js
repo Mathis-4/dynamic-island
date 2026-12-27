@@ -275,7 +275,7 @@ function teinte() { const u = E.piste?.vig || ''; if (u === teinteDe) return; te
 /* ---------- La marée ---------- */
 let M = null; try { M = maree($('#gl')); } catch (e) { console.warn('marée animée indisponible', e.message); }
 $('#gl').addEventListener('webglcontextlost', () => { M = null; $('#gl').hidden = true; plats(); });
-let dernier = '', elan = 0, niv = 0, tps = 0, reveil = 90, lieu = null, co = null, ombre = 0, glisse = 0, av = 0;
+let dernier = '', elan = 0, niv = 0, tps = 0, reveil = 90, lieu = null, co = null, ombre = 0, glisse = 0, av = 0, peint = 0;
 // Ce que Maia vient de passer : les titres vus ici, sinon ceux que l'historique de Spotify dit venir d'elle. Gardé le temps de la fenêtre.
 const passes = [];
 function choixMaia() {
@@ -356,7 +356,7 @@ function image(t) {
   if (E.joue) peindre(); if (!M || document.hidden || !innerHeight) return; // taille pas encore connue (Android, au lancement) : diviser par zéro noircirait l'écran pour de bon
   const doux = !calme.matches, k = doux ? 1 - Math.exp(-dt * 7) : 1; niv += (Math.min(1, vibration(dt) + elan * .6) - niv) * Math.min(1, dt * 18); elan *= Math.exp(-dt * 1.8); if (elan < .01) elan = 0;
   if (doux) tps += dt * (E.joue ? 1 + elan : .3);
-  if (E.joue && doux || elan) reveil = Math.max(reveil, 30); if (reveil < 0) return; reveil--;
+  if (E.joue && doux || elan) reveil = Math.max(reveil, 30); if (reveil < 0 && (!TAB || t - peint < 2000)) return; reveil = Math.max(-1, reveil - 1); peint = t; // Android jette parfois l'image d'une page immobile : la tablette la redessine toutes les 2 s
   // Écoute : largeur = avancement, hauteur = volume. Maia : la lumière prend tout. Ailleurs : elle devient la barre du bas.
   const D = E.piste?.duree, p = D ? sp.position() / D : 0, pied = $('.pied'), cible = S.v === 'maia' ? [1.01, maia() ? .56 : .34] : S.v === 'ecoute' ? D ? [p, TAB ? BARRE / innerHeight : E.vol / 100 * HAUT] : [1.01, TAB ? BARRE / innerHeight : .2] : [p, pied.offsetHeight / innerHeight];
   if (!lieu || !lieu.every(Number.isFinite)) lieu = cible; else { const g = glisse ? 1 : k; lieu = vers(lieu, cible, k); if (Math.abs(cible[0] - lieu[0]) < .004 || g === 1) lieu[0] = cible[0]; if (Math.abs(cible[0] - lieu[0]) > .001 || Math.abs(cible[1] - lieu[1]) > .002) reveil = Math.max(reveil, 45); }

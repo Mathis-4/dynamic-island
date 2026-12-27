@@ -39,6 +39,21 @@ if [ "$nom" = tablette ]; then
   r="$(invite -X POST -d "q=essai" "$ici/cherche")"; echo "$r"; echo "$r" | grep -q 'spotify:track:essai1'; r="$(invite -X POST -d "q=spotify:track:essai1&prenom=Invité" "$ici/demande")"; echo "$r"; echo "$r" | grep -q '"place":2'; dire "un invité cherche et propose pendant qu'une autre appli est devant"
   adb shell input keyevent KEYCODE_SLEEP; sleep 15; r="$(invite -X POST -d "" "$ici/suivi")"; echo "$r"; echo "$r" | grep -q '"place":2'; dire "et écran éteint"
   adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true; adb shell am start -W -n app.sillon/.Principale; sleep 3; photo 9-demande-recue; bouton "accepter" > /dev/null; dire "la demande attend sur la tablette"
+  adb logcat -d | grep -o "SONDE.*" | tail -25 || true; python3 - "$dossier/android-$nom-9-demande-recue.png" <<'P'
+import struct, sys, zlib
+d = open(sys.argv[1], 'rb').read(); w, h, prof, typ = struct.unpack('>IIBB', d[16:26]); i, z = 8, b''
+while i < len(d):
+    n, t = struct.unpack('>I4s', d[i:i + 8]); z += d[i + 8:i + 8 + n] if t == b'IDAT' else b''; i += n + 12
+o = 4 if typ == 6 else 3; r = zlib.decompress(z); pas = w * o; av = bytearray(pas); k = 0
+for y in range(h):  # le fond, tout en bas à gauche, ne doit pas être noir
+    f = r[k]; l = bytearray(r[k + 1:k + 1 + pas]); k += pas + 1
+    for x in range(160 * o):
+        a, b, c = (l[x - o] if x >= o else 0), av[x], (av[x - o] if x >= o else 0); e = a + b - c
+        l[x] = (l[x] + (0, a, b, (a + b) // 2, min((a, b, c), key=lambda v: abs(e - v)))[f]) & 255
+    av = l
+    if y == h * 7 // 10: s = l[60 * o:60 * o + 3]; print('fond', list(s)); sys.exit(sum(s) < 12 and 'La lumière est noire')
+P
+  dire "la lumière est dessinée"
   if adb logcat -d | grep "Process: app.sillon"; then exit 1; fi
   adb shell pm clear app.sillon; adb install -r "$apk"
 fi
