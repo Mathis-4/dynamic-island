@@ -41,7 +41,7 @@ Les demandes (1.7) : sur la tablette, Écoute, « Demandes », « Ouvrir les dem
 
 Décalage des paroles (1.7) : sur la tablette, Écoute, « Paroles », « Plus tôt » ou « Plus tard ». Le réglage est gardé pour chaque appareil d'écoute et repris par la télé.
 
-Mises à jour (1.6.1) : l'appli regarde à l'ouverture puis toutes les 6 heures la branche `appli-android` (`version.txt` et `sillon-<version>.apk`). Bouton « Mettre à jour » sur la tablette, touche OK sur l'annonce à la télé ; Android demande toujours l'accord. Le compte reste relié.
+Mises à jour (1.6.1) : l'appli regarde à l'ouverture, à chaque retour dedans, puis toutes les heures la branche `appli-android` (`version.txt` et `sillon-<version>.apk`). Bouton « Mettre à jour » sur la tablette, touche OK sur l'annonce à la télé (laissée sans réponse, elle devient un rappel en bas : touche Retour pour la rouvrir) ; Android demande toujours l'accord. Le compte reste relié.
 
 ## Désinstaller
 

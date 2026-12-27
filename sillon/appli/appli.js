@@ -553,6 +553,6 @@ setInterval(() => {
 let lune = ''; new Worker('horloge.js').onmessage = async () => { try { if (await nuit.battre()) { S.maiaApres = ''; dit('Bonne nuit.'); } } catch (e) { souci(e); } const t = nuit.texte(); if (t !== lune) { lune = t; maj(); } };
 if (TAB && window.Appareil.chercherMaj) {
   window.majDispo = v => { if (v !== neuve) { neuve = v; S.neufTard = false; S.v === 'regl' ? batir() : maj(); } }; window.majEtat = (e, t) => dit(t);
-  const chercher = () => window.Appareil.chercherMaj(); chercher(); setInterval(chercher, 6 * 36e5);
+  let vu = 0; const chercher = () => { vu = Date.now(); window.Appareil.chercherMaj(); }; chercher(); setInterval(chercher, 36e5); window.revenu = () => { if (Date.now() - vu > 20000) chercher(); };
 }
 if (!TAB) sp.veiller(); sp.releve(300); requestAnimationFrame(image);

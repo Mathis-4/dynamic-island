@@ -59,7 +59,8 @@ P
 fi
 avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
 [ "$nom" = tablette ] && bouton "got it" > /dev/null && appuyer "got it" || true
-if [ "$nom" = tele ]; then adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
+# À la télé : laissée 30 s sans réponse, l'annonce s'efface ; elle doit revenir quand on quitte puis rouvre Sillon, sinon OK ne lance rien.
+if [ "$nom" = tele ]; then sleep 32; photo 4b-rappel; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -W -n app.sillon/.Principale; sleep 7; photo 4c-revenue; adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
 sleep 6; photo 5-accord; appuyer "update|install"
 for i in $(seq 30); do [ "$(version)" = 99.0.0 ] && break; sleep 1; done; photo 6-apres
 [ "$(version)" = 99.0.0 ] || { echo "Toujours en $(version)"; exit 1; }; dire "mise à jour de $avant vers $(version)"
