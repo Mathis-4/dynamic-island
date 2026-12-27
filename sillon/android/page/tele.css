@@ -21,6 +21,7 @@ h1{font:600 76px/1.02 "Mona Sans","Albert Sans",sans-serif;font-stretch:88%;lett
 #par p.dit{opacity:.32}#par p.on{opacity:1;transform:none;color:var(--vif)}#par p:empty{padding:0}
 #lien,#rien{padding:120px 96px}#lien p,#rien p{margin-top:22px;max-width:900px;font-size:30px}#lien #code{font:600 104px/1.1 "Mona Sans",sans-serif;font-stretch:85%;max-width:none;margin-top:36px;white-space:pre}
 #aide{position:fixed;right:64px;bottom:112px;padding:14px 24px;border-radius:26px;background:rgba(16,18,26,.72);font-size:21px;opacity:0;transition:opacity .4s}#aide i{display:inline-block;width:26px}#aide.on{opacity:1}
+#rappel{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);font-size:21px;white-space:nowrap;color:var(--doux)}
 #dit{position:fixed;left:50%;bottom:182px;transform:translateX(-50%);background:#F6F6F8;color:#22242b;padding:14px 26px;border-radius:28px;opacity:0;transition:opacity .25s;width:max-content;max-width:1000px}#dit.on{opacity:1}
 #neuf{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:38px 52px 34px;border-radius:32px;background:#171a22;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 0 0 100vmax rgba(10,11,16,.55);text-align:center;font-size:27px;white-space:nowrap}#neuf b{font:600 46px/1.1 "Mona Sans","Albert Sans",sans-serif;font-stretch:88%;letter-spacing:-.02em}#neuf span{margin-left:16px;color:var(--doux)}#neuf p{margin-top:20px;color:var(--doux)}#neuf i{display:inline-block;width:40px}
 /* Le code à scanner par les invités, en bas à droite : la place des paroles se resserre à côté. */

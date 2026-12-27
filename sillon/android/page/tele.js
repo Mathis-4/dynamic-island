@@ -67,17 +67,21 @@ const faire = async f => { try { await f(); } catch (e) { dit(e instanceof sp.So
 const son = d => { if (E.fixe) return dit('Règle le volume sur l’enceinte : elle ne laisse pas Spotify le faire'); sp.cran(d); dit('Volume ' + E.vol + ' %'); };
 const ordres = { plus: () => son(5), moins: () => son(-5), lec: () => sp.lecture(), av: () => sp.suivant(), arr: () => sp.precedent(), paroles: () => { avec = !avec; localStorage.setItem('sillon.paroles', avec ? 'oui' : 'non'); paroles(); if (!avec) dit('Paroles coupées'); else if (!de) dit('Pas de paroles calées pour ce titre'); } };
 const touches = { Enter: 'lec', ' ': 'lec', ArrowRight: 'av', ArrowLeft: 'arr', ArrowDown: 'moins', ArrowUp: 'plus', ContextMenu: 'paroles', m: 'paroles' };
-window.toucheTele = n => { if (n === 'lec' && !$('#neuf').hidden) { cacher(); window.Appareil.installerMaj(); return; } aide(); if (sp.connecte() && E.piste && ordres[n]) faire(ordres[n]); };
+window.toucheTele = n => { if (n === 'lec' && !$('#neuf').hidden) { cacher(false); window.Appareil.installerMaj(); return; } aide(); if (sp.connecte() && E.piste && ordres[n]) faire(ordres[n]); };
 addEventListener('keydown', e => { if (e.key in touches) { e.preventDefault(); if (!e.repeat || /plus|moins/.test(touches[e.key])) window.toucheTele(touches[e.key]); } });
 
 /* ---------- Nouvelle version ---------- */
-let neuve = '', tn; const cacher = () => { clearTimeout(tn); $('#neuf').hidden = true; }; const chercher = () => { if (window.Appareil && window.Appareil.chercherMaj) window.Appareil.chercherMaj(); };
-window.majDispo = v => { if (v === neuve) return; neuve = v; $('#neuf span').textContent = v; $('#neuf').hidden = false; tn = setTimeout(cacher, 30000); };
-// Retour : ferme l'annonce. Elle reviendra à la prochaine ouverture.
-window.retourTele = () => { if ($('#neuf').hidden) return false; cacher(); return true; };
-window.majEtat = (e, t) => dit(t, e === 'non' ? 12000 : 30000);
+// L'annonce revient à chaque ouverture ou retour dans Sillon ; laissée sans réponse, elle devient un rappel discret. Mathis ne l'avait pas vue (27/12/2026).
+let neuve = '', tn, cherche = 0, pose = 0;
+const cacher = rappel => { clearTimeout(tn); $('#neuf').hidden = true; $('#rappel').hidden = !rappel; }; const annoncer = () => { clearTimeout(tn); $('#rappel').hidden = true; $('#neuf').hidden = false; tn = setTimeout(() => cacher(true), 30000); };
+const chercher = () => { cherche = Date.now(); if (window.Appareil && window.Appareil.chercherMaj) window.Appareil.chercherMaj(); };
+window.majDispo = v => { if (v === neuve) return; neuve = v; $('#neuf span').textContent = v; $('#rappel').textContent = 'Version ' + v + ' disponible : touche Retour'; annoncer(); };
+window.revenu = () => { if (Date.now() - cherche < 20000 || Date.now() - pose < 120000) return; neuve = ''; chercher(); };
+// Retour : rouvre l'annonce depuis le rappel, puis la ferme jusqu'au prochain retour dans Sillon.
+window.retourTele = () => { if (!$('#neuf').hidden) { cacher(false); return true; } if (!$('#rappel').hidden) { annoncer(); return true; } return false; };
+window.majEtat = (e, t) => { pose = e === 'non' ? 0 : Date.now(); if (e === 'non') $('#rappel').hidden = !neuve; dit(t, e === 'non' ? 12000 : 30000); };
 
 sp.surChangement(montrer, dit, montrer);
-poser(262, .03, 317, .03); montrer(); sp.releve(300); requestAnimationFrame(image); chercher(); setInterval(chercher, 6 * 36e5);
+poser(262, .03, 317, .03); montrer(); sp.releve(300); requestAnimationFrame(image); chercher(); setInterval(chercher, 36e5);
 if (document.fonts) document.fonts.load('600 90px "Mona Sans"').then(ajuste, () => {});
 setInterval(() => { if (!E.piste || $('#jeu').hidden) return; const pos = sp.position(), a = mn(pos); if ($('#temps b').textContent !== a) { $('#temps b').textContent = a; $('#temps span').textContent = 'sur ' + mn(E.piste.duree); } paroles(); }, 200);
