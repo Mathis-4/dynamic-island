@@ -50,11 +50,27 @@ export function maree(cv) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = (i + 1) % N, e = (j + 1) % N; g.set([r[j * N + i], r[j * N + d], r[e * N + i], r[e * N + d]], (j * N + i) * 4); }
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, g);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); // hors de l'image, elle se répète
-  const u = Object.fromEntries(['T', 'p', 'v', 'n', 't', 's', 'A', 'B', 'C', 'D'].map(k => [k, gl.getUniformLocation(P, k)]));
+  let nb = 0, vu = 0; const un = new Uint8Array(4), u = Object.fromEntries(['T', 'p', 'v', 'n', 't', 's', 'A', 'B', 'C', 'D'].map(k => [k, gl.getUniformLocation(P, k)]));
+  // Rend « false » si la carte graphique ne dessine plus : certaines s'arrêtent sans le dire et laissent un écran noir. Un point dessiné est toujours opaque.
   return (o, ech) => {
     const w = Math.max(1, Math.round(cv.clientWidth * ech)), h = Math.max(1, Math.round(cv.clientHeight * ech));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
     gl.uniform2f(u.T, w, h); for (const k in o) typeof o[k] === 'number' ? gl.uniform1f(u[k], o[k]) : gl.uniform3fv(u[k], o[k]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const t = Date.now(); if (nb++ > 5 && t - vu < 1500) return true; vu = t;
+    gl.readPixels(w >> 1, h >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, un); return un[3] > 0;
   };
+}
+// Dessine, et rallume la lumière sur une surface neuve si elle s'éteint. Après trois pannes en une minute, « panne » pose un fond simple.
+export function lumiere(id, panne) {
+  let M = null, pannes = [];
+  const allumer = () => {
+    const cv = document.getElementById(id); try { M = maree(cv); } catch (e) { M = null; console.warn('lumière indisponible', e.message); }
+    cv.addEventListener('webglcontextlost', () => { if (cv.isConnected) rallumer(); }); if (!M) panne();
+  };
+  const rallumer = () => {
+    const t = Date.now(); pannes = pannes.filter(x => t - x < 60000); pannes.push(t); console.warn('lumière éteinte, panne ' + pannes.length); M = null; if (pannes.length > 3) { panne(); return; }
+    const cv = document.getElementById(id); cv.replaceWith(cv.cloneNode()); allumer();
+  };
+  allumer(); return { get va() { return !!M; }, peindre(o, ech) { if (M && !M(o, ech)) { rallumer(); if (M) M(o, ech); } } };
 }

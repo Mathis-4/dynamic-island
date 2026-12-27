@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Propose un titre</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1b1e29">
+<link rel="stylesheet" href="invites.css">
+</head>
+<body>
+<main>
+<h1>Propose un titre</h1>
+<form id="f" novalidate>
+<label for="qui">Ton prénom</label><input id="qui" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="next">
+<label for="q">Le titre que tu veux entendre</label><div class="c"><input id="q" type="search" maxlength="80" autocomplete="off" placeholder="Titre ou artiste" enterkeyhint="search"><button>Chercher</button></div>
+</form>
+<p id="dit" role="status" hidden></p>
+<section id="res" aria-label="Résultats"></section>
+<section id="miens" hidden><h2>Tes titres</h2><div></div></section>
+<footer>Avec Spotify. Ton prénom et tes titres restent sur la tablette de la soirée et sont effacés ensuite.</footer>
+</main>
+<script src="invites.js"></script>
+</body>
+</html>

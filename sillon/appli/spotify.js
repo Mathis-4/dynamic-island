@@ -124,6 +124,9 @@ export const E = { piste: null, joue: false, pos: 0, t: performance.now(), vol: 
 let avertir = () => {}, dire = () => {}, perdu = () => {};
 export const surChangement = (f, g, h) => { avertir = f; dire = g; perdu = h; };
 export const position = () => Math.min(E.piste?.duree || 0, E.pos + (E.joue ? performance.now() - E.t : 0));
+// Paroles : une enceinte, surtout un groupe, joue après l'instant annoncé par Spotify. Le retard se règle à l'oreille, une fois par appareil.
+export const cale = { tout: () => lire('sillon.cale') || {}, garder: x => LS.setItem('sillon.cale', JSON.stringify(x)), lire: () => cale.tout()[E.app?.nom] ?? (E.soloActif || !E.app ? 0 : 250), pas: d => { if (E.app) cale.garder({ ...cale.tout(), [E.app.nom]: Math.max(-3000, Math.min(10000, cale.lire() + d)) }); } };
+export const instant = () => (position() - cale.lire()) / 1000;
 const caler = (ms, joue = E.joue) => { E.pos = Math.max(0, ms); E.t = performance.now(); E.joue = joue; };
 
 // Soloist annonce souvent un titre avec la durée d'un autre (vu le 25/12/2026) : l'avancement et les paroles étaient faux.

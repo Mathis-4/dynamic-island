@@ -1,5 +1,5 @@
 import * as sp from './spotify.js';
-import { maree, okl } from './maree.js';
+import { lumiere, okl } from './maree.js';
 import { parolesDe, rangDe } from './paroles.js';
 import { TR, preparer, recomposer, chercherSouvenirs } from './trouvailles.js';
 import * as nuit from './minuterie.js';
@@ -9,6 +9,8 @@ const E = sp.E, $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 // Dans l'appli Android (tablette) : pas de lecteur sur place, Sillon commande celui qu'on choisit.
 const TAB = !!window.Appareil; if (TAB) { document.documentElement.classList.add('tactile'); document.querySelector('meta[name=viewport]').content = 'width=1280'; }
+// « Les demandes » : seulement sur la tablette, le fichier n'existe pas sur le PC.
+const DM = TAB ? await import('./demandes.js').catch(() => null) : null;
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
 const ICI = TAB ? 'Le PC (Sillon)' : 'Ce PC';
 const mn = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
@@ -17,7 +19,7 @@ const aimes = new Map();
 
 /* ---------- Icônes ---------- */
 const P = { ecoute: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8"/>', biblio: '<path d="M5 4v16M10 4v16M14.5 4.6l4.6 15"/>', cherche: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', mini: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><rect x="11.5" y="12" width="6.5" height="4.5" rx="1.2" fill="currentColor"/>', regl: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', aime: '<path d="M12 20S4 15.2 4 9.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.4C20 15.2 12 20 12 20Z"/>', alea: '<path d="M3 7h3.5c5 0 6 10 11 10H21M18 14l3 3-3 3M3 17h3.5c1.6 0 2.7-1 3.6-2.4M13.5 9.4C14.5 8 15.7 7 17.5 7H21M18 4l3 3-3 3"/>', rep: '<path d="M4 12V9.5A3.500 3.500 0 0 1 7.500 6H20M17 3l3 3-3 3M20 12v2.500a3.500 3.500 0 0 1-3.500 3.500H4M7 21l-3-3 3-3"/>', plus: '<path d="M4 7h11M4 12h7M4 17h7M17 12v8M13 16h8"/>', ouvrir: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', pc: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M8 20h8"/>', tel: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>', ench: '<rect x="6" y="3" width="12" height="18" rx="3"/><circle cx="12" cy="14" r="3"/><path d="M12 7h.01"/>' };
-Object.assign(P, { paroles: '<path d="M5 6h14M5 11h9M5 16h12M5 21h6"/>', file: '<path d="M4 6h16M4 11h16M4 16h9M17 14v7l4-3.5z"/>', autre: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>', ferme: '<path d="M6 6l12 12M18 6L6 18"/>', lune: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/>', mix: '<circle cx="6" cy="12" r="2.500"/><path d="M8.500 12H12c3 0 3-6 6-6h2M12 12c3 0 3 6 6 6h2M12 12h8"/>', dossier: '<path d="M4 6h11M4 11h11M4 16h6M17 13v8M13 17h8"/>', son: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500ZM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>' });
+Object.assign(P, { moins: '<path d="M5 12h14"/>', plusv: '<path d="M5 12h14M12 5v14"/>', paroles: '<path d="M5 6h14M5 11h9M5 16h12M5 21h6"/>', file: '<path d="M4 6h16M4 11h16M4 16h9M17 14v7l4-3.5z"/>', autre: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>', ferme: '<path d="M6 6l12 12M18 6L6 18"/>', lune: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/>', mix: '<circle cx="6" cy="12" r="2.500"/><path d="M8.500 12H12c3 0 3-6 6-6h2M12 12c3 0 3 6 6 6h2M12 12h8"/>', dossier: '<path d="M4 6h11M4 11h11M4 16h6M17 13v8M13 17h8"/>', son: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500ZM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>' });
 const F = { lire: '<path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l11.6-7.4c.6-.4.6-1.3 0-1.7L8.600 3.700C7.900 3.300 7 3.800 7 4.600Z"/>', pause: '<rect x="5.500" y="4" width="4.800" height="16" rx="1.400"/><rect x="13.700" y="4" width="4.800" height="16" rx="1.400"/>', avant: '<path d="M5 5.300v13.400c0 .8.900 1.200 1.500.7l8.500-6.600c.5-.4.5-1.200 0-1.600L6.500 4.600C5.900 4.100 5 4.500 5 5.300Z"/><rect x="16.500" y="4.500" width="3" height="15" rx="1.200"/>', arr: '<path d="M19 5.300v13.400c0 .8-.9 1.200-1.500.7L9 12.800c-.5-.4-.5-1.200 0-1.600l8.500-6.600c.6-.5 1.500-.1 1.500.7Z"/><rect x="4.500" y="4.500" width="3" height="15" rx="1.200"/>' };
 const ic = n => `<svg class="i ${F[n] ? 'p' : ''}" viewBox="0 0 24 24" aria-hidden="true">${F[n] || P[n]}</svg>`;
 const bt = (a, n, l, cl = 'rond', x = '') => `<button class="${cl}" data-a="${a}" aria-label="${l}" title="${l}" ${x}>${ic(n)}</button>`;
@@ -81,7 +83,7 @@ const jeu = cl => bt('arr', 'arr', 'Titre précédent', cl) + bt('lec', E.joue ?
 const maia = () => E.soloActif && E.ctx === sp.DJ;
 const squelettes = {
   // Tablette : une télécommande. Rien ne se cache, la file reste à droite et la lumière devient la barre de lecture (choix de Mathis le 27/12/2026).
-  ecoute: () => TAB ? `<div class="ec tab">${tour()}<section><div class="haut" data-r="haut"></div><div class="jeu"><div class="cmd" data-r="btns"></div>${vol()}</div><p class="ph" aria-hidden="true"></p></section><section class="carte"><div class="seg" data-r="onglets"></div><div class="liste" data-r="cote"></div><div class="par" hidden><div></div></div></section></div>` : `<div class="ec">${tour()}<div class="haut" data-r="haut"></div><div class="par" hidden><div></div></div><div class="bas"><div class="cmd" data-r="btns"></div><div class="ap"><p class="doux">Après ce titre</p><div class="suites" role="group" aria-label="Après ce titre" data-r="suites"></div></div></div>${niveauVol()}</div>`,
+  ecoute: () => TAB ? `<div class="ec tab">${tour()}<section><div class="haut" data-r="haut"></div><div class="jeu"><div class="cmd" data-r="btns"></div><div class="volg">${bt('vMoins', 'moins', 'Moins fort')}${vol()}${bt('vPlus', 'plusv', 'Plus fort')}</div></div><p class="ph" aria-hidden="true"></p></section><section class="carte"><div class="seg" data-r="onglets"></div><div class="liste" data-r="cote"></div><div data-r="cale" style="display:contents"></div><div class="par" hidden><div></div></div></section></div>` : `<div class="ec">${tour()}<div class="haut" data-r="haut"></div><div class="par" hidden><div></div></div><div class="bas"><div class="cmd" data-r="btns"></div><div class="ap"><p class="doux">Après ce titre</p><div class="suites" role="group" aria-label="Après ce titre" data-r="suites"></div></div></div>${niveauVol()}</div>`,
   maia: () => `<div class="maia"><div data-r="mhaut"></div><section class="mchoix" data-r="mchoix"></section><div class="mbas" data-r="mbas"></div></div>`,
   idees: () => `<div class="tr" data-r="idees"></div>`,
   biblio: () => `<div class="bib"><section class="carte"><div class="seg" data-r="filtres"></div><div class="liste" data-r="cols"></div></section><section class="carte"><div data-r="tete" style="flex:none"></div><div class="tri" id="tri"><label class="champ">${ic('cherche')}<input id="fl" type="search" placeholder="Chercher dans cette liste" autocomplete="off" spellcheck="false" aria-label="Chercher dans cette liste"></label><select id="ordre" aria-label="Trier">${TRIS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div><div class="liste" data-r="titres"></div></section></div>`,
@@ -96,7 +98,7 @@ const souvenirDe = p => { const l = (TR.souvenirs || []).filter(x => x.uri !== p
 const heure = d => `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`;
 const morceaux = {
   haut: () => { const p = E.piste; if (!p) return `${cov('', 'cov')}<div class="id"><h1 id="gt">Rien en lecture</h1><p class="qui">${TAB ? 'Choisis un titre dans la Bibliothèque.' : 'Lance Maia, ou choisis un titre dans la Bibliothèque.'}</p><div class="gestes">${TAB ? `<button class="b pr" data-a="v" data-v="biblio">${ic('biblio')}Bibliothèque</button>` : `<button class="b pr" data-a="maia">${ic('lire')}Lancer Maia</button>`}${TAB ? '' : `<button class="b" data-a="tiroir">${ic('file')}Écoutés récemment</button>`}</div></div>`;
-    return `${p.img ? `<img class="cov" src="${esc(p.img)}" alt="Pochette de ${esc(p.album)}">` : cov('', 'cov')}<div class="id"><h1 id="gt" title="${esc(p.nom)}">${esc(p.nom)}</h1><p class="qui" title="${esc(p.artistes)}">${maia() ? 'Choisi par DJ Maia : ' : ''}${noms(p.qui, p.artistes)}</p>${p.album && p.album !== p.nom && p.album !== p.artistes ? `<p class="qui alb" title="${esc(p.album)}">Album : ${p.albumUri ? `<button data-a="album">${esc(p.album)}</button>` : esc(p.album)}</p>` : ''}<div class="gestes">${coeur(p.uri)}${TAB ? `<button class="b" data-a="rangeTitre">${ic('dossier')}Ranger</button>` : sansParoles ? `<button class="b" data-a="ouvrir" title="Pas de paroles calées pour ce titre : l’ouvrir dans Spotify">${ic('paroles')}Paroles dans Spotify</button>` : `<button class="b" data-a="paroles" aria-pressed="${avecParoles}">${ic('paroles')}Paroles</button>`}${TAB ? '' : `<button class="b" data-a="tiroir" aria-pressed="${S.tiroir}">${ic('file')}File d’attente</button>`}</div></div>`; },
+    return `${p.img ? `<img class="cov" src="${esc(p.img)}" alt="Pochette de ${esc(p.album)}">` : cov('', 'cov')}<div class="id"><h1 id="gt" title="${esc(p.nom)}">${esc(p.nom)}</h1><p class="qui" title="${esc(p.artistes)}">${maia() ? 'Choisi par DJ Maia : ' : ''}${noms(p.qui, p.artistes)}</p>${p.album && p.album !== p.nom && p.album !== p.artistes ? `<p class="qui alb" title="${esc(p.album)}">Album : ${p.albumUri ? `<button data-a="album">${esc(p.album)}</button>` : esc(p.album)}</p>` : ''}${DM?.par(p.uri) ? `<p class="qui alb">Proposé par ${esc(DM.par(p.uri))}</p>` : ''}<div class="gestes">${coeur(p.uri)}${TAB ? `<button class="b" data-a="rangeTitre">${ic('dossier')}Ranger</button>` : sansParoles ? `<button class="b" data-a="ouvrir" title="Pas de paroles calées pour ce titre : l’ouvrir dans Spotify">${ic('paroles')}Paroles dans Spotify</button>` : `<button class="b" data-a="paroles" aria-pressed="${avecParoles}">${ic('paroles')}Paroles</button>`}${TAB ? '' : `<button class="b" data-a="tiroir" aria-pressed="${S.tiroir}">${ic('file')}File d’attente</button>`}</div></div>`; },
   suites: () => { const p = E.piste, f = faceDe(p), so = souvenirDe(p), c = p?.albumUri && cols.get(p.albumUri);
     return tuile('tiroir', E.file[0], 'File d’attente', p ? 'Rien ensuite' : 'Rien pour l’instant') + tuile('glisser', f, 'Face cachée', !p ? 'Rien en lecture' : !c?.fini ? 'Je regarde le disque…' : 'Rien d’autre ici', f && S.mis.has(f.uri), 'face') + tuile('glisser', so, 'Retrouvailles', TR.souvenirs ? 'Pas encore de souvenirs' : 'Je cherche…', so && S.mis.has(so.uri), 'souvenir')
       + (TAB ? '' : `<button class="su" data-a="maiaApres" aria-pressed="${!!S.maiaApres}" ${maia() ? 'disabled' : ''}><span class="goutte"><i></i></span><span><small>${maia() ? 'Aux commandes' : 'Passer la main'}</small><b>DJ Maia</b></span></button>`); },
@@ -128,8 +130,9 @@ const morceaux = {
   bou: () => { const p = E.piste; return p ? `${cov(p.vig, 'vig')}<span><b title="${esc(p.nom)}">${esc(p.nom)}</b><small>${esc(p.artistes)}</small></span>` : `${cov('', 'vig')}<span><b>Rien en lecture</b><small>Choisis un titre</small></span>`; },
   bbt: () => jeu('rond'),
   regl: () => reglages(),
-  onglets: () => [['file', 'À suivre'], ['paroles', 'Paroles'], ['album', 'L’album'], ['recents', 'Récents']].map(([k, n]) => `<button data-a="tab" data-v="${k}" aria-pressed="${ongletVu() === k}">${n}</button>`).join(''),
-  cote: () => ongletVu() === 'paroles' ? sansParoles ? `<p class="attente">Pas de paroles calées pour ce titre.</p>` : '' : suiteDe(),
+  onglets: () => [['file', 'À suivre'], ['paroles', 'Paroles'], ['album', 'L’album'], ['recents', 'Récents'], ...(DM ? [['demandes', 'Demandes']] : [])].map(([k, n]) => `<button data-a="tab" data-v="${k}" aria-pressed="${ongletVu() === k}">${n}${k === 'demandes' && DM.nb() ? ` <b class="nb">${DM.nb()}</b>` : ''}</button>`).join(''),
+  cote: () => ongletVu() === 'demandes' ? DM.ecran() : ongletVu() === 'paroles' ? sansParoles ? `<p class="attente">Pas de paroles calées pour ce titre.</p>` : '' : suiteDe(),
+  cale: () => ongletVu() === 'paroles' && !sansParoles && E.app ? `<div class="cale"><button class="b" data-a="caleTot">Plus tôt</button><span class="doux">${sp.cale.lire() ? 'Décalage ' + (sp.cale.lire() / 1000).toLocaleString('fr-FR', { signDisplay: 'always' }) + ' s' : 'Sans décalage'}</span><button class="b" data-a="caleTard">Plus tard</button></div>` : '',
   neuf: () => neuve && !S.neufTard ? `<div class="neuf" role="status"><p><b>Nouvelle version disponible</b> <span class="doux">${esc(neuve)}</span></p><button class="b pr" data-a="majAppli">Mettre à jour</button><button class="b" data-a="neufTard">Plus tard</button></div>` : '',
   pop: () => S.pop ? `<div class="pop" role="group" aria-label="Où écouter"><h3>Où écouter</h3>${S.pop === true ? '<p>Recherche des appareils…</p>' : S.pop.map(a => `<button data-a="app" data-v="${esc(a.id)}" aria-pressed="${E.app ? E.app.local ? a.local : a.nom === E.app.nom : a.actif}">${ic(icApp(a))}${esc(a.local ? ICI : a.nom)}</button>`).join('') || '<p>Aucun appareil trouvé. Ouvre Spotify quelque part' + (TAB ? '' : ', ou installe le lecteur de ce PC') + '.</p>'}<button data-a="v" data-v="regl">${ic('regl')}Réglages</button></div>` : '',
   lune: () => nuit.active() ? `<button class="app" data-a="nuit" title="Minuterie de sommeil" aria-pressed="true">${ic('lune')}<span>${nuit.texte()}</span></button>` : bt('nuit', 'lune', 'Minuterie de sommeil'),
@@ -261,7 +264,7 @@ function dessiner() {
   if (E.piste && !aimes.has(E.piste.uri)) savoirAimes([E.piste]);
 }
 const voir = new IntersectionObserver(l => l.forEach(x => { if (!x.isIntersecting) return; voir.unobserve(x.target); const c = S.v === 'biblio' ? S.col : S.v === 'artiste' ? rayon(S.ar, rayonVu(S.ar)) : S.tab === 'album' && E.piste?.albumUri ? albumDe(E.piste) : cols.get('recents'); if (c && !c.fini) charger(c); }), { rootMargin: '400px', scrollMargin: '400px' });
-const volumes = () => { document.querySelectorAll('.ec .li').forEach(e => e.style.setProperty('--cr', E.vol / 100 * HAUT)); document.querySelectorAll('.vol').forEach(e => e.style.setProperty('--l', E.vol + '%')); document.querySelectorAll('.vv').forEach(e => { e.textContent = e.closest('.hv') ? E.volSu ? E.vol : '–' : E.fixe ? 'Sur l’enceinte' : E.volSu ? E.vol + ' %' : 'Inconnu'; }); document.querySelectorAll('.vol').forEach(e => { e.classList.toggle('fixe', E.fixe || !E.volSu); $('input', e).disabled = !!E.fixe; e.title = E.fixe ? 'Cet appareil ne laisse pas Spotify régler son volume' : E.volSu ? 'Volume' : 'Spotify ne connaît pas le volume de cet appareil : règle-le une fois ici'; }); document.querySelectorAll('.hv').forEach(e => e.style.setProperty('--v', E.vol / 100)); document.querySelectorAll('.plat').forEach(e => e.style.setProperty('--v', S.v === 'ecoute' ? TAB ? BARRE / innerHeight : E.vol / 100 * HAUT : 1)); document.querySelectorAll('.vo').forEach(e => { e.value = E.vol; }); };
+const volumes = () => { document.querySelectorAll('.ec .li').forEach(e => e.style.setProperty('--cr', E.vol / 100 * HAUT)); document.querySelectorAll('.vol').forEach(e => e.style.setProperty('--l', E.vol + '%')); document.querySelectorAll('.vv').forEach(e => { e.textContent = e.closest('.hv') ? E.volSu ? E.vol : '–' : E.fixe ? 'Sur l’enceinte' : E.volSu ? E.vol + ' %' : 'Inconnu'; }); document.querySelectorAll('.vol').forEach(e => { e.classList.toggle('fixe', E.fixe || !E.volSu); $('input', e).disabled = !!E.fixe; e.parentNode.querySelectorAll('[data-a=vMoins],[data-a=vPlus]').forEach(b => { b.disabled = !!E.fixe; }); e.title = E.fixe ? 'Cet appareil ne laisse pas Spotify régler son volume' : E.volSu ? 'Volume' : 'Spotify ne connaît pas le volume de cet appareil : règle-le une fois ici'; }); document.querySelectorAll('.hv').forEach(e => e.style.setProperty('--v', E.vol / 100)); document.querySelectorAll('.plat').forEach(e => e.style.setProperty('--v', S.v === 'ecoute' ? TAB ? BARRE / innerHeight : E.vol / 100 * HAUT : 1)); document.querySelectorAll('.vo').forEach(e => { e.value = E.vol; }); };
 
 let teinteDe = null, H = 262, C = .03, H2 = 317, C2 = .03;
 // Part de la fenêtre que la lumière remplit à plein volume.
@@ -270,9 +273,8 @@ function poser(h, c, h2 = h + 55, c2 = c) { H = h; C = c; H2 = h2; C2 = c2; cons
 function teinte() { const u = E.piste?.vig || ''; if (u === teinteDe) return; teinteDe = u; if (!u) return poser(262, .03); teinteDeImage(u).then(t => { if (u === teinteDe) poser(...t); }); }
 
 /* ---------- La marée ---------- */
-let M = null; try { M = maree($('#gl')); } catch (e) { console.warn('marée animée indisponible', e.message); }
-$('#gl').addEventListener('webglcontextlost', () => { M = null; $('#gl').hidden = true; plats(); });
-let dernier = '', elan = 0, niv = 0, tps = 0, reveil = 90, lieu = null, co = null, ombre = 0, glisse = 0, av = 0;
+const M = lumiere('gl', () => { $('#gl').hidden = true; plats(); });
+let dernier = '', elan = 0, niv = 0, tps = 0, reveil = 90, lieu = null, co = null, ombre = 0, glisse = 0, av = 0, peint = 0;
 // Ce que Maia vient de passer : les titres vus ici, sinon ceux que l'historique de Spotify dit venir d'elle. Gardé le temps de la fenêtre.
 const passes = [];
 function choixMaia() {
@@ -301,7 +303,7 @@ function ajuste() {
   for (let t = innerWidth <= 560 ? 44 : TAB ? 60 : Math.min(104, innerHeight * .115); t >= 26; t -= 2) { g.style.setProperty('--gt', t + 'px'); if (g.scrollWidth <= W + 1 && g.scrollHeight <= Math.max(reste, t * 1.15)) break; }
 }
 // Lumière sans relief, si la carte graphique ne suit pas.
-function plats() { $('#app').classList.toggle('plate', !M); document.querySelectorAll('.plat').forEach(e => { e.hidden = !!M; }); }
+function plats() { $('#app').classList.toggle('plate', $('#gl').hidden); document.querySelectorAll('.plat').forEach(e => { e.hidden = !$('#gl').hidden; }); }
 const teintees = new WeakSet();
 function petits() { document.querySelectorAll('.bande [data-u]').forEach(e => { if (teintees.has(e)) return; teintees.add(e); teinteDeImage(e.dataset.u).then(([h, c]) => { e.style.setProperty('--g', h.toFixed(0)); e.style.setProperty('--k', fondDe(h, c).toFixed(3)); }); }); }
 
@@ -316,7 +318,7 @@ async function niveau() {
   try { const r = await fetch('/local/niveau', { headers: { 'X-Sillon': '1' }, signal: f.signal, cache: 'no-store' }); if (r.ok) for (const l = r.body.getReader(); ;) { const { done, value } = await l.read(); if (done) break; if (value.length) brut = value[value.length - 1] / 255; } } catch { /* fenêtre cachée, pause ou programme arrêté */ }
   brut = 0; flux = null; repos = Date.now() + (f.signal.aborted ? 0 : 5000);
 }
-document.addEventListener('visibilitychange', niveau);
+document.addEventListener('visibilitychange', () => { niveau(); reveil = 60; });
 // 0 à 1, ramené à l'échelle du moment : la surface vit autant à bas volume. Sur un autre appareil : une respiration calme.
 function vibration(dt) {
   if (!E.joue || calme.matches) return 0; if (!E.soloActif || !flux) return .16 + .08 * Math.sin(tps * 1.7);
@@ -327,12 +329,12 @@ function vibration(dt) {
 let avecParoles = localStorage.getItem('sillon.paroles') !== 'non', sansParoles = false, parDe = null, parVu = '';
 function paroles() {
   const e = $('.par'), p = E.piste; if (!e) return; const l = p && (avecParoles || TAB) ? parolesDe(p, maj) : undefined, ec = e.parentNode, ph = $('.ph');
-  if (ph) { const t = l?.[rangDe(l, sp.position() / 1000)]?.x || ''; ph.hidden = S.tab === 'paroles'; if (ph.textContent !== t) ph.textContent = t; }
+  if (ph) { const t = l?.[rangDe(l, sp.instant())]?.x || ''; ph.hidden = S.tab === 'paroles'; if (ph.textContent !== t) ph.textContent = t; }
   e.hidden = !l || !!ph && S.tab !== 'paroles'; if (ec.classList.contains('avec') !== !!l) { ec.classList.toggle('avec', !!l); ajuste(); }
   if ((avecParoles || TAB) && l === null !== sansParoles) { sansParoles = l === null; maj(); }
   if (!l) return; const b = e.firstChild, neuf = parDe !== l || !b.firstChild;
   if (neuf) { parDe = l; parVu = null; b.replaceChildren(...l.map((x, k) => { const q = document.createElement('p'); q.textContent = x.x; q.dataset.a = 'phrase'; q.dataset.v = k; q.title = 'Aller à ce moment'; return q; })); }
-  const i = rangDe(l, sp.position() / 1000), cle = i + ' ' + e.clientHeight + ' ' + e.clientWidth; if (parVu === cle) return; parVu = cle;
+  const i = rangDe(l, sp.instant()), cle = i + ' ' + e.clientHeight + ' ' + e.clientWidth; if (parVu === cle) return; parVu = cle;
   // La phrase en cours reste à la même hauteur, les autres défilent. Pendant un passage sans paroles : la prochaine attend, sans être allumée.
   let c = i; while (c < l.length - 1 && !l[c]?.x) c++; const q = b.children[c]; b.classList.toggle('net', neuf);
   [...b.children].forEach((x, k) => { x.className = k === i ? 'on' : k < c ? 'dit' : ''; }); b.style.translate = `0 ${Math.round(e.clientHeight * .27 - q.offsetTop)}px`;
@@ -350,17 +352,17 @@ const vers = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 // Dessin en continu seulement quand quelque chose bouge et que la fenêtre se voit, 30 images par seconde hors geste (batterie).
 function image(t) {
   requestAnimationFrame(image); const dt = Math.min(.05, (t - av) / 1000); if (dt < (glisse || reveil > 30 ? .012 : .028)) return; av = t;
-  if (E.joue) peindre(); if (!M || document.hidden) return;
+  if (E.joue) peindre(); if (!M.va || document.hidden || !innerHeight) return; // taille pas encore connue (Android, au lancement) : diviser par zéro noircirait l'écran pour de bon
   const doux = !calme.matches, k = doux ? 1 - Math.exp(-dt * 7) : 1; niv += (Math.min(1, vibration(dt) + elan * .6) - niv) * Math.min(1, dt * 18); elan *= Math.exp(-dt * 1.8); if (elan < .01) elan = 0;
   if (doux) tps += dt * (E.joue ? 1 + elan : .3);
-  if (E.joue && doux || elan) reveil = Math.max(reveil, 30); if (reveil < 0) return; reveil--;
+  if (E.joue && doux || elan) reveil = Math.max(reveil, 30); if (reveil < 0 && (!TAB || t - peint < 2000)) return; reveil = Math.max(-1, reveil - 1); peint = t; // Android jette parfois l'image d'une page immobile : la tablette la redessine toutes les 2 s
   // Écoute : largeur = avancement, hauteur = volume. Maia : la lumière prend tout. Ailleurs : elle devient la barre du bas.
   const D = E.piste?.duree, p = D ? sp.position() / D : 0, pied = $('.pied'), cible = S.v === 'maia' ? [1.01, maia() ? .56 : .34] : S.v === 'ecoute' ? D ? [p, TAB ? BARRE / innerHeight : E.vol / 100 * HAUT] : [1.01, TAB ? BARRE / innerHeight : .2] : [p, pied.offsetHeight / innerHeight];
-  if (!lieu) lieu = cible; else { const g = glisse ? 1 : k; lieu = vers(lieu, cible, k); if (Math.abs(cible[0] - lieu[0]) < .004 || g === 1) lieu[0] = cible[0]; if (Math.abs(cible[0] - lieu[0]) > .001 || Math.abs(cible[1] - lieu[1]) > .002) reveil = Math.max(reveil, 45); }
+  if (!lieu || !lieu.every(Number.isFinite)) lieu = cible; else { const g = glisse ? 1 : k; lieu = vers(lieu, cible, k); if (Math.abs(cible[0] - lieu[0]) < .004 || g === 1) lieu[0] = cible[0]; if (Math.abs(cible[0] - lieu[0]) > .001 || Math.abs(cible[1] - lieu[1]) > .002) reveil = Math.max(reveil, 45); }
   const om = !TAB && S.v === 'ecoute' && $('.par')?.clientHeight ? 1 : 0; ombre += (om - ombre) * (doux ? 1 - Math.exp(-dt * 3) : 1); if (Math.abs(om - ombre) > .01) reveil = Math.max(reveil, 45);
   const kaki = H > 75 && H < 140 ? .6 : 1, c = C * kaki, tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.54, Math.max(.05, C2 * 1.8), H2), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)];
   co = co ? vers(co, tons, doux ? 1 - Math.exp(-dt * 3.2) : 1) : tons; if (Math.abs(co[0] - tons[0]) + Math.abs(co[2] - tons[2]) > .004) reveil = Math.max(reveil, 45);
-  M({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, Math.min(1, Math.sqrt(1.4e6 / (innerWidth * innerHeight))));
+  M.peindre({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, Math.min(1, Math.sqrt(1.4e6 / (innerWidth * innerHeight))));
 }
 
 /* ---------- Windows voit la musique (touches du clavier, pilule) ---------- */
@@ -409,12 +411,16 @@ async function reduire() {
 /* ---------- Actions ---------- */
 let td2; function dit(m) { const e = $('#dit'); if (!e) return; e.textContent = m; e.classList.add('on'); clearTimeout(td2); td2 = setTimeout(() => e.classList.remove('on'), 3200); }
 function souci(e) { if (!(e instanceof sp.Souci)) console.error(e); if (e.code === 'connexion' && S.v !== 'regl') vue(() => { S.v = 'regl'; }); setTimeout(() => dit(e instanceof sp.Souci ? e.message : 'Quelque chose n’a pas marché. Réessaie.'), 60); }
+const cranDe = d => { nuit.main(); sp.cran(d); volumes(); reveil = 60; };
+const decaler = d => { sp.cale.pas(d); parVu = ''; DM?.dire(); maj(); };
 const trouver = v => { const i = v.lastIndexOf(':'); return [v.slice(0, i), +v.slice(i + 1)]; };
 const lireCol = (c, i = 0, mel = false) => {
   if (c.uri) return sp.jouer({ context_uri: c.uri, ...(i && !mel ? { offset: { position: c.l[i].n } } : {}) }, mel);
   const l = (c.l || []).slice(i).filter(p => p?.jouable).map(p => p.uri); if (!l.length) throw new sp.Souci('Cette liste est vide.'); return sp.jouer({ uris: l.slice(0, 100) }, mel);
 };
 const act = {
+  caleTot: () => decaler(-250), caleTard: () => decaler(250),
+  vMoins: () => cranDe(-5), vPlus: () => cranDe(5),
   rangeTitre: () => { const b = $('[data-a=rangeTitre]').getBoundingClientRect(); menuSur(E.piste, b.left, b.bottom + 8); return act.mListe(); },
   majAppli: () => window.Appareil.installerMaj(), neufTard: () => { S.neufTard = true; maj(); },
   v: k => vue(() => { S.v = k; }), tiroir: () => { S.tiroir = !S.tiroir; S.pop = S.nuit = false; maj(); },
@@ -530,7 +536,8 @@ for (const t of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventList
 addEventListener('click', e => { if (avale) { avale = false; e.stopPropagation(); e.preventDefault(); } }, true);
 ecouter(document); addEventListener('resize', () => { ajuste(); peindre(); reveil = 60; });
 document.fonts?.load('600 100px "Mona Sans"').then(() => { ajuste(); parVu = ''; reveil = 60; }).catch(() => {});
-sp.surChangement(maj, dit, souci);
+if (DM) { Object.assign(act, DM.actions); DM.demarrer(maj, dit); }
+sp.surChangement(DM ? () => { DM.suivre(); maj(); } : maj, dit, souci);
 let erreur, lie; try { lie = await sp.retourConnexion(); } catch (e) { erreur = e; }
 if (!sp.connecte()) S.v = 'regl';
 batir(); poser(262, .03); if (erreur) souci(erreur); if (lie) dit(lie);

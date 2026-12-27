@@ -78,6 +78,13 @@ final class Lien {
     s.getOutputStream().flush();
   }
 
+  /** Où crier pour être entendu de toute la maison. */
+  static java.util.List<InetAddress> diffusions() throws IOException {
+    java.util.List<InetAddress> l = new java.util.ArrayList<InetAddress>(); l.add(InetAddress.getByName("255.255.255.255"));
+    for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) { if (!n.isUp() || n.isLoopback()) continue; for (java.net.InterfaceAddress a : n.getInterfaceAddresses()) if (a.getBroadcast() != null) l.add(a.getBroadcast()); }
+    return l;
+  }
+
   /** L'adresse de l'appareil sur le réseau de la maison (Wi-Fi ou câble), vide sans réseau. */
   static String adresse() {
     String autre = "";

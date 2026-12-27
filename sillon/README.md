@@ -37,6 +37,10 @@ La même appli Android (`sillon.apk`, dans les « Releases » de ce dépôt pour
 
 Pour relier le compte : ouvrir l'appli, puis sur le PC Sillon > Réglages > « Relier la tablette ou la télé », et recopier l'adresse et le code affichés.
 
+Les demandes (1.7) : sur la tablette, Écoute, « Demandes », « Ouvrir les demandes ». Un code à scanner s'affiche sur la tablette et sur la télé ; les invités, sur le même Wi-Fi, donnent leur prénom, cherchent et proposent un titre (trois en attente au plus par personne). Accepter, refuser, ou « Tout accepter ». La tablette reste joignable même quand une autre appli est devant ou que son écran est éteint. « Fermer » efface tout et change le code.
+
+Décalage des paroles (1.7) : sur la tablette, Écoute, « Paroles », « Plus tôt » ou « Plus tard ». Le réglage est gardé pour chaque appareil d'écoute et repris par la télé.
+
 Mises à jour (1.6.1) : l'appli regarde à l'ouverture puis toutes les 6 heures la branche `appli-android` (`version.txt` et `sillon-<version>.apk`). Bouton « Mettre à jour » sur la tablette, touche OK sur l'annonce à la télé ; Android demande toujours l'accord. Le compte reste relié.
 
 ## Désinstaller

@@ -31,6 +31,9 @@ public class Principale extends Activity {
   private boolean tele;
   private volatile Lien lien;
   private Maj maj;
+  private volatile Demandes demandes;
+  private Demandes.Tele suivi;
+  private volatile boolean garde;
 
   @Override protected void onCreate(Bundle etat) {
     super.onCreate(etat);
@@ -66,9 +69,14 @@ public class Principale extends Activity {
     super.onWindowFocusChanged(devant);
     if (devant) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
   }
-  @Override protected void onResume() { super.onResume(); vue.onResume(); vue.resumeTimers(); if (maj.attendAccord && maj.permis()) maj.installer(); }
-  @Override protected void onPause() { vue.onPause(); vue.pauseTimers(); super.onPause(); }
-  @Override protected void onDestroy() { fermerLien(); vue.destroy(); super.onDestroy(); }
+  @Override protected void onResume() { super.onResume(); vue.onResume(); vue.resumeTimers(); if (maj.attendAccord && maj.permis()) maj.installer(); suivre(); if (!tele && demandes == null) dire("window.reprise && window.reprise()"); }
+  // Demandes ouvertes : la page continue de répondre aux invités, même quand une autre appli est devant.
+  @Override protected void onPause() { if (suivi != null) { suivi.arreter(); suivi = null; } if (!garde) { fermerDemandes(); vue.onPause(); vue.pauseTimers(); } super.onPause(); }
+  private void suivre() {
+    if (tele && suivi == null) suivi = new Demandes.Tele(new Demandes.Tele.Vu() { @Override public void etat(String a, String j) { dire("window.demandesTele && window.demandesTele(" + JSONObject.quote(a) + "," + JSONObject.quote(j) + ")"); } });
+  }
+  private void fermerDemandes() { Demandes d = demandes; demandes = null; if (d != null) d.fermer(); Veille.arreter(this); }
+  @Override protected void onDestroy() { fermerLien(); fermerDemandes(); vue.destroy(); super.onDestroy(); }
 
   @Override public void onBackPressed() {
     final String retour = tele ? "retourTele" : "retourAppareil";
@@ -103,6 +111,29 @@ public class Principale extends Activity {
     @JavascriptInterface public String version() { return getString(R.string.version); }
     @JavascriptInterface public void chercherMaj() { maj.chercher(); }
     @JavascriptInterface public void installerMaj() { runOnUiThread(new Runnable() { @Override public void run() { maj.installer(); } }); }
+    /** Ouvre la porte que cherchent la télé et les invités. Rend l'adresse de la tablette, ou rien si elle n'est pas sur un réseau. */
+    @JavascriptInterface public String ouvrirPorte(String code) {
+      String ip = Lien.adresse();
+      if (tele || !code.matches("[a-z0-9]{4}") || ip.isEmpty()) return "";
+      if (demandes != null && !demandes.code.equals(code)) { demandes.fermer(); demandes = null; }
+      if (demandes == null) try {
+        demandes = new Demandes(code, new Demandes.Suite() {
+          @Override public void demande(String js) { dire(js); }
+          @Override public InputStream fichier(String nom) throws IOException { return getAssets().open("appli/" + nom); }
+        });
+      } catch (IOException e) { return ""; }
+      return ip + ":" + Demandes.PORT;
+    }
+    @JavascriptInterface public void fermerPorte() { Principale.this.fermerDemandes(); }
+    /** Demandes ouvertes : la tablette reste joignable même quand une autre appli est devant. */
+    @JavascriptInterface public void veiller(boolean oui) {
+      garde = oui; avant = 0; if (!oui) { Veille.arreter(Principale.this); return; }
+      Veille.regler(Principale.this, 0);
+      if (android.os.Build.VERSION.SDK_INT >= 33) runOnUiThread(new Runnable() { @Override public void run() { requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1); } });
+    }
+    @JavascriptInterface public void repondreInvite(String id, String json) { Demandes d = demandes; if (d != null) d.repondre(id, json); }
+    @JavascriptInterface public void etatDemandes(String json, int nb) { Demandes d = demandes; if (d != null) { d.etat(json); if (garde && nb != avant) Veille.regler(Principale.this, avant = nb); } }
+    private int avant;
     @JavascriptInterface public String attendre(String defi, String code) {
       fermerLien();
       if (!defi.matches("[\\w-]{43}") || !code.matches("\\d{4}")) return "";
