@@ -174,8 +174,10 @@ function recu(d) {
 // Certains appareils jouent en annonçant un volume de 0 (vu par Mathis le 27/12/2026 sur la télé et la tablette). Un 0 n'est cru que
 // d'un appareil qui a déjà annoncé autre chose ; sinon on montre le dernier volume envoyé d'ici, ou qu'on ne le connaît pas.
 const parlants = new Set(), envoyes = new Map(), cherches = new Set(), refus = new Set();
+let regle = 0;
 function lireVolume(a) {
-  if (!a) return; const id = a.id || a.name, v = a.volume_percent; E.fixe = a.supports_volume === false || refus.has(id);
+  // Juste après un réglage d'ici, Spotify répond encore l'ancien volume : il ferait revenir le curseur en arrière.
+  if (!a) return; const id = a.id || a.name, v = a.volume_percent; E.fixe = a.supports_volume === false || refus.has(id); if (Date.now() - regle < 2500) return;
   if (v > 0) { parlants.add(id); E.vol = v; E.volSu = true; return; }
   if (v === 0 && parlants.has(id)) { E.vol = 0; E.volSu = true; return; }
   if (envoyes.has(id)) { E.vol = envoyes.get(id); E.volSu = true; } else E.volSu = false;
@@ -236,7 +238,7 @@ export const precedent = () => position() > 3000 ? aller(0) : E.soloActif ? envo
 export const aller = async ms => { ms = Math.round(ms); caler(ms); avertir(); return E.soloActif ? envoi('seek', { position_ms: ms }) : web('PUT', '/seek?position_ms=' + ms); };
 // Un cran de plus ou de moins. Volume inconnu : on part d'un niveau modéré.
 export const cran = d => volume(E.volSu ? E.vol + d : d > 0 ? 25 : 15);
-let tv; export const volume = v => { const id = E.app?.id || E.app?.nom; E.vol = Math.max(0, Math.min(100, Math.round(v))); E.volSu = true; if (!E.soloActif && id) envoyes.set(id, E.vol); clearTimeout(tv); tv = setTimeout(() => Promise.resolve().then(() => E.soloActif ? envoi('set_volume', { volume: E.vol }) : web('PUT', '/volume?volume_percent=' + E.vol)).catch(e => { if (e.code === 403 && !E.soloActif) { dire('Cet appareil ne laisse pas Spotify régler son volume.'); refus.add(id); envoyes.delete(id); releve(300); } else dire(e.message); }), 160); };
+let tv; export const volume = v => { const id = E.app?.id || E.app?.nom; regle = Date.now(); E.vol = Math.max(0, Math.min(100, Math.round(v))); E.volSu = true; if (!E.soloActif && id) envoyes.set(id, E.vol); clearTimeout(tv); tv = setTimeout(() => Promise.resolve().then(() => E.soloActif ? envoi('set_volume', { volume: E.vol }) : web('PUT', '/volume?volume_percent=' + E.vol)).catch(e => { if (e.code === 403 && !E.soloActif) { dire('Cet appareil ne laisse pas Spotify régler son volume.'); refus.add(id); envoyes.delete(id); regle = 0; releve(300); } else dire(e.message); }), 160); };
 export const aleatoire = async () => { E.alea = !E.alea; avertir(); return E.soloActif ? envoi('set_shuffle', { enabled: E.alea }) : web('PUT', '/shuffle?state=' + E.alea); };
 export const repeter = async () => {
   E.rep = { off: 'context', context: 'track', track: 'off' }[E.rep]; avertir();
@@ -276,4 +278,4 @@ export const sauter = async n => {
   if (n && E.ctx && !E.alea && p.source !== 'queue' && p.source !== 'autoplay') { try { return await jouer({ context_uri: E.ctx, offset: { uri: p.uri } }); } catch (e) { if (e.code !== 404 && e.code !== 400 && e.code !== 403) throw e; } }
   for (let i = 0; i <= Math.min(n, 20); i++) { await suivant(); if (i < n) await dodo(180); }
 };
-export const transferer = async id => { await api('PUT', '/me/player', { device_ids: [id], play: E.joue }); releve(900); };
+export const transferer = async id => { regle = 0; await api('PUT', '/me/player', { device_ids: [id], play: E.joue }); releve(900); };
