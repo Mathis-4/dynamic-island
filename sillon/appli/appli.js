@@ -319,7 +319,7 @@ async function niveau() {
   try { const r = await fetch('/local/niveau', { headers: { 'X-Sillon': '1' }, signal: f.signal, cache: 'no-store' }); if (r.ok) for (const l = r.body.getReader(); ;) { const { done, value } = await l.read(); if (done) break; if (value.length) brut = value[value.length - 1] / 255; } } catch { /* fenêtre cachée, pause ou programme arrêté */ }
   brut = 0; flux = null; repos = Date.now() + (f.signal.aborted ? 0 : 5000);
 }
-document.addEventListener('visibilitychange', niveau);
+document.addEventListener('visibilitychange', () => { niveau(); reveil = 60; });
 // 0 à 1, ramené à l'échelle du moment : la surface vit autant à bas volume. Sur un autre appareil : une respiration calme.
 function vibration(dt) {
   if (!E.joue || calme.matches) return 0; if (!E.soloActif || !flux) return .16 + .08 * Math.sin(tps * 1.7);
@@ -353,13 +353,13 @@ const vers = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
 // Dessin en continu seulement quand quelque chose bouge et que la fenêtre se voit, 30 images par seconde hors geste (batterie).
 function image(t) {
   requestAnimationFrame(image); const dt = Math.min(.05, (t - av) / 1000); if (dt < (glisse || reveil > 30 ? .012 : .028)) return; av = t;
-  if (E.joue) peindre(); if (!M || document.hidden) return;
+  if (E.joue) peindre(); if (!M || document.hidden || !innerHeight) return; // taille pas encore connue (Android, au lancement) : diviser par zéro noircirait l'écran pour de bon
   const doux = !calme.matches, k = doux ? 1 - Math.exp(-dt * 7) : 1; niv += (Math.min(1, vibration(dt) + elan * .6) - niv) * Math.min(1, dt * 18); elan *= Math.exp(-dt * 1.8); if (elan < .01) elan = 0;
   if (doux) tps += dt * (E.joue ? 1 + elan : .3);
   if (E.joue && doux || elan) reveil = Math.max(reveil, 30); if (reveil < 0) return; reveil--;
   // Écoute : largeur = avancement, hauteur = volume. Maia : la lumière prend tout. Ailleurs : elle devient la barre du bas.
   const D = E.piste?.duree, p = D ? sp.position() / D : 0, pied = $('.pied'), cible = S.v === 'maia' ? [1.01, maia() ? .56 : .34] : S.v === 'ecoute' ? D ? [p, TAB ? BARRE / innerHeight : E.vol / 100 * HAUT] : [1.01, TAB ? BARRE / innerHeight : .2] : [p, pied.offsetHeight / innerHeight];
-  if (!lieu) lieu = cible; else { const g = glisse ? 1 : k; lieu = vers(lieu, cible, k); if (Math.abs(cible[0] - lieu[0]) < .004 || g === 1) lieu[0] = cible[0]; if (Math.abs(cible[0] - lieu[0]) > .001 || Math.abs(cible[1] - lieu[1]) > .002) reveil = Math.max(reveil, 45); }
+  if (!lieu || !lieu.every(Number.isFinite)) lieu = cible; else { const g = glisse ? 1 : k; lieu = vers(lieu, cible, k); if (Math.abs(cible[0] - lieu[0]) < .004 || g === 1) lieu[0] = cible[0]; if (Math.abs(cible[0] - lieu[0]) > .001 || Math.abs(cible[1] - lieu[1]) > .002) reveil = Math.max(reveil, 45); }
   const om = !TAB && S.v === 'ecoute' && $('.par')?.clientHeight ? 1 : 0; ombre += (om - ombre) * (doux ? 1 - Math.exp(-dt * 3) : 1); if (Math.abs(om - ombre) > .01) reveil = Math.max(reveil, 45);
   const kaki = H > 75 && H < 140 ? .6 : 1, c = C * kaki, tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.54, Math.max(.05, C2 * 1.8), H2), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)];
   co = co ? vers(co, tons, doux ? 1 - Math.exp(-dt * 3.2) : 1) : tons; if (Math.abs(co[0] - tons[0]) + Math.abs(co[2] - tons[2]) > .004) reveil = Math.max(reveil, 45);

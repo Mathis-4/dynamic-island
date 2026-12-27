@@ -39,7 +39,7 @@ if [ "$nom" = tablette ]; then
   r="$(invite -X POST -d "q=essai" "$ici/cherche")"; echo "$r"; echo "$r" | grep -q 'spotify:track:essai1'; r="$(invite -X POST -d "q=spotify:track:essai1&prenom=Invité" "$ici/demande")"; echo "$r"; echo "$r" | grep -q '"place":2'; dire "un invité cherche et propose pendant qu'une autre appli est devant"
   adb shell input keyevent KEYCODE_SLEEP; sleep 15; r="$(invite -X POST -d "" "$ici/suivi")"; echo "$r"; echo "$r" | grep -q '"place":2'; dire "et écran éteint"
   adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true; adb shell am start -W -n app.sillon/.Principale; sleep 3; photo 9-demande-recue; bouton "accepter" > /dev/null; dire "la demande attend sur la tablette"
-  if adb logcat -d | grep -E "FATAL EXCEPTION"; then exit 1; fi
+  if adb logcat -d | grep "Process: app.sillon"; then exit 1; fi
   adb shell pm clear app.sillon; adb install -r "$apk"
 fi
 avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
@@ -49,4 +49,4 @@ sleep 6; photo 5-accord; appuyer "update|install"
 for i in $(seq 30); do [ "$(version)" = 99.0.0 ] && break; sleep 1; done; photo 6-apres
 [ "$(version)" = 99.0.0 ] || { echo "Toujours en $(version)"; exit 1; }; dire "mise à jour de $avant vers $(version)"
 adb shell am start -W -n app.sillon/.Principale; sleep 6; [ "$(essai https://ailleurs.example)" = 403 ]; photo 7-rouverte; dire "la nouvelle version s'ouvre"
-if adb logcat -d | grep -E "FATAL EXCEPTION"; then exit 1; fi
+if adb logcat -d | grep "Process: app.sillon"; then exit 1; fi
