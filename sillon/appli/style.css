@@ -161,3 +161,15 @@ input.r{appearance:none;background:none;cursor:pointer}input.r::-webkit-slider-r
 .code{font:600 64px/1.1 "Mona Sans",sans-serif;font-stretch:85%;letter-spacing:.01em;white-space:pre-wrap;user-select:text}
 .lien{align-items:center}.lien input{flex:0 1 300px}
 .reg{grid-auto-rows:max-content}.reg .carte{min-height:max-content}.tactile .reg{grid-template-rows:none;align-content:start}.tactile .app{max-width:230px}
+.neuf{position:absolute;left:50%;bottom:112px;translate:-50% 0;display:flex;align-items:center;gap:12px;padding:14px 14px 14px 24px;border-radius:37px;background:#171a22;box-shadow:0 0 0 1px rgb(255 255 255/.1),0 18px 50px rgb(0 0 0/.45);z-index:8;white-space:nowrap}.neuf p{margin:0 10px 0 0}.neuf .b{margin:0}
+/* Tablette, écran Écoute : la télécommande */
+.ec.tab{height:calc(100dvh - 64px);--hc:290px;--barre:104px;grid-template:minmax(0,1fr)/minmax(0,1.3fr) minmax(0,1fr);gap:28px;padding:18px 36px calc(var(--barre) + 20px) 44px}.ec.tab>section{position:relative;pointer-events:none}.ec.tab>section>*{pointer-events:auto}
+.ec.tab>section:not(.carte){display:flex;flex-direction:column;gap:30px}.ec.tab .haut{gap:30px;padding:0;flex:none}.ec.tab .id{justify-content:center}.ec.tab .id .qui{font-size:22px}.ec.tab .id .alb{font-size:16px}
+.jeu{display:flex;align-items:center;justify-content:space-between;gap:26px}.ec.tab .cmd{gap:8px}.ec.tab .cmd .rond{width:62px;height:62px;border-radius:31px}.ec.tab .cmd .rond:not(.pl,[aria-pressed=true]){background:var(--voile)}.ec.tab .cmd .rond svg{width:25px;height:25px}.ec.tab .cmd .pl{width:92px;height:92px;border-radius:46px}.ec.tab .cmd .pl svg{width:38px;height:38px}
+.ec.tab .vol{flex:1;height:62px;border-radius:31px;padding:0 22px}.ec.tab .vol span{font-size:18px}
+.ph{font:600 32px/1.14 "Mona Sans","Albert Sans",sans-serif;font-stretch:88%;letter-spacing:-.02em;color:var(--plein);text-wrap:balance;overflow:hidden;min-height:0}
+.ec.tab .carte{padding:20px 22px 0;overflow:hidden}.ec.tab .seg{margin:0 0 10px -4px}.ec.tab .seg button{height:46px;border-radius:23px;padding:0 17px}.ec.tab .seg [aria-pressed=true]{background:var(--plein);color:var(--sur)}.ec.tab .cote:empty,.ec.tab .liste:empty{display:none}
+.ec.tab .par{position:relative;left:auto;top:auto;flex:1 1 0;min-height:0;width:auto;height:0;padding:0;text-shadow:none;display:block;mask:linear-gradient(transparent,#000 10%,#000 80%,transparent)}
+.ec.tab .pos{top:auto;bottom:0;height:var(--barre)}.ec.tab .li{left:0;top:auto;height:var(--barre)}.ec.tab .li p,.ec.tab .li.g p{left:44px;right:auto;bottom:34px;text-align:left;display:flex;align-items:baseline;gap:9px}.ec.tab .tps{font-size:30px}.ec.tab .t1{margin:0;font-size:17px}
+.tactile nav button{height:46px;border-radius:23px}
+.vol.fixe i{display:none}.vol.fixe input{cursor:default}

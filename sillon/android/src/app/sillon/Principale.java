@@ -30,12 +30,17 @@ public class Principale extends Activity {
   private WebView vue;
   private boolean tele;
   private volatile Lien lien;
+  private Maj maj;
 
   @Override protected void onCreate(Bundle etat) {
     super.onCreate(etat);
     UiModeManager mode = (UiModeManager) getSystemService(UI_MODE_SERVICE);
     tele = mode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || getPackageManager().hasSystemFeature("amazon.hardware.fire_tv") || getPackageManager().hasSystemFeature("android.software.leanback");
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    maj = new Maj(this, new Maj.Suite() {
+      @Override public void dispo(String v) { dire("window.majDispo && window.majDispo(" + JSONObject.quote(v) + ")"); }
+      @Override public void etat(String e, String t) { dire("window.majEtat && window.majEtat(" + JSONObject.quote(e) + "," + JSONObject.quote(t) + ")"); }
+    });
     creer();
   }
 
@@ -61,14 +66,14 @@ public class Principale extends Activity {
     super.onWindowFocusChanged(devant);
     if (devant) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
   }
-  @Override protected void onResume() { super.onResume(); vue.onResume(); vue.resumeTimers(); }
+  @Override protected void onResume() { super.onResume(); vue.onResume(); vue.resumeTimers(); if (maj.attendAccord && maj.permis()) maj.installer(); }
   @Override protected void onPause() { vue.onPause(); vue.pauseTimers(); super.onPause(); }
   @Override protected void onDestroy() { fermerLien(); vue.destroy(); super.onDestroy(); }
 
   @Override public void onBackPressed() {
-    if (tele) { finish(); return; }
-    vue.evaluateJavascript("window.retourAppareil ? window.retourAppareil() : false", new android.webkit.ValueCallback<String>() {
-      @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); }
+    final String retour = tele ? "retourTele" : "retourAppareil";
+    vue.evaluateJavascript("window." + retour + " ? window." + retour + "() : false", new android.webkit.ValueCallback<String>() {
+      @Override public void onReceiveValue(String v) { if ("true".equals(v)) return; if (tele) finish(); else moveTaskToBack(true); }
     });
   }
 
@@ -80,11 +85,12 @@ public class Principale extends Activity {
         case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: o = "lec"; break;
         case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_MEDIA_NEXT: case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: o = "av"; break;
         case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_MEDIA_PREVIOUS: case KeyEvent.KEYCODE_MEDIA_REWIND: o = "arr"; break;
-        case KeyEvent.KEYCODE_DPAD_DOWN: o = "paroles"; break;
-        case KeyEvent.KEYCODE_DPAD_UP: o = ""; break;
+        case KeyEvent.KEYCODE_DPAD_DOWN: o = "moins"; break;
+        case KeyEvent.KEYCODE_MENU: o = "paroles"; break;
+        case KeyEvent.KEYCODE_DPAD_UP: o = "plus"; break;
         default: break;
       }
-      if (o != null) { if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) dire("window.toucheTele && window.toucheTele('" + o + "')"); return true; }
+      if (o != null) { if (e.getAction() == KeyEvent.ACTION_DOWN && (e.getRepeatCount() == 0 || o.equals("plus") || o.equals("moins"))) dire("window.toucheTele && window.toucheTele('" + o + "')"); return true; }
     }
     return super.dispatchKeyEvent(e);
   }
@@ -95,6 +101,8 @@ public class Principale extends Activity {
   /** Ce que la page peut demander à l'appli. Rien d'autre que nos pages ne s'ouvre ici, sauf la connexion de Spotify. */
   class Pont {
     @JavascriptInterface public String version() { return getString(R.string.version); }
+    @JavascriptInterface public void chercherMaj() { maj.chercher(); }
+    @JavascriptInterface public void installerMaj() { runOnUiThread(new Runnable() { @Override public void run() { maj.installer(); } }); }
     @JavascriptInterface public String attendre(String defi, String code) {
       fermerLien();
       if (!defi.matches("[\\w-]{43}") || !code.matches("\\d{4}")) return "";
