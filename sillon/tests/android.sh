@@ -57,6 +57,15 @@ P
   if adb logcat -d | grep "Process: app.sillon"; then exit 1; fi
   adb shell pm clear app.sillon; adb install -r "$apk"
 fi
+# La télé : la musique commence dans une autre appli, Sillon passe devant tout seul ; on le quitte pendant la musique, il ne revient pas.
+if [ "$nom" = tele ]; then
+  devant() { adb shell dumpsys activity activities | grep -m1 -E "mResumedActivity|topResumedActivity|ResumedActivity:" | grep -q "$1"; }; faux() { adb shell am start -W -n com.spotify.essai/.Lecteur "$@" > /dev/null; }
+  adb install -r "$6"; adb shell input keyevent KEYCODE_HOME; faux; sleep 8; devant com.spotify.essai; faux --ez pause true; dire "sans autorisation, Sillon reste derrière"
+  adb shell cmd appops set app.sillon SYSTEM_ALERT_WINDOW allow; adb shell cmd notification allow_listener app.sillon/app.sillon.Guet; adb shell settings get secure enabled_notification_listeners | grep -q app.sillon
+  sleep 3; faux; for i in $(seq 15); do devant app.sillon && break; sleep 1; done; photo 3b-passe-devant; devant app.sillon; dire "la musique commence : Sillon passe devant"
+  adb shell input keyevent KEYCODE_HOME; sleep 9; if devant app.sillon; then echo "Sillon revient alors qu'on l'a quitté"; exit 1; fi; dire "quitté pendant la musique, il ne revient pas"
+  adb shell am force-stop com.spotify.essai
+fi
 avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
 [ "$nom" = tablette ] && bouton "got it" > /dev/null && appuyer "got it" || true
 # À la télé : laissée 30 s sans réponse, l'annonce s'efface ; elle doit revenir quand on quitte puis rouvre Sillon, sinon OK ne lance rien.

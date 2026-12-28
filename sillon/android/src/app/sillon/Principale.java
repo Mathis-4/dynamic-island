@@ -37,14 +37,18 @@ public class Principale extends Activity {
 
   @Override protected void onCreate(Bundle etat) {
     super.onCreate(etat);
-    UiModeManager mode = (UiModeManager) getSystemService(UI_MODE_SERVICE);
-    tele = mode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || getPackageManager().hasSystemFeature("amazon.hardware.fire_tv") || getPackageManager().hasSystemFeature("android.software.leanback");
+    tele = surTele(this); if (tele) Guet.rebrancher(this);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     maj = new Maj(this, new Maj.Suite() {
       @Override public void dispo(String v) { dire("window.majDispo && window.majDispo(" + JSONObject.quote(v) + ")"); }
       @Override public void etat(String e, String t) { dire("window.majEtat && window.majEtat(" + JSONObject.quote(e) + "," + JSONObject.quote(t) + ")"); }
     });
     creer();
+  }
+
+  static boolean surTele(android.content.Context c) {
+    UiModeManager mode = (UiModeManager) c.getSystemService(UI_MODE_SERVICE); android.content.pm.PackageManager p = c.getPackageManager();
+    return mode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION || p.hasSystemFeature("amazon.hardware.fire_tv") || p.hasSystemFeature("android.software.leanback");
   }
 
   private void creer() {
@@ -69,9 +73,9 @@ public class Principale extends Activity {
     super.onWindowFocusChanged(devant);
     if (devant) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
   }
-  @Override protected void onResume() { super.onResume(); vue.onResume(); vue.resumeTimers(); if (maj.attendAccord && maj.permis()) maj.installer(); dire("window.revenu && window.revenu()"); suivre(); if (!tele && demandes == null) dire("window.reprise && window.reprise()"); }
+  @Override protected void onResume() { super.onResume(); Guet.devant = true; vue.onResume(); vue.resumeTimers(); if (maj.attendAccord && maj.permis()) maj.installer(); dire("window.revenu && window.revenu()"); suivre(); if (!tele && demandes == null) dire("window.reprise && window.reprise()"); }
   // Demandes ouvertes : la page continue de répondre aux invités, même quand une autre appli est devant.
-  @Override protected void onPause() { if (suivi != null) { suivi.arreter(); suivi = null; } if (!garde) { fermerDemandes(); vue.onPause(); vue.pauseTimers(); } super.onPause(); }
+  @Override protected void onPause() { Guet.devant = false; if (suivi != null) { suivi.arreter(); suivi = null; } if (!garde) { fermerDemandes(); vue.onPause(); vue.pauseTimers(); } super.onPause(); }
   private void suivre() {
     if (tele && suivi == null) suivi = new Demandes.Tele(new Demandes.Tele.Vu() { @Override public void etat(String a, String j) { dire("window.demandesTele && window.demandesTele(" + JSONObject.quote(a) + "," + JSONObject.quote(j) + ")"); } });
   }
@@ -109,6 +113,8 @@ public class Principale extends Activity {
   /** Ce que la page peut demander à l'appli. Rien d'autre que nos pages ne s'ouvre ici, sauf la connexion de Spotify. */
   class Pont {
     @JavascriptInterface public String version() { return getString(R.string.version); }
+    /** Ce qui joue sur la télé même, si le PC a autorisé Sillon à le savoir. */
+    @JavascriptInterface public String entendu() { return Guet.entendu; }
     @JavascriptInterface public void chercherMaj() { maj.chercher(); }
     @JavascriptInterface public void installerMaj() { runOnUiThread(new Runnable() { @Override public void run() { maj.installer(); } }); }
     /** Ouvre la porte que cherchent la télé et les invités. Rend l'adresse de la tablette, ou rien si elle n'est pas sur un réseau. */

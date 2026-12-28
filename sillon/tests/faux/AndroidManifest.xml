@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pour les essais : une fausse appli de musique, qui annonce à Android un titre inventé sans jouer de son. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.spotify.essai">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
+  <application android:label="Faux lecteur">
+    <activity android:name=".Lecteur" android:exported="true" android:launchMode="singleTask" />
+  </application>
+</manifest>

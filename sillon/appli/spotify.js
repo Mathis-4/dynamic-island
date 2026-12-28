@@ -52,7 +52,8 @@ export async function lierAppareil(a) {
 export async function preparerLien() { const v = hasard(48); return { defi: await defiDe(v), finir: async (id, code) => { if (!/^[0-9a-f]{32}$/i.test(id)) throw new Souci('Le PC n’a pas envoyé le bon identifiant.'); LS.setItem(CLIENT, id); await demanderJeton({ grant_type: 'authorization_code', code, redirect_uri: RETOUR, code_verifier: v }); } }; }
 export const oublier = () => LS.removeItem(JETON);
 async function demanderJeton(champs) {
-  const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams({ client_id: client(), ...champs }) });
+  // Sans limite de temps, une demande perdue garderait le verrou du jeton, et plus rien ne passerait.
+  let r; try { r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', body: new URLSearchParams({ client_id: client(), ...champs }), signal: AbortSignal.timeout(15000) }); } catch { throw new Souci('Pas de connexion à Spotify.', 'reseau'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     if (j.error === 'invalid_grant') { oublier(); throw new Souci('La connexion à Spotify a expiré. Reconnecte-toi.', 'connexion'); }
@@ -78,7 +79,7 @@ export async function api(methode, chemin, corps, essai = 0, perime) {
   if (quota > Date.now()) throw new Souci('Spotify a atteint la limite de demandes. Réessaie dans quelques minutes.', 'quota');
   const j = await jeton(perime);
   let r;
-  try { r = await fetch('https://api.spotify.com/v1' + chemin, { method: methode, headers: { Authorization: 'Bearer ' + j, ...(corps ? { 'Content-Type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined }); }
+  try { r = await fetch('https://api.spotify.com/v1' + chemin, { method: methode, headers: { Authorization: 'Bearer ' + j, ...(corps ? { 'Content-Type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined, signal: AbortSignal.timeout(15000) }); }
   catch { throw new Souci('Pas de connexion à Spotify.', 'reseau'); }
   if (r.status === 401 && !essai) return api(methode, chemin, corps, 1, j);
   const t = await r.text(); let d = null; try { d = JSON.parse(t); } catch { /* réponse vide */ }
@@ -120,7 +121,7 @@ const pisteSolo = e => {
 };
 
 /* ---------- Lecture : Soloist quand il joue, sinon l'appareil en cours ---------- */
-export const E = { piste: null, joue: false, pos: 0, t: performance.now(), vol: 50, alea: false, rep: 'off', app: null, file: [], ctx: '', local: { etat: 'inconnu' }, solo: false, soloActif: false, soloLogue: false, volSu: false, fixe: false };
+export const E = { piste: null, joue: false, pos: 0, t: performance.now(), vol: 50, alea: false, rep: 'off', app: null, file: [], ctx: '', local: { etat: 'inconnu' }, solo: false, soloActif: false, soloLogue: false, volSu: false, fixe: false, panne: '' };
 let avertir = () => {}, dire = () => {}, perdu = () => {};
 export const surChangement = (f, g, h) => { avertir = f; dire = g; perdu = h; };
 export const position = () => Math.min(E.piste?.duree || 0, E.pos + (E.joue ? performance.now() - E.t : 0));
@@ -190,28 +191,32 @@ function lireVolume(a) {
 }
 
 // Sans Soloist : on relit l'état de temps en temps, le moins possible (la limite de demandes n'est pas publiée).
-let derniere = '';
+let derniere = '', vides = 0;
 export function releve(dans = 0) { clearTimeout(minuteur); minuteur = setTimeout(relever, dans); }
 async function relever() {
   if (E.soloActif || !connecte()) return;
   let suite = 20e3;
   try {
-    const d = await api('GET', '/me/player?additional_types=track,episode');
+    let d = await api('GET', '/me/player?additional_types=track,episode');
+    // Spotify répond parfois « rien » alors qu'un titre joue : l'autre question est posée les premières fois.
+    if (!d?.item && vides < 4 && !E.soloActif) { const c = await api('GET', '/me/player/currently-playing?additional_types=track,episode').catch(() => null); if (c?.item && c.is_playing) d = c; }
+    E.panne = '';
     if (E.soloActif) return;
     if (d?.item) {
+      vides = 0;
       E.piste = piste(d.item); caler(d.progress_ms || 0, d.is_playing); lireVolume(d.device); E.alea = !!d.shuffle_state; E.rep = d.repeat_state || 'off'; E.ctx = d.context?.uri || '';
       E.app = d.device && { id: d.device.id, nom: d.device.name, type: d.device.type, local: d.device.name === NOM };
       // La file est aussi relue de temps en temps : un titre a pu être ajouté depuis un autre appareil.
       if (derniere !== E.piste.uri || !document.hidden && Date.now() - fileLue > 15e3) { derniere = E.piste.uri; lireFile(); }
       suite = !E.joue ? 20e3 : Math.min(document.hidden ? 30e3 : 8e3, E.piste.duree - E.pos + 700);
-    } else { caler(position(), false); E.app = null; }
+    } else { caler(position(), false); E.app = null; if (vides++ < 12) suite = 5e3; }
     avertir();
-  } catch (e) { suite = e.code === 'quota' ? Math.max(5e3, quota - Date.now() + 500) : 30e3; if (e.code === 'connexion') perdu(e); }
+  } catch (e) { suite = e.code === 'quota' ? Math.max(5e3, quota - Date.now() + 500) : E.piste ? 30e3 : 8e3; E.panne = e instanceof Souci ? e.message : 'Spotify ne répond pas.'; avertir(); if (e.code === 'connexion') perdu(e); }
   releve(Math.max(1000, suite));
 }
 let fileLue = 0;
 async function lireFile() { fileLue = Date.now(); try { const d = await api('GET', '/me/player/queue'); if (!E.soloActif) { E.file = (d?.queue || []).map(t => piste(t)); avertir(); } } catch { /* la file reste celle d'avant */ } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !E.soloActif) releve(200); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !E.soloActif) { vides = 0; releve(200); } });
 
 /* ---------- Le petit programme sur ce PC ---------- */
 export const local = async (ordre, x) => { const r = await fetch('/local' + (ordre ? '/' + ordre : ''), { method: ordre ? 'POST' : 'GET', headers: { 'X-Sillon': '1', 'X-Joue': E.soloActif && E.joue ? '1' : '0' }, cache: 'no-store', ...x }); if (!r.ok) throw new Souci('Le programme Sillon ne répond pas.'); return r.json(); };

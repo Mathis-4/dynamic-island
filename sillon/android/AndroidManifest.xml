@@ -10,6 +10,8 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+  <!-- Sur la télé : passer devant quand la musique commence. Bloqué tant que le PC ne l'a pas autorisé (ouvrir-sur-tele.ps1). -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
   <uses-feature android:name="android.software.leanback" android:required="false" />
   <!-- allowBackup non : la connexion à Spotify reste sur l'appareil. Trafic en clair : la page est servie par l'appli elle-même sous 127.0.0.1. -->
@@ -22,6 +24,9 @@
       </intent-filter>
     </activity>
     <service android:name=".Veille" android:exported="false" />
+    <service android:name=".Guet" android:label="Sillon" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+    </service>
     <receiver android:name=".Maj$Retour" android:exported="false" />
   </application>
 </manifest>
