@@ -43,6 +43,19 @@ Décalage des paroles (1.7) : sur la tablette, Écoute, « Paroles », « Plus t
 
 Mises à jour (1.6.1) : l'appli regarde à l'ouverture, à chaque retour dedans, puis toutes les heures la branche `appli-android` (`version.txt` et `sillon-<version>.apk`). Bouton « Mettre à jour » sur la tablette, touche OK sur l'annonce à la télé (laissée sans réponse, elle devient un rappel en bas : touche Retour pour la rouvrir) ; Android demande toujours l'accord. Le compte reste relié.
 
+### Sillon à la place de l'écran d'Alexa (1.8)
+
+Quand de la musique commence sur le Fire TV, Sillon passe devant au bout de 4 secondes, et la musique continue. Le quitter pendant la musique est respecté : il ne revient qu'au prochain début. Le Fire TV n'a pas de réglage pour l'autoriser : à faire une fois depuis le PC.
+
+1. Sur la télé : Paramètres, Ma Fire TV, À propos, sept appuis sur le nom de l'appareil, puis Options pour les développeurs, « Débogage ADB » activé.
+2. Sur le PC, dans PowerShell :
+
+```powershell
+iex ((irm https://raw.githubusercontent.com/Mathis-4/dynamic-island/main/sillon/android/ouvrir-sur-tele.ps1).TrimStart([char]0xFEFF))
+```
+
+3. Accepter le message qui apparaît sur la télé, puis couper « Débogage ADB » : l'autorisation reste.
+
 ## Désinstaller
 
 Fermer Sillon, puis :

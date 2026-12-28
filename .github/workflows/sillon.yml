@@ -49,6 +49,7 @@ jobs:
           keytool -genkeypair -keystore cle.p12 -storetype PKCS12 -storepass essaiessai -alias sillon -keyalg RSA -keysize 2048 -validity 30 -dname CN=Essai
           SOURCE_ESSAI=http://10.0.2.2:8099/ "$GITHUB_WORKSPACE/sillon/android/construire.sh" sillon.apk cle.p12 mdp.txt
           PAGE_ESSAI="$GITHUB_WORKSPACE/sillon/tests/essai-tablette.js" "$GITHUB_WORKSPACE/sillon/android/construire.sh" demandes.apk cle.p12 mdp.txt
+          "$GITHUB_WORKSPACE/sillon/tests/faux/construire.sh" faux.apk cle.p12 mdp.txt
           VERSION_ESSAI=99.0.0 "$GITHUB_WORKSPACE/sillon/android/construire.sh" maj/sillon-99.0.0.apk cle.p12 mdp.txt && echo 99.0.0 > maj/version.txt
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -59,7 +60,7 @@ jobs:
           profile: ${{ matrix.profil }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: sillon/tests/android.sh "$RUNNER_TEMP/sillon.apk" "$RUNNER_TEMP/captures" ${{ matrix.nom }} "$RUNNER_TEMP/maj" "$RUNNER_TEMP/demandes.apk"
+          script: sillon/tests/android.sh "$RUNNER_TEMP/sillon.apk" "$RUNNER_TEMP/captures" ${{ matrix.nom }} "$RUNNER_TEMP/maj" "$RUNNER_TEMP/demandes.apk" "$RUNNER_TEMP/faux.apk"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'sillon-android-${{ matrix.nom }}', path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }

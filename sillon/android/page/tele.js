@@ -24,10 +24,14 @@ window.demandesTele = (adresse, json) => {
   if (on && b.dataset.a !== adresse) { b.dataset.a = adresse; b.lastChild.innerHTML = dessinQr(adresse); } b.hidden = !on; if (document.body.classList.contains('invite') !== on) { document.body.classList.toggle('invite', on); ajuste(); }
 };
 function montrer() {
-  const ok = sp.connecte(), p = E.piste; $('#lien').hidden = ok; $('#rien').hidden = !ok || !!p; $('#jeu').hidden = !ok || !p; if (!ok) return relier(); ensuite();
+  const ok = sp.connecte(), p = E.piste; $('#lien').hidden = ok; $('#rien').hidden = !ok || !!p; $('#jeu').hidden = !ok || !p; if (!ok) return relier(); if (!p) rien(); ensuite();
   if (!p || vu === p.uri) return; const premier = !vu; vu = p.uri; $('#titre').textContent = p.nom; credit(); $('#cov').hidden = !p.img; if (p.img) $('#cov').src = p.img; paroles(); ajuste(); if (premier) aide(); else elan = 1;
   if (p.vig) teinteDeImage(p.vig).then(t => { if (vu === p.uri) poser(...t); }); else poser(262, .03, 317, .03);
 }
+// Rien reçu de Spotify : on dit pourquoi, et ce que la télé joue si on le sait (Mathis n'avait que « Rien en lecture », 28/12/2026).
+let entendu = {}; const ecrire = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+function rien() { const [h, p, q] = $('#rien').children, e = entendu; ecrire(h, e.titre || 'Rien en lecture'); ecrire(p, e.titre ? e.artiste || '' : 'Lance un titre depuis la tablette, le PC ou l’appli Spotify. Il s’affichera ici tout seul.'); ecrire(q, E.panne || (e.app ? 'La télé joue (' + e.app + '), mais Spotify n’en dit rien à Sillon pour l’instant.' : '')); }
+function ecouter() { if (document.hidden || !window.Appareil || !window.Appareil.entendu) return; let e = {}; try { e = JSON.parse(window.Appareil.entendu()); } catch (x) { /* réponse abîmée */ } const neuf = e.titre !== entendu.titre || e.app !== entendu.app; entendu = e; if (neuf && sp.connecte()) { if (e.app) sp.releve(400); if (!E.piste) rien(); } }
 async function relier() {
   if (liee) return; liee = true;
   try { const l = await attendreLien(() => location.reload(), m => { dit(m); liee = false; relier(); }); $('#code').textContent = l.adresse + '   ' + l.code; } catch (e) { $('#code').textContent = '…'; dit(e.message); setTimeout(() => { liee = false; relier(); }, 5000); }
@@ -82,6 +86,6 @@ window.retourTele = () => { if (!$('#neuf').hidden) { cacher(false); return true
 window.majEtat = (e, t) => { pose = e === 'non' ? 0 : Date.now(); if (e === 'non') $('#rappel').hidden = !neuve; dit(t, e === 'non' ? 12000 : 30000); };
 
 sp.surChangement(montrer, dit, montrer);
-poser(262, .03, 317, .03); montrer(); sp.releve(300); requestAnimationFrame(image); chercher(); setInterval(chercher, 36e5);
+poser(262, .03, 317, .03); montrer(); sp.releve(300); requestAnimationFrame(image); chercher(); setInterval(chercher, 36e5); ecouter(); setInterval(ecouter, 2000);
 if (document.fonts) document.fonts.load('600 90px "Mona Sans"').then(ajuste, () => {});
 setInterval(() => { if (!E.piste || $('#jeu').hidden) return; const pos = sp.position(), a = mn(pos); if ($('#temps b').textContent !== a) { $('#temps b').textContent = a; $('#temps span').textContent = 'sur ' + mn(E.piste.duree); } paroles(); }, 200);
