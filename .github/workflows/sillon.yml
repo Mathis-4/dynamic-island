@@ -40,7 +40,8 @@ jobs:
         include:
           - { nom: tablette, api: 34, cible: google_apis, arch: x86_64, profil: pixel_c }
           - { nom: tele, api: 30, cible: android-tv, arch: x86, profil: tv_1080p }
-          - { nom: telephone, api: 34, cible: google_apis, arch: x86_64, profil: pixel_6 }
+          # Android nu : les services Google de l'autre image redémarrent parfois et ferment Sillon avec eux (vu deux fois le 29/12/2026).
+          - { nom: telephone, api: 34, cible: default, arch: x86_64, profil: pixel_6 }
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends aapt apksigner zipalign libandroid-23-java dalvik-exchange
