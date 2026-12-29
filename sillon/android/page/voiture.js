@@ -28,10 +28,10 @@ function note() {
 }
 // D'un titre à l'autre : l'ancienne pochette part d'un côté, la nouvelle arrive de l'autre, en un quart de seconde. Si les appuis s'enchaînent, le
 // mouvement se raccourcit pour suivre le doigt. Les deux suivantes et la précédente sont déjà chargées.
-const pretes = new Map(); let sens = 1, quand = 0, dernier = 0, dessus = null;
+const pretes = new Map(); let dernier = 0, dessus = null;
 const preparer = p => { if (!p?.img) return null; let i = pretes.get(p.img); if (!i) { i = new Image(); i.alt = ''; i.src = p.img; i.pret = i.decode().then(() => { i.la = true; }, () => { pretes.delete(p.img); }); pretes.set(p.img, i); if (pretes.size > 12) pretes.delete(pretes.keys().next().value); if (p.vig) teinteDeImage(p.vig); } return i; };
 function changer(p, anime) {
-  const z = $('#cov'), i = preparer(p), vite = Date.now() - dernier < 450, d = Date.now() - quand < 5000 ? sens : 1; dernier = Date.now(); z.hidden = !i;
+  const z = $('#cov'), i = preparer(p), vite = Date.now() - dernier < 450, d = E.sens; dernier = Date.now(); z.hidden = !i;
   if (dessus !== i) for (const v of [...z.children]) if (v !== dessus) v.remove();
   const poserLa = () => {
     if (vu !== p.uri || dessus === i) return; const v = dessus; dessus = i; for (const a of i.getAnimations()) a.cancel(); z.append(i);
@@ -121,7 +121,7 @@ const LUM = [['Lumière auto', -1], ['Lumière douce', .35], ['Lumière basse', 
 /* ---------- Commandes ---------- */
 // Pas de réseau ou Spotify endormi : la touche de lecture d'Android marche quand même, comme celle du volant.
 const touche = n => { app.touche(n); if (n === 'lec') { E.joue = !E.joue; } sp.releve(2500); montrer(); };
-async function commande(n) { sens = n === 'arr' ? -1 : 1; quand = Date.now(); try { await { lec: sp.lecture, av: sp.suivant, arr: sp.precedent }[n](); } catch (e) { if (e.code === 'absent' && n === 'lec') return reveiller(() => sp.lecture()); if (!/absent|reseau/.test(e.code) && e.code !== 404) throw e; touche(n); } }
+async function commande(n) { try { await { lec: sp.lecture, av: sp.suivant, arr: sp.precedent }[n](); } catch (e) { if (e.code === 'absent' && n === 'lec') return reveiller(() => sp.lecture()); if (!/absent|reseau/.test(e.code) && e.code !== 404) throw e; touche(n); } }
 // Spotify n'est pas annoncé sur ce téléphone : on le réveille, on attend qu'il apparaisse, sinon on propose de l'ouvrir.
 async function reveiller(f) {
   if (muet) return; muet = true; dit('Réveil de Spotify…', 9000);
@@ -139,6 +139,8 @@ addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; app.toc(); if (b.id === 'tete') return ouvrir(!ouvert); if (ouvert && b.closest('#cmd')) ouvrir(true);
   try { await A[b.dataset.a]?.(b.dataset.v); } catch (x) { dit(x instanceof sp.Souci ? x.message : 'Quelque chose n’a pas marché. Réessaie.'); if (x.code === 'connexion') montrer(); }
 });
+// Ce que Spotify annonce sur ce téléphone, par exemple après un bouton du volant.
+window.spotifyDit = (quoi, uri, joue, pos) => { if (quoi === 'titre') sp.annonce(uri); else sp.annonceEtat(uri, joue, pos); };
 window.retourAppareil = () => { if (!$('#choix').hidden) { fermerChoix(); return true; } if (ouvert && E.piste) { ouvrir(false); return true; } return false; };
 
 /* ---------- Nouvelle version, retour dans l'appli ---------- */
