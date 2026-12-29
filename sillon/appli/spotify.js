@@ -192,22 +192,40 @@ function lireVolume(a) {
 
 // Sans Soloist : on relit l'état de temps en temps, le moins possible (la limite de demandes n'est pas publiée).
 let derniere = '', vides = 0;
+// En voiture, le titre suivant s'affiche dès l'appui, sans attendre Spotify : la file dit lequel. Les ordres partent un par un, dans l'ordre des appuis,
+// et une réponse qui parle encore d'un titre déjà passé est ignorée. Si Spotify joue finalement autre chose, c'est lui qui a raison.
+let coups = 0, partis = 0, chaine = Promise.resolve(), attendu = null; const passes = [];
+export const dAvant = () => passes.at(-1);
+function devancer(sens) {
+  coups++; const de = E.piste, p = sens > 0 ? E.file.shift() : passes.pop(); if (!de || !p) { attendu = null; return; }
+  if (sens > 0) { passes.push(de); if (passes.length > 30) passes.shift(); } else E.file.unshift(de);
+  attendu ||= { vieux: new Set() }; attendu.vieux.add(de.uri); attendu.uri = p.uri; attendu.t = Date.now(); E.piste = p; caler(0, true); avertir();
+}
+function sauterVers(sens) {
+  devancer(sens); partis++; clearTimeout(minuteur);
+  const r = chaine.then(() => api('POST', sens > 0 ? '/me/player/next' : '/me/player/previous')); chaine = r.catch(() => { attendu = null; });
+  return r.finally(() => { if (--partis) return; if (attendu) attendu.t = Date.now(); releve(700); });
+}
 export function releve(dans = 0) { clearTimeout(minuteur); minuteur = setTimeout(relever, dans); }
 async function relever() {
   if (E.soloActif || !connecte()) return;
-  let suite = 20e3;
+  let suite = 20e3; const c0 = coups;
   try {
     let d = await api('GET', '/me/player?additional_types=track,episode');
     // Spotify répond parfois « rien » alors qu'un titre joue : l'autre question est posée les premières fois.
     if (!d?.item && vides < 4 && !E.soloActif) { const c = await api('GET', '/me/player/currently-playing?additional_types=track,episode').catch(() => null); if (c?.item && c.is_playing) d = c; }
     E.panne = '';
-    if (E.soloActif) return;
+    if (E.soloActif || partis) return; // des ordres partent encore : le dernier relira
+    if (c0 !== coups) return releve(700);
+    if (attendu && d?.item && d.item.uri !== attendu.uri && attendu.vieux.has(d.item.uri) && Date.now() - attendu.t < 4000) return releve(700);
+    attendu = null;
     if (d?.item) {
       vides = 0;
+      if (prefere && E.piste && E.piste.uri !== d.item.uri && E.piste.nom !== d.item.name) { if (passes.at(-1)?.uri === d.item.uri) passes.pop(); else { passes.push(E.piste); if (passes.length > 30) passes.shift(); } }
       E.piste = piste(d.item); caler(d.progress_ms || 0, d.is_playing); lireVolume(d.device); E.alea = !!d.shuffle_state; E.rep = d.repeat_state || 'off'; E.ctx = d.context?.uri || '';
       E.app = d.device && { id: d.device.id, nom: d.device.name, type: d.device.type, local: d.device.name === NOM };
       // La file est aussi relue de temps en temps : un titre a pu être ajouté depuis un autre appareil.
-      if (!prefere && (derniere !== E.piste.uri || !document.hidden && Date.now() - fileLue > 15e3)) { derniere = E.piste.uri; lireFile(); }
+      if (derniere !== E.piste.uri || !prefere && !document.hidden && Date.now() - fileLue > 15e3) { derniere = E.piste.uri; lireFile(); }
       suite = !E.joue ? 20e3 : Math.min(document.hidden ? 30e3 : prefere ? 10e3 : 8e3, E.piste.duree - E.pos + 700);
     } else { caler(position(), false); E.app = null; if (vides++ < 12) suite = 5e3; }
     avertir();
@@ -215,7 +233,7 @@ async function relever() {
   releve(Math.max(1000, suite));
 }
 let fileLue = 0;
-async function lireFile() { fileLue = Date.now(); try { const d = await api('GET', '/me/player/queue'); if (!E.soloActif) { E.file = (d?.queue || []).map(t => piste(t)); avertir(); } } catch { /* la file reste celle d'avant */ } }
+async function lireFile() { fileLue = Date.now(); const c0 = coups; try { const d = await api('GET', '/me/player/queue'); if (c0 !== coups) { derniere = ''; return; } if (!E.soloActif) { E.file = (d?.queue || []).map(t => piste(t)); avertir(); } } catch { /* la file reste celle d'avant */ } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !E.soloActif) { vides = 0; releve(200); } });
 
 /* ---------- Le petit programme sur ce PC ---------- */
@@ -244,8 +262,8 @@ export const lecture = async () => {
   if (j && (prefere || !E.app)) return web('PUT', '/play?device_id=' + encodeURIComponent(await cible()));
   await web('PUT', j ? '/play' : '/pause'); caler(position(), j); avertir();
 };
-export const suivant = () => E.soloActif ? envoi('skip_next') : web('POST', '/next');
-export const precedent = () => position() > 3000 ? aller(0) : E.soloActif ? envoi('skip_prev') : web('POST', '/previous');
+export const suivant = () => E.soloActif ? envoi('skip_next') : prefere ? sauterVers(1) : web('POST', '/next');
+export const precedent = () => position() > 3000 ? aller(0) : E.soloActif ? envoi('skip_prev') : prefere ? sauterVers(-1) : web('POST', '/previous');
 export const aller = async ms => { ms = Math.round(ms); caler(ms); avertir(); return E.soloActif ? envoi('seek', { position_ms: ms }) : web('PUT', '/seek?position_ms=' + ms); };
 // Un cran de plus ou de moins. Volume inconnu : on part d'un niveau modéré.
 export const cran = d => volume(E.volSu ? E.vol + d : d > 0 ? 25 : 15);
