@@ -23,15 +23,46 @@ function ajuste() { const t = $('#titre'); t.style.fontSize = ''; if (ouvert) re
 function ouvrir(oui) { if (!E.piste) oui = true; clearTimeout(tf); if (oui && E.piste) tf = setTimeout(() => ouvrir(false), 9000); if (oui === ouvert) return; ouvert = oui; document.body.classList.toggle('ouvert', oui); if (oui) stations(); ajuste(); note(); }
 function note() {
   // Une seule chose à la fois, la plus utile d'abord.
-  const [t, a] = attente ? ['Spotify est fermé. Touche ici pour l’ouvrir, puis reviens.', 'spotify'] : ailleurs() ? [`Joue sur ${E.app.nom}. Touche ici pour écouter sur ce téléphone.`, 'ici'] : E.panne ? [E.panne, 'relire'] : maj ? [maj, 'maj'] : version ? [`Version ${version} disponible. À l’arrêt, touche ici.`, 'maj'] : ['', ''], n = $('#note');
+  const [t, a] = attente ? ['Spotify est fermé. Touche ici pour l’ouvrir, puis reviens.', 'spotify'] : ailleurs() ? [`Joue sur ${E.app.nom}. Touche pour écouter ici.`, 'ici'] : E.panne ? [E.panne, 'relire'] : maj ? [maj, 'maj'] : version ? [`Version ${version} disponible. À l’arrêt, touche ici.`, 'maj'] : ['', ''], n = $('#note');
   ecrire(n, t); n.dataset.a = a; n.hidden = !t || ouvert && !attente && !!E.piste; $('#outils').style.visibility = n.hidden ? '' : 'hidden';
+}
+// D'un titre à l'autre : l'ancienne pochette part d'un côté, la nouvelle arrive de l'autre, en un quart de seconde. Si les appuis s'enchaînent, le
+// mouvement se raccourcit pour suivre le doigt. Les deux suivantes et la précédente sont déjà chargées.
+const pretes = new Map(); let sens = 1, quand = 0, dernier = 0, dessus = null;
+const preparer = p => { if (!p?.img) return null; let i = pretes.get(p.img); if (!i) { i = new Image(); i.alt = ''; i.src = p.img; i.pret = i.decode().then(() => { i.la = true; }, () => { pretes.delete(p.img); }); pretes.set(p.img, i); if (pretes.size > 12) pretes.delete(pretes.keys().next().value); if (p.vig) teinteDeImage(p.vig); } return i; };
+function changer(p, anime) {
+  const z = $('#cov'), i = preparer(p), vite = Date.now() - dernier < 450, d = Date.now() - quand < 5000 ? sens : 1; dernier = Date.now(); z.hidden = !i;
+  if (dessus !== i) for (const v of [...z.children]) if (v !== dessus) v.remove();
+  const poserLa = () => {
+    if (vu !== p.uri || dessus === i) return; const v = dessus; dessus = i; for (const a of i.getAnimations()) a.cancel(); z.append(i);
+    if (!v) return; if (!anime || matchMedia('(prefers-reduced-motion:reduce)').matches) return v.remove();
+    const o = { duration: vite ? 130 : 280, easing: 'cubic-bezier(.25,.8,.25,1)' }, de = (x, op) => [{ transform: `translateX(${x})`, opacity: op }, { transform: 'none', opacity: 1 }];
+    if (vite) { v.remove(); i.animate(de(d * 16 + '%', .4), o); }
+    else { v.animate([{ transform: 'none' }, { transform: `translateX(calc(${-d * 100}% - ${d * 24}px))` }], { ...o, fill: 'forwards' }).finished.then(() => { if (dessus !== v) v.remove(); }, () => {}); i.animate(de(`calc(${d * 100}% + ${d * 24}px)`, 1), o); }
+    $('#id').animate(de(d * 28 + 'px', .2), o);
+  };
+  if (!i) { dessus?.remove(); dessus = null; } else if (i.la) poserLa(); else {
+    // Pas encore arrivée (réseau lent) : jamais l'ancienne pochette au-dessus du nouveau titre, une place vide vaut mieux.
+    const t = setTimeout(() => { if (vu === p.uri && dessus !== i) { dessus?.remove(); dessus = null; } }, 200); i.pret.then(() => { clearTimeout(t); poserLa(); });
+  }
+}
+// Le cœur : l'état est demandé une fois par titre, quand on s'y arrête. Un appui avant la réponse aime le titre. Pas de message : il cacherait la pochette, et le cœur se remplit.
+const aimes = new Map(); let ta;
+function coeur() {
+  const u = E.piste?.uri || '', b = $('#coeur'), oui = aimes.get(u) === true; b.hidden = !/^spotify:track:/.test(u); if (b.hidden) return; b.setAttribute('aria-pressed', oui); b.setAttribute('aria-label', oui ? 'Retirer des titres aimés' : 'Aimer ce titre');
+  if (aimes.has(u) || b.dataset.u === u) return; b.dataset.u = u; clearTimeout(ta); ta = setTimeout(() => sp.api('GET', '/me/library/contains?uris=' + encodeURIComponent(u)).then(r => { if (!aimes.has(u)) aimes.set(u, !!r?.[0]); coeur(); }, () => { if (b.dataset.u === u) b.dataset.u = ''; }), 700);
+}
+async function aimer() {
+  const u = E.piste?.uri, x = aimes.get(u) === true; if (!u) return; aimes.set(u, !x); coeur(); if (!x) $('#coeur svg').animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], 220);
+  try { await sp.api(x ? 'DELETE' : 'PUT', '/me/library?uris=' + encodeURIComponent(u)); } catch (e) { aimes.set(u, x); coeur(); throw e; }
 }
 function montrer() {
   const ok = sp.connecte(), p = E.piste; $('#lien').hidden = ok; $('#jeu').hidden = !ok || !$('#choix').hidden; if (!ok) return relier();
   document.body.classList.toggle('vide', !p); const l = $('#lec'), i = E.joue ? 'pause' : 'lire'; if (l.dataset.i !== i) { l.dataset.i = i; l.innerHTML = ic(i); }
   if (!p) { ecrire($('#titre'), 'Rien en lecture'); ecrire($('#qui'), 'Choisis une playlist'); ouvrir(true); }
-  else if (vu !== p.uri) { const premier = !vu; vu = p.uri; ecrire($('#titre'), p.nom); ecrire($('#qui'), p.artistes); const c = $('#cov'); c.hidden = !p.img; if (p.img) c.src = p.img; if (premier) ouvrir(false); ajuste(); if (p.vig) teinteDeImage(p.vig).then(t => { if (vu === p.uri) poser(t[0], t[1]); }); else poser(262, .03); }
-  if (ouvert) allumees(); note(); peindre(); veille();
+  else if (vu !== p.uri) { const premier = !vu; vu = p.uri; ecrire($('#titre'), p.nom); ecrire($('#qui'), p.artistes); changer(p, !premier); if (premier) ouvrir(false); ajuste(); if (p.vig) teinteDeImage(p.vig).then(t => { if (vu === p.uri) poser(t[0], t[1]); }); else poser(262, .03); }
+  if (p) for (const s of [sp.dAvant(), E.file[1], E.file[0]]) preparer(s);
+  if (ouvert) allumees(); coeur(); note(); peindre(); veille();
 }
 let liee = false; async function relier() {
   if (liee) return; liee = true;
@@ -90,7 +121,7 @@ const LUM = [['Lumière auto', -1], ['Lumière douce', .35], ['Lumière basse', 
 /* ---------- Commandes ---------- */
 // Pas de réseau ou Spotify endormi : la touche de lecture d'Android marche quand même, comme celle du volant.
 const touche = n => { app.touche(n); if (n === 'lec') { E.joue = !E.joue; } sp.releve(2500); montrer(); };
-async function commande(n) { try { await { lec: sp.lecture, av: sp.suivant, arr: sp.precedent }[n](); } catch (e) { if (e.code === 'absent' && n === 'lec') return reveiller(() => sp.lecture()); if (!/absent|reseau/.test(e.code) && e.code !== 404) throw e; touche(n); } }
+async function commande(n) { sens = n === 'arr' ? -1 : 1; quand = Date.now(); try { await { lec: sp.lecture, av: sp.suivant, arr: sp.precedent }[n](); } catch (e) { if (e.code === 'absent' && n === 'lec') return reveiller(() => sp.lecture()); if (!/absent|reseau/.test(e.code) && e.code !== 404) throw e; touche(n); } }
 // Spotify n'est pas annoncé sur ce téléphone : on le réveille, on attend qu'il apparaisse, sinon on propose de l'ouvrir.
 async function reveiller(f) {
   if (muet) return; muet = true; dit('Réveil de Spotify…', 9000);
@@ -98,7 +129,7 @@ async function reveiller(f) {
 }
 const avecSpotify = async f => { try { await f(); } catch (e) { if (e.code !== 'absent') throw e; await reveiller(f); } };
 const A = {
-  lec: () => commande('lec'), av: () => commande('av'), arr: () => commande('arr'),
+  lec: () => commande('lec'), av: () => commande('av'), arr: () => commande('arr'), aime: aimer,
   station: v => avecSpotify(() => lancer(v)).then(() => { if (!attente) ouvrir(false); }), choisir, lumiere: () => { lum = (lum + 1) % 3; LS.setItem('sillon.lumiere', lum); eclairer(); ouvrir(true); },
   prendre: v => { const i = pris.indexOf(v); if (i >= 0) pris.splice(i, 1); else if (pris.length < 6) pris.push(v); else return dit('Six au plus : retires-en une d’abord.'); cocher(); },
   fini: () => { if (!pris.length) return dit('Choisis au moins une playlist.'); six = pris.map(i => miennes.find(s => s.id === i)); LS.setItem('sillon.six', JSON.stringify(six)); fermerChoix(); },
@@ -115,7 +146,7 @@ let cherche = 0; const chercher = () => { cherche = Date.now(); app.chercherMaj(
 window.majDispo = v => { version = v; $('#lien [data-a=maj]').hidden = false; note(); }; window.majEtat = (e, t) => { maj = e === 'non' ? '' : t; dit(t, e === 'non' ? 9000 : 6000); note(); };
 window.revenu = () => { eclairer(); if (Date.now() - cherche > 6e5) chercher(); const f = attente; if (f) { attente = null; note(); reveiller(f).catch(e => dit(e.message)); } };
 
-for (const b of document.querySelectorAll('#cmd [data-a]')) if (F[b.dataset.a]) b.innerHTML = ic(b.dataset.a);
+$('#coeur').innerHTML = ic('aimes'); for (const b of document.querySelectorAll('#cmd [data-a]')) if (F[b.dataset.a]) b.innerHTML = ic(b.dataset.a);
 // Retour de la page de connexion de Spotify, ouverte depuis ce téléphone.
 let rate; try { await sp.retourConnexion(); } catch (e) { rate = e; } $('#cid').value = sp.client(); if (rate) dit(rate instanceof sp.Souci ? rate.message : 'La connexion n’a pas abouti. Recommence.', 9000);
 sp.surChangement(montrer, dit, montrer); eclairer(); seconde(); montrer(); sp.releve(300); setInterval(seconde, 1000); if (sp.connecte()) lireListes().catch(() => {}); chercher(); setInterval(chercher, 36e5);
