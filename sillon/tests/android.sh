@@ -2,10 +2,12 @@
 # Installe l'appli sur un appareil simulé, l'ouvre, et vérifie que la page tourne et attend le PC. Usage : android.sh <apk> <captures> <nom> <dossier de la version suivante> [apk avec faux compte]
 set -euo pipefail
 apk="$1"; dossier="$2"; nom="$3"; maj="$4"; mkdir -p "$dossier"; dire() { echo "ok $*"; }
+# « -W » attend la réponse de l'appareil, qui se perd parfois juste après une réinstallation (blocage de 17 minutes le 29/12/2026) : on redemande alors sans attendre.
+ouvrir() { timeout 40 adb shell am start -W -n app.sillon/.Principale || { echo "Ouverture sans réponse, redemandée"; adb shell am start -n app.sillon/.Principale; sleep 5; }; }
 photo() { adb exec-out screencap -p > "$dossier/android-$nom-$1.png"; }
 (cd "$maj" && exec python3 -m http.server 8099) > "$dossier/android-$nom-serveur.txt" 2>&1 & serveur=$!
 fin() { kill $serveur || true; adb logcat -d > "$dossier/android-$nom-journal.txt" || true; }; trap fin EXIT
-adb install -r "$apk"; adb logcat -c; adb shell am start -W -n app.sillon/.Principale
+adb install -r "$apk"; adb logcat -c; ouvrir
 adb forward tcp:27822 tcp:47822
 essai() { curl -s -o /dev/null -w '%{http_code}' -m 5 -H "Origin: $1" "http://127.0.0.1:27822/sillon/defi?code=xxxx" || true; }
 # La porte ne s'ouvre que si la page a démarré, fait son calcul et appelé l'appli.
@@ -14,7 +16,7 @@ photo 1-ouverture
 [ "$(essai https://ailleurs.example)" = 403 ] || { echo "La page n'attend pas le PC"; exit 1; }; dire "la page tourne et attend le PC"
 sleep 4; photo 2-relier
 adb shell pidof app.sillon > /dev/null; dire "l'appli est toujours ouverte"
-adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -W -n app.sillon/.Principale; sleep 3; photo 3-retour; [ "$(essai https://ailleurs.example)" = 403 ]; dire "quitter puis revenir"
+adb shell input keyevent KEYCODE_HOME; sleep 2; ouvrir; sleep 3; photo 3-retour; [ "$(essai https://ailleurs.example)" = 403 ]; dire "quitter puis revenir"
 if adb logcat -d | grep -E "FATAL EXCEPTION|Uncaught (\(in promise\) )?[A-Z]|SyntaxError"; then echo "Erreur dans le journal"; exit 1; fi; dire "aucune erreur dans le journal"
 
 # Une vraie mise à jour, avec les boutons que Mathis verra. L'autorisation d'installer est donnée d'avance : son écran change d'un appareil à l'autre.
@@ -33,14 +35,14 @@ appuyer() { local xy; for i in $(seq 20); do if xy="$(bouton "$1")"; then adb sh
 voir() { for i in $(seq 12); do bouton "$1" > /dev/null && return 0; sleep 1; done; cp /tmp/e.xml "$dossier/android-$nom-ecran.txt" || true; photo texte-absent; echo "Texte absent : $1"; return 1; }
 # Les demandes : ouvertes depuis l'écran, puis la page des invités doit répondre alors qu'une autre appli est devant. Faux compte, fausses réponses de Spotify.
 if [ "$nom" = tablette ]; then
-  demo="$5"; adb install -r "$demo"; adb shell am start -W -n app.sillon/.Principale; adb forward tcp:27823 tcp:47823; invite() { curl -s -m 14 -H "X-Sillon: 1" "$@" || true; }; sleep 6
+  demo="$5"; adb install -r "$demo"; ouvrir; adb forward tcp:27823 tcp:47823; invite() { curl -s -m 14 -H "X-Sillon: 1" "$@" || true; }; sleep 6
   appuyer "got it" || true; appuyer "demandes"; appuyer "ouvrir les demandes"; sleep 3; if bouton "allow" > /dev/null; then appuyer "allow"; fi; sleep 2; bouton "fermer" > /dev/null; photo 8-demandes
   code="$(grep -o ':47823/[a-z0-9]\{4\}' /tmp/e.xml | head -1 | cut -d/ -f2)"; [ -n "$code" ] || { echo "Pas de code affiché"; exit 1; }; ici="http://127.0.0.1:27823/$code"
   invite "$ici/" | grep "Propose un titre" > /dev/null; dire "la page des invités est servie"
   adb shell input keyevent KEYCODE_HOME; sleep 20; adb shell dumpsys activity services app.sillon | grep "isForeground=true" > /dev/null
   r="$(invite -X POST -d "q=essai" "$ici/cherche")"; echo "$r"; echo "$r" | grep -q 'spotify:track:essai1'; r="$(invite -X POST -d "q=spotify:track:essai1&prenom=Invité" "$ici/demande")"; echo "$r"; echo "$r" | grep -q '"place":2'; dire "un invité cherche et propose pendant qu'une autre appli est devant"
   adb shell input keyevent KEYCODE_SLEEP; sleep 15; r="$(invite -X POST -d "" "$ici/suivi")"; echo "$r"; echo "$r" | grep -q '"place":2'; dire "et écran éteint"
-  adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true; adb shell am start -W -n app.sillon/.Principale; sleep 3; photo 9-demande-recue; bouton "accepter" > /dev/null; dire "la demande attend sur la tablette"
+  adb shell input keyevent KEYCODE_WAKEUP; sleep 1; adb shell wm dismiss-keyguard || true; ouvrir; sleep 3; photo 9-demande-recue; bouton "accepter" > /dev/null; dire "la demande attend sur la tablette"
   adb logcat -d | grep -o "SONDE.*" | tail -25 || true; python3 - "$dossier/android-$nom-9-demande-recue.png" <<'P'
 import struct, sys, zlib
 d = open(sys.argv[1], 'rb').read(); w, h, prof, typ = struct.unpack('>IIBB', d[16:26]); i, z = 8, b''
@@ -61,7 +63,7 @@ P
 fi
 # Le téléphone : l'écran voiture, debout, avec les playlists du faux compte.
 if [ "$nom" = telephone ]; then
-  adb install -r "$5"; adb shell am start -W -n app.sillon/.Principale; sleep 8; appuyer "got it" || true; sleep 2; photo 8-voiture; voir "titres aimés"; dire "l'écran voiture montre les playlists"
+  adb install -r "$5"; ouvrir; sleep 8; appuyer "got it" || true; sleep 2; photo 8-voiture; voir "titres aimés"; dire "l'écran voiture montre les playlists"
   python3 -c 'import struct,sys; w,h=struct.unpack(">II",open(sys.argv[1],"rb").read()[16:24]); sys.exit(w>=h)' "$dossier/android-$nom-8-voiture.png"; dire "il est debout"
   appuyer "lumière auto"; sleep 1; voir "lumière douce"; dire "la lumière de l'écran se règle"
   # Ce que fait Spotify quand on appuie sur un bouton du volant : une annonce, sans toucher à Sillon.
@@ -77,12 +79,12 @@ if [ "$nom" = tele ]; then
   adb shell input keyevent KEYCODE_HOME; sleep 9; if devant app.sillon; then echo "Sillon revient alors qu'on l'a quitté"; exit 1; fi; dire "quitté pendant la musique, il ne revient pas"
   adb shell am force-stop com.spotify.essai
 fi
-avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
+avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; ouvrir; sleep 8; photo 4-nouvelle-version
 [ "$nom" != tele ] && bouton "got it" > /dev/null && appuyer "got it" || true
 # À la télé : laissée 30 s sans réponse, l'annonce s'efface ; elle doit revenir quand on quitte puis rouvre Sillon, sinon OK ne lance rien.
-if [ "$nom" = tele ]; then sleep 32; photo 4b-rappel; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -W -n app.sillon/.Principale; sleep 7; photo 4c-revenue; adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
+if [ "$nom" = tele ]; then sleep 32; photo 4b-rappel; adb shell input keyevent KEYCODE_HOME; sleep 2; ouvrir; sleep 7; photo 4c-revenue; adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
 sleep 6; photo 5-accord; appuyer "update|install"
 for i in $(seq 30); do [ "$(version)" = 99.0.0 ] && break; sleep 1; done; photo 6-apres
 [ "$(version)" = 99.0.0 ] || { echo "Toujours en $(version)"; exit 1; }; dire "mise à jour de $avant vers $(version)"
-adb shell am start -W -n app.sillon/.Principale; sleep 6; [ "$(essai https://ailleurs.example)" = 403 ]; photo 7-rouverte; dire "la nouvelle version s'ouvre"
+ouvrir; sleep 6; [ "$(essai https://ailleurs.example)" = 403 ]; photo 7-rouverte; dire "la nouvelle version s'ouvre"
 if adb logcat -d | grep "Process: app.sillon"; then exit 1; fi
