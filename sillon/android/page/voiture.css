@@ -1,0 +1,36 @@
+/* L'écran voiture : un téléphone debout, allumé longtemps. Fond noir (un point noir ne s'allume pas), rien qui bouge sans raison, grandes touches toujours au même endroit. */
+@font-face{font-family:"Mona Sans";font-weight:200 900;font-stretch:75% 125%;src:url(polices/MonaSans.woff2) format("woff2")}
+@font-face{font-family:"Albert Sans";font-weight:400;src:url(polices/AlbertSans-Regular.ttf)}@font-face{font-family:"Albert Sans";font-weight:500;src:url(polices/AlbertSansTitre-Medium.ttf)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#000}[hidden]{display:none!important}
+body{color:#fff;font:500 20px/1.25 "Albert Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none;touch-action:manipulation;--h:262;--c:.03;--bas:86px;--touche:clamp(104px,15.5vh,140px);
+ --doux:oklch(.78 calc(var(--c)*.5) var(--h));--fond:oklch(.235 calc(var(--c)*.5) var(--h));--plein:oklch(.9 calc(var(--c)*.7) var(--h));--sur:oklch(.22 var(--c) var(--h))}
+button{border:0;margin:0;padding:0;background:none;color:inherit;font:inherit;text-align:left}h1,p{margin:0}
+svg{width:52px;height:52px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}svg.p{fill:currentColor;stroke:none}
+#tout{position:absolute;inset:0}main{position:absolute;inset:46px 0 0}
+#gl{position:absolute;left:0;bottom:0;width:100%;height:170px;mask:linear-gradient(transparent,#000 60%);-webkit-mask:linear-gradient(transparent,#000 60%)}
+#barre{position:absolute;left:20px;right:20px;top:14px;display:flex;justify-content:space-between;font-size:17px;color:var(--doux)}
+#tete{position:absolute;left:12px;right:12px;top:12px;display:block}#cov{display:block;width:min(100%,calc(100vh - 480px));aspect-ratio:1;object-fit:contain;border-radius:8px}#id{display:block;padding:20px 8px 0}
+#titre{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:600 50px/1.04 "Mona Sans","Albert Sans",sans-serif;font-stretch:86%;letter-spacing:-.03em;text-wrap:balance;overflow-wrap:break-word}
+#qui{display:block;font-size:24px;color:var(--doux);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Les commandes ne changent jamais de place, pour les trouver sans regarder. */
+#cmd{position:absolute;left:12px;right:12px;bottom:var(--bas);display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:10px}#cmd button{height:var(--touche);border-radius:34px;display:grid;place-items:center;color:var(--doux)}#cmd #lec svg{width:76px;height:76px}
+#cmd button:active,#tete:active #id,#outils button:active,#note:active{opacity:.55}
+#note{position:absolute;left:12px;right:12px;bottom:calc(var(--bas) + var(--touche) + 8px);min-height:52px;padding:8px 18px;border-radius:26px;background:var(--fond);font-size:18px;line-height:1.2;text-align:center}
+#stations,#outils{display:none}
+/* Ouvert : les playlists */
+.ouvert #tete{display:grid;grid-template-columns:var(--p,15vh) 1fr;gap:16px;align-items:center}.ouvert #cov{width:100%}.ouvert #id{padding:0}.ouvert #titre{font-size:34px!important}.ouvert #qui{font-size:20px}
+.vide #tete{pointer-events:none}.vide #cov{display:none}.vide #tete{display:block;top:20px}.vide #titre{font-size:40px!important}.vide #qui{white-space:normal}
+.ouvert #stations{position:absolute;left:12px;right:12px;top:calc(15vh + 26px);bottom:calc(var(--bas) + var(--touche) + 74px);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:10px}
+#stations button{border-radius:24px;background:var(--fond);padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;overflow:hidden}#stations button:active{opacity:.6}
+#stations .v,#liste .v{width:48px;height:48px;border-radius:4px;object-fit:cover;flex:none;display:grid;place-items:center;background:oklch(.36 var(--c) var(--h))}.v svg{width:28px;height:28px}
+#stations b{font:600 23px/1.08 "Mona Sans",sans-serif;font-stretch:88%;letter-spacing:-.015em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#stations .on{background:var(--plein);color:var(--sur)}#stations p{grid-column:1/3;align-self:center;text-align:center;color:var(--doux)}
+.ouvert #outils{position:absolute;left:12px;right:12px;bottom:calc(var(--bas) + var(--touche) + 10px);display:flex;gap:10px}#outils button{flex:1;height:54px;border-radius:27px;color:var(--doux);font-size:17px;text-align:center}
+.ouvert #cmd button{background:var(--fond);color:#fff}.ouvert #cmd #lec{background:var(--plein);color:var(--sur)}
+/* Réglage des six playlists, à l'arrêt */
+#choix,#lien{background:#000;padding:16px 16px 20px;display:flex;flex-direction:column;gap:10px}h1{font:600 38px/1.05 "Mona Sans",sans-serif;font-stretch:86%;letter-spacing:-.03em}#choix p,#lien p{color:var(--doux)}
+#liste{flex:1;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}#liste button{width:100%;min-height:68px;display:flex;align-items:center;gap:14px;padding:8px 6px}#liste b{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#liste i{width:36px;height:36px;border-radius:18px;border:2px solid var(--doux);display:grid;place-items:center;font-style:normal;flex:none}#liste [aria-pressed=true] i{background:var(--plein);border-color:var(--plein);color:var(--sur)}
+.plein{height:72px;border-radius:36px;background:var(--plein);color:var(--sur);text-align:center;font-size:22px;flex:none}
+#lien{justify-content:center;gap:20px}#lien #code{font:600 34px/1.3 "Mona Sans",sans-serif;font-stretch:88%;color:#fff}
+#dit{position:fixed;left:20px;right:20px;top:56px;padding:16px 20px;border-radius:22px;background:#fff;color:#111;opacity:0;pointer-events:none;transition:opacity .15s}#dit.on{opacity:1}

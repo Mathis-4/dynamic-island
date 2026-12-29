@@ -43,6 +43,14 @@ Décalage des paroles (1.7) : sur la tablette, Écoute, « Paroles », « Plus t
 
 Mises à jour (1.6.1) : l'appli regarde à l'ouverture, à chaque retour dedans, puis toutes les heures la branche `appli-android` (`version.txt` et `sillon-<version>.apk`). Bouton « Mettre à jour » sur la tablette, touche OK sur l'annonce à la télé (laissée sans réponse, elle devient un rappel en bas : touche Retour pour la rouvrir) ; Android demande toujours l'accord. Le compte reste relié.
 
+### En voiture, sur le téléphone (1.9)
+
+La même appli, installée sur un téléphone, montre un écran fait pour la voiture, debout. En route : la pochette, le titre et trois grandes touches (précédent, pause, suivant). Toucher la pochette montre six playlists ; l'écran revient tout seul à la pochette. « Changer mes playlists » choisit les six, « Lumière » règle la luminosité (auto, douce, basse).
+
+Le son sort de l'appli Spotify du téléphone, jamais d'une enceinte de la maison. Si Spotify est fermé, Sillon essaie de le réveiller, puis propose de l'ouvrir. Pour consommer peu : fond noir, aucune animation, et l'écran a de nouveau le droit de s'éteindre après dix minutes de pause.
+
+En France, un écran allumé dans le champ de vision du conducteur, sans rapport avec la conduite ou la navigation, est interdit (article R412-6-2) : placer le support en dehors et choisir sa playlist avant de partir.
+
 ### Sillon à la place de l'écran d'Alexa (1.8)
 
 Quand de la musique commence sur le Fire TV, Sillon passe devant au bout de 4 secondes, et la musique continue. Le quitter pendant la musique est respecté : il ne revient qu'au prochain début. Le Fire TV n'a pas de réglage pour l'autoriser : à faire une fois depuis le PC.

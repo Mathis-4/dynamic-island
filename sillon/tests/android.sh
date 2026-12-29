@@ -29,6 +29,8 @@ else: sys.exit(1)
 P
 }
 appuyer() { local xy; for i in $(seq 20); do if xy="$(bouton "$1")"; then adb shell input tap $xy; return 0; fi; sleep 1; done; cp /tmp/e.xml "$dossier/android-$nom-ecran.txt" || true; photo bouton-absent; echo "Bouton absent : $1"; return 1; }
+# Attend qu'un texte soit lisible à l'écran : la lecture échoue parfois tant que la page finit de s'afficher.
+voir() { for i in $(seq 12); do bouton "$1" > /dev/null && return 0; sleep 1; done; cp /tmp/e.xml "$dossier/android-$nom-ecran.txt" || true; photo texte-absent; echo "Texte absent : $1"; return 1; }
 # Les demandes : ouvertes depuis l'écran, puis la page des invités doit répondre alors qu'une autre appli est devant. Faux compte, fausses réponses de Spotify.
 if [ "$nom" = tablette ]; then
   demo="$5"; adb install -r "$demo"; adb shell am start -W -n app.sillon/.Principale; adb forward tcp:27823 tcp:47823; invite() { curl -s -m 14 -H "X-Sillon: 1" "$@" || true; }; sleep 6
@@ -57,6 +59,13 @@ P
   if adb logcat -d | grep "Process: app.sillon"; then exit 1; fi
   adb shell pm clear app.sillon; adb install -r "$apk"
 fi
+# Le téléphone : l'écran voiture, debout, avec les playlists du faux compte.
+if [ "$nom" = telephone ]; then
+  adb install -r "$5"; adb shell am start -W -n app.sillon/.Principale; sleep 8; appuyer "got it" || true; sleep 2; photo 8-voiture; voir "titres aimés"; dire "l'écran voiture montre les playlists"
+  python3 -c 'import struct,sys; w,h=struct.unpack(">II",open(sys.argv[1],"rb").read()[16:24]); sys.exit(w>=h)' "$dossier/android-$nom-8-voiture.png"; dire "il est debout"
+  appuyer "lumière auto"; sleep 1; voir "lumière douce"; dire "la lumière de l'écran se règle"
+  adb logcat -d | grep -E "Process: app.sillon|Uncaught (\(in promise\) )?[A-Z]" && exit 1; adb shell pm clear app.sillon; adb install -r "$apk"
+fi
 # La télé : la musique commence dans une autre appli, Sillon passe devant tout seul ; on le quitte pendant la musique, il ne revient pas.
 if [ "$nom" = tele ]; then
   devant() { adb shell dumpsys activity activities | grep -m1 -E "mResumedActivity|topResumedActivity|ResumedActivity:" | grep -q "$1"; }; faux() { adb shell am start -W -n com.spotify.essai/.Lecteur "$@" > /dev/null; }
@@ -67,7 +76,7 @@ if [ "$nom" = tele ]; then
   adb shell am force-stop com.spotify.essai
 fi
 avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
-[ "$nom" = tablette ] && bouton "got it" > /dev/null && appuyer "got it" || true
+[ "$nom" != tele ] && bouton "got it" > /dev/null && appuyer "got it" || true
 # À la télé : laissée 30 s sans réponse, l'annonce s'efface ; elle doit revenir quand on quitte puis rouvre Sillon, sinon OK ne lance rien.
 if [ "$nom" = tele ]; then sleep 32; photo 4b-rappel; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -W -n app.sillon/.Principale; sleep 7; photo 4c-revenue; adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
 sleep 6; photo 5-accord; appuyer "update|install"
