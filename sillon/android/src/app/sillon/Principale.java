@@ -22,13 +22,14 @@ import java.util.HashMap;
 import java.util.Map;
 import org.json.JSONObject;
 
-/** La fenêtre de Sillon sur la tablette et sur la télé : les mêmes pages que sur le PC, rangées dans l'appli. */
+/** La fenêtre de Sillon sur la tablette, sur la télé et sur le téléphone en voiture : les mêmes pages que sur le PC, rangées dans l'appli. */
 public class Principale extends Activity {
   // La même adresse que sur le PC : c'est celle que Spotify connaît. Rien n'écoute dessus ici, les pages sortent de l'appli.
   static final String ORIGINE = "http://127.0.0.1:47821";
   static final String CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://lrclib.net; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   private WebView vue;
   private boolean tele;
+  private boolean telephone;
   private volatile Lien lien;
   private Maj maj;
   private volatile Demandes demandes;
@@ -38,6 +39,10 @@ public class Principale extends Activity {
   @Override protected void onCreate(Bundle etat) {
     super.onCreate(etat);
     tele = surTele(this); if (tele) Guet.rebrancher(this);
+    // Un téléphone (moins de 600 points de large) montre l'écran voiture, debout ; la tablette et la télé restent couchées.
+    telephone = !tele && getResources().getConfiguration().smallestScreenWidthDp < 600;
+    setRequestedOrientation(telephone ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+    if (telephone) getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000));
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     maj = new Maj(this, new Maj.Suite() {
       @Override public void dispo(String v) { dire("window.majDispo && window.majDispo(" + JSONObject.quote(v) + ")"); }
@@ -53,7 +58,7 @@ public class Principale extends Activity {
 
   private void creer() {
     vue = new WebView(this);
-    vue.setBackgroundColor(0xFF22252E);
+    vue.setBackgroundColor(telephone ? 0xFF000000 : 0xFF22252E);
     WebSettings r = vue.getSettings();
     r.setJavaScriptEnabled(true);
     r.setDomStorageEnabled(true);
@@ -115,6 +120,21 @@ public class Principale extends Activity {
     @JavascriptInterface public String version() { return getString(R.string.version); }
     /** Ce qui joue sur la télé même, si le PC a autorisé Sillon à le savoir. */
     @JavascriptInterface public String entendu() { return Guet.entendu; }
+    /** En voiture : le nom de ce téléphone, tel que Spotify l'annonce d'ordinaire. */
+    @JavascriptInterface public String nom() { String n = android.provider.Settings.Global.getString(getContentResolver(), "device_name"); return n == null || n.isEmpty() ? android.os.Build.MODEL : n; }
+    /** Luminosité de cette fenêtre seulement ; -1 rend la main à Android. */
+    @JavascriptInterface public void luminosite(final float v) { runOnUiThread(new Runnable() { @Override public void run() { WindowManager.LayoutParams a = getWindow().getAttributes(); a.screenBrightness = v < 0 ? -1f : Math.max(.05f, Math.min(1f, v)); getWindow().setAttributes(a); } }); }
+    @JavascriptInterface public void eveiller(final boolean oui) { runOnUiThread(new Runnable() { @Override public void run() { if (oui) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } }); }
+    @JavascriptInterface public void toc() { runOnUiThread(new Runnable() { @Override public void run() { vue.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } }); }
+    /** Les touches de lecture d'Android, comme celles du volant : elles vont à la dernière appli de musique, même sans réseau. */
+    @JavascriptInterface public void touche(String t) {
+      int k = t.equals("jouer") ? KeyEvent.KEYCODE_MEDIA_PLAY : t.equals("av") ? KeyEvent.KEYCODE_MEDIA_NEXT : t.equals("arr") ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+      android.media.AudioManager a = (android.media.AudioManager) getSystemService(AUDIO_SERVICE); a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, k)); a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, k));
+    }
+    @JavascriptInterface public void ouvrirSpotify(String uri) {
+      Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri.matches("spotify:playlist:\\w+") ? uri : "spotify:")).setPackage("com.spotify.music").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      try { startActivity(i); } catch (RuntimeException e) { dire("window.majEtat && window.majEtat('non','Spotify n’est pas installé sur ce téléphone.')"); }
+    }
     @JavascriptInterface public void chercherMaj() { maj.chercher(); }
     @JavascriptInterface public void installerMaj() { runOnUiThread(new Runnable() { @Override public void run() { maj.installer(); } }); }
     /** Ouvre la porte que cherchent la télé et les invités. Rend l'adresse de la tablette, ou rien si elle n'est pas sur un réseau. */
@@ -166,7 +186,7 @@ public class Principale extends Activity {
       Uri u = q.getUrl();
       if (!u.toString().startsWith(ORIGINE + "/")) return null;
       String n = u.getPath().substring(1);
-      if (n.isEmpty() || n.equals("retour")) n = tele ? "tele.html" : "index.html";
+      if (n.isEmpty() || n.equals("retour")) n = tele ? "tele.html" : telephone ? "voiture.html" : "index.html";
       try {
         if (!n.matches("(polices/)?[\\w-]+\\.\\w+")) throw new IOException(n);
         return reponse(200, "OK", type(n), getAssets().open("appli/" + n));

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Sillon</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<link rel="stylesheet" href="voiture.css">
+</head>
+<body>
+<div id="tout">
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="barre"><span id="heure"></span><span>Spotify</span></div>
+<main id="jeu" hidden>
+<button id="tete" aria-label="Choisir une playlist"><img id="cov" alt=""><span id="id"><b id="titre"></b><span id="qui"></span></span></button>
+<div id="stations"></div>
+<div id="outils"><button data-a="choisir">Changer mes playlists</button><button data-a="lumiere"></button></div>
+<button id="note" hidden></button>
+<div id="cmd"><button data-a="arr" aria-label="Titre précédent"></button><button data-a="lec" id="lec" aria-label="Lecture ou pause"></button><button data-a="av" aria-label="Titre suivant"></button></div>
+</main>
+<main id="choix" hidden><h1>Tes six playlists</h1><p id="compte"></p><div id="liste"></div><button data-a="fini" class="plein">Terminé</button></main>
+<main id="lien" hidden><h1>Relier ton compte</h1><p>Sur ton PC, ouvre Sillon, puis Réglages, « Relier la tablette ou la télé », et recopie ceci :</p><p id="code">…</p><p>Le PC et ce téléphone doivent être sur le même Wi-Fi, seulement cette fois.</p><button data-a="maj" class="plein" hidden>Mettre à jour</button></main>
+</div>
+<div id="dit" role="status"></div>
+<script type="module" src="voiture.js"></script>
+</body>
+</html>

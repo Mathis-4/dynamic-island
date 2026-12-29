@@ -57,6 +57,13 @@ P
   if adb logcat -d | grep "Process: app.sillon"; then exit 1; fi
   adb shell pm clear app.sillon; adb install -r "$apk"
 fi
+# Le téléphone : l'écran voiture, debout, avec les playlists du faux compte.
+if [ "$nom" = telephone ]; then
+  adb install -r "$5"; adb shell am start -W -n app.sillon/.Principale; sleep 8; appuyer "got it" || true; sleep 2; photo 8-voiture; bouton "titres aimés" > /dev/null; dire "l'écran voiture montre les playlists"
+  python3 -c 'import struct,sys; w,h=struct.unpack(">II",open(sys.argv[1],"rb").read()[16:24]); sys.exit(w>=h)' "$dossier/android-$nom-8-voiture.png"; dire "il est debout"
+  appuyer "lumière auto"; sleep 1; bouton "lumière douce" > /dev/null; dire "la lumière de l'écran se règle"
+  adb logcat -d | grep -E "Process: app.sillon|Uncaught (\(in promise\) )?[A-Z]" && exit 1; adb shell pm clear app.sillon; adb install -r "$apk"
+fi
 # La télé : la musique commence dans une autre appli, Sillon passe devant tout seul ; on le quitte pendant la musique, il ne revient pas.
 if [ "$nom" = tele ]; then
   devant() { adb shell dumpsys activity activities | grep -m1 -E "mResumedActivity|topResumedActivity|ResumedActivity:" | grep -q "$1"; }; faux() { adb shell am start -W -n com.spotify.essai/.Lecteur "$@" > /dev/null; }
@@ -67,7 +74,7 @@ if [ "$nom" = tele ]; then
   adb shell am force-stop com.spotify.essai
 fi
 avant="$(version)"; adb shell appops set app.sillon REQUEST_INSTALL_PACKAGES allow; adb shell am force-stop app.sillon; adb shell am start -W -n app.sillon/.Principale; sleep 8; photo 4-nouvelle-version
-[ "$nom" = tablette ] && bouton "got it" > /dev/null && appuyer "got it" || true
+[ "$nom" != tele ] && bouton "got it" > /dev/null && appuyer "got it" || true
 # À la télé : laissée 30 s sans réponse, l'annonce s'efface ; elle doit revenir quand on quitte puis rouvre Sillon, sinon OK ne lance rien.
 if [ "$nom" = tele ]; then sleep 32; photo 4b-rappel; adb shell input keyevent KEYCODE_HOME; sleep 2; adb shell am start -W -n app.sillon/.Principale; sleep 7; photo 4c-revenue; adb shell input keyevent KEYCODE_DPAD_CENTER; else appuyer "mettre à jour"; fi
 sleep 6; photo 5-accord; appuyer "update|install"

@@ -207,8 +207,8 @@ async function relever() {
       E.piste = piste(d.item); caler(d.progress_ms || 0, d.is_playing); lireVolume(d.device); E.alea = !!d.shuffle_state; E.rep = d.repeat_state || 'off'; E.ctx = d.context?.uri || '';
       E.app = d.device && { id: d.device.id, nom: d.device.name, type: d.device.type, local: d.device.name === NOM };
       // La file est aussi relue de temps en temps : un titre a pu être ajouté depuis un autre appareil.
-      if (derniere !== E.piste.uri || !document.hidden && Date.now() - fileLue > 15e3) { derniere = E.piste.uri; lireFile(); }
-      suite = !E.joue ? 20e3 : Math.min(document.hidden ? 30e3 : 8e3, E.piste.duree - E.pos + 700);
+      if (!prefere && (derniere !== E.piste.uri || !document.hidden && Date.now() - fileLue > 15e3)) { derniere = E.piste.uri; lireFile(); }
+      suite = !E.joue ? 20e3 : Math.min(document.hidden ? 30e3 : prefere ? 10e3 : 8e3, E.piste.duree - E.pos + 700);
     } else { caler(position(), false); E.app = null; if (vides++ < 12) suite = 5e3; }
     avertir();
   } catch (e) { suite = e.code === 'quota' ? Math.max(5e3, quota - Date.now() + 500) : E.piste ? 30e3 : 8e3; E.panne = e instanceof Souci ? e.message : 'Spotify ne répond pas.'; avertir(); if (e.code === 'connexion') perdu(e); }
@@ -228,7 +228,10 @@ addEventListener('pagehide', () => { local('fin', { keepalive: true }).catch(() 
 
 /* ---------- Commandes ---------- */
 export const appareils = async () => ((await api('GET', '/me/player/devices'))?.devices || []).filter(a => !a.is_restricted).map(a => ({ id: a.id, nom: a.name, type: a.type, actif: a.is_active, local: a.name === NOM }));
+// En voiture, le son sort toujours du téléphone, jamais de la dernière enceinte utilisée. « f » le reconnaît dans une liste d'appareils.
+let prefere = null; export const preferer = f => { prefere = f; };
 async function cible() {
+  if (prefere) { const a = E.app?.id && prefere([E.app]) || prefere(await appareils()); if (!a) throw new Souci('Spotify n’est pas ouvert sur ce téléphone.', 'absent'); return a.id; }
   if (E.app?.id && !E.soloActif) return E.app.id;
   const l = await appareils(), a = E.soloActif ? l.find(x => x.local) : l.find(x => x.actif) || l.find(x => x.local) || l[0];
   if (!a) throw new Souci('Aucun lecteur trouvé. Ouvre Spotify quelque part, ou installe le lecteur de ce PC dans les réglages.');
@@ -238,7 +241,7 @@ const web = async (m, c, b) => { const r = await api(m, '/me/player' + c, b); if
 export const lecture = async () => {
   const j = !E.joue;
   if (E.soloActif) { envoi(j ? 'play' : 'pause'); caler(position(), j); return avertir(); }
-  if (j && !E.app) return web('PUT', '/play?device_id=' + encodeURIComponent(await cible()));
+  if (j && (prefere || !E.app)) return web('PUT', '/play?device_id=' + encodeURIComponent(await cible()));
   await web('PUT', j ? '/play' : '/pause'); caler(position(), j); avertir();
 };
 export const suivant = () => E.soloActif ? envoi('skip_next') : web('POST', '/next');
