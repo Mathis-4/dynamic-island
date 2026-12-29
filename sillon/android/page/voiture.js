@@ -102,7 +102,7 @@ const A = {
   station: v => avecSpotify(() => lancer(v)).then(() => { if (!attente) ouvrir(false); }), choisir, lumiere: () => { lum = (lum + 1) % 3; LS.setItem('sillon.lumiere', lum); eclairer(); ouvrir(true); },
   prendre: v => { const i = pris.indexOf(v); if (i >= 0) pris.splice(i, 1); else if (pris.length < 6) pris.push(v); else return dit('Six au plus : retires-en une d’abord.'); cocher(); },
   fini: () => { if (!pris.length) return dit('Choisis au moins une playlist.'); six = pris.map(i => miennes.find(s => s.id === i)); LS.setItem('sillon.six', JSON.stringify(six)); fermerChoix(); },
-  spotify: () => app.ouvrirSpotify(''), ici: () => avecSpotify(async () => { const t = ceTel(await sp.appareils()); if (!t) throw new sp.Souci('', 'absent'); await sp.transferer(t.id); }), relire: () => sp.releve(100), maj: () => app.installerMaj()
+  connexion: () => sp.seConnecter($('#cid').value), spotify: () => app.ouvrirSpotify(''), ici: () => avecSpotify(async () => { const t = ceTel(await sp.appareils()); if (!t) throw new sp.Souci('', 'absent'); await sp.transferer(t.id); }), relire: () => sp.releve(100), maj: () => app.installerMaj()
 };
 addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; app.toc(); if (b.id === 'tete') return ouvrir(!ouvert); if (ouvert && b.closest('#cmd')) ouvrir(true);
@@ -116,5 +116,7 @@ window.majDispo = v => { version = v; $('#lien [data-a=maj]').hidden = false; no
 window.revenu = () => { eclairer(); if (Date.now() - cherche > 6e5) chercher(); const f = attente; if (f) { attente = null; note(); reveiller(f).catch(e => dit(e.message)); } };
 
 for (const b of document.querySelectorAll('#cmd [data-a]')) if (F[b.dataset.a]) b.innerHTML = ic(b.dataset.a);
+// Retour de la page de connexion de Spotify, ouverte depuis ce téléphone.
+let rate; try { await sp.retourConnexion(); } catch (e) { rate = e; } $('#cid').value = sp.client(); if (rate) dit(rate instanceof sp.Souci ? rate.message : 'La connexion n’a pas abouti. Recommence.', 9000);
 sp.surChangement(montrer, dit, montrer); eclairer(); seconde(); montrer(); sp.releve(300); setInterval(seconde, 1000); if (sp.connecte()) lireListes().catch(() => {}); chercher(); setInterval(chercher, 36e5);
 document.addEventListener('visibilitychange', () => { peint = ''; peindre(); }); addEventListener('resize', () => { ajuste(); peindre(); }); if (document.fonts) document.fonts.load('600 50px "Mona Sans"').then(ajuste, () => {});
