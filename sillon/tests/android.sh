@@ -65,7 +65,7 @@ if [ "$nom" = telephone ]; then
   python3 -c 'import struct,sys; w,h=struct.unpack(">II",open(sys.argv[1],"rb").read()[16:24]); sys.exit(w>=h)' "$dossier/android-$nom-8-voiture.png"; dire "il est debout"
   appuyer "lumière auto"; sleep 1; voir "lumière douce"; dire "la lumière de l'écran se règle"
   # Ce que fait Spotify quand on appuie sur un bouton du volant : une annonce, sans toucher à Sillon.
-  adb shell am broadcast -a com.spotify.music.metadatachanged --es id spotify:track:essai7 > /dev/null; voir "titre inventé 7.*"; photo 9-volant; dire "un titre changé au volant s'affiche"
+  adb shell am broadcast -a com.spotify.music.metadatachanged --es id spotify:track:essai7 > /dev/null; sleep 5; photo 9-volant; adb logcat -d | grep -o "TITRE .*"; adb logcat -d | grep "TITRE Titre inventé 7" > /dev/null; dire "un titre changé au volant s'affiche"
   adb logcat -d | grep -E "Process: app.sillon|Uncaught (\(in promise\) )?[A-Z]" && exit 1; adb shell pm clear app.sillon; adb install -r "$apk"
 fi
 # La télé : la musique commence dans une autre appli, Sillon passe devant tout seul ; on le quitte pendant la musique, il ne revient pas.
