@@ -45,7 +45,7 @@ Mises à jour (1.6.1) : l'appli regarde à l'ouverture, à chaque retour dedans,
 
 ### En voiture, sur le téléphone (1.9)
 
-La même appli, installée sur un téléphone, montre un écran fait pour la voiture, debout. En route : la pochette, le titre et trois grandes touches (précédent, pause, suivant). Toucher la pochette montre six playlists ; l'écran revient tout seul à la pochette. « Changer mes playlists » choisit les six, « Lumière » règle la luminosité (auto, douce, basse).
+La même appli, installée sur un téléphone, montre un écran fait pour la voiture, debout. Elle se relie depuis le PC comme la tablette, ou sans lui (1.9.1) : coller le « Client ID » de Sillon, visible dans l'espace développeur de Spotify, puis se connecter. En route : la pochette, le titre et trois grandes touches (précédent, pause, suivant). Toucher la pochette montre six playlists ; l'écran revient tout seul à la pochette. « Changer mes playlists » choisit les six, « Lumière » règle la luminosité (auto, douce, basse).
 
 Le son sort de l'appli Spotify du téléphone, jamais d'une enceinte de la maison. Si Spotify est fermé, Sillon essaie de le réveiller, puis propose de l'ouvrir. Pour consommer peu : fond noir, aucune animation, et l'écran a de nouveau le droit de s'éteindre après dix minutes de pause.
 

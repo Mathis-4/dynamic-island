@@ -18,7 +18,7 @@
 <div id="cmd"><button data-a="arr" aria-label="Titre précédent"></button><button data-a="lec" id="lec" aria-label="Lecture ou pause"></button><button data-a="av" aria-label="Titre suivant"></button></div>
 </main>
 <main id="choix" hidden><h1>Tes six playlists</h1><p id="compte"></p><div id="liste"></div><button data-a="fini" class="plein">Terminé</button></main>
-<main id="lien" hidden><h1>Relier ton compte</h1><p>Sur ton PC, ouvre Sillon, puis Réglages, « Relier la tablette ou la télé », et recopie ceci :</p><p id="code">…</p><p>Le PC et ce téléphone doivent être sur le même Wi-Fi, seulement cette fois.</p><button data-a="maj" class="plein" hidden>Mettre à jour</button></main>
+<main id="lien" hidden><h1>Relier ton compte</h1><p>Colle ici le « Client ID » de Sillon. Il est dans ton <a href="https://developer.spotify.com/dashboard">espace développeur Spotify</a>, application Sillon.</p><input id="cid" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Client ID" aria-label="Client ID"><button data-a="connexion" class="plein">Se connecter à Spotify</button><h2>Ou depuis ton PC</h2><p>Même Wi-Fi. Dans Sillon, Réglages, « Relier la tablette ou la télé », recopie :</p><p id="code">…</p><button data-a="maj" class="plein" hidden>Mettre à jour</button></main>
 </div>
 <div id="dit" role="status"></div>
 <script type="module" src="voiture.js"></script>

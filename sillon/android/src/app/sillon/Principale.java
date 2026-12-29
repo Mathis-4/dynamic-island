@@ -88,6 +88,8 @@ public class Principale extends Activity {
   @Override protected void onDestroy() { fermerLien(); fermerDemandes(); vue.destroy(); super.onDestroy(); }
 
   @Override public void onBackPressed() {
+    // Sur la page de connexion de Spotify, Retour ramène à Sillon.
+    String ou = vue.getUrl(); if (ou != null && !ou.startsWith(ORIGINE)) { vue.loadUrl(ORIGINE + "/"); return; }
     final String retour = tele ? "retourTele" : "retourAppareil";
     vue.evaluateJavascript("window." + retour + " ? window." + retour + "() : false", new android.webkit.ValueCallback<String>() {
       @Override public void onReceiveValue(String v) { if ("true".equals(v)) return; if (tele) finish(); else moveTaskToBack(true); }
@@ -178,6 +180,8 @@ public class Principale extends Activity {
   class Pages extends WebViewClient {
     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
       Uri u = q.getUrl();
+      // Spotify renvoie ici après la connexion. Android ne nous demande pas les pages atteintes par un renvoi : on la rouvre nous-mêmes.
+      if (u.toString().startsWith(ORIGINE + "/retour")) { v.loadUrl(u.toString()); return true; }
       if (u.toString().startsWith(ORIGINE + "/") || "accounts.spotify.com".equals(u.getHost()) && "https".equals(u.getScheme())) return false;
       if ("https".equals(u.getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { /* aucun navigateur */ }
       return true;
