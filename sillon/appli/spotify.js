@@ -121,7 +121,7 @@ const pisteSolo = e => {
 };
 
 /* ---------- Lecture : Soloist quand il joue, sinon l'appareil en cours ---------- */
-export const E = { piste: null, joue: false, pos: 0, t: performance.now(), vol: 50, alea: false, rep: 'off', app: null, file: [], ctx: '', local: { etat: 'inconnu' }, solo: false, soloActif: false, soloLogue: false, volSu: false, fixe: false, panne: '' };
+export const E = { piste: null, joue: false, pos: 0, t: performance.now(), vol: 50, alea: false, rep: 'off', app: null, file: [], ctx: '', local: { etat: 'inconnu' }, solo: false, soloActif: false, soloLogue: false, volSu: false, fixe: false, panne: '', sens: 1 };
 let avertir = () => {}, dire = () => {}, perdu = () => {};
 export const surChangement = (f, g, h) => { avertir = f; dire = g; perdu = h; };
 export const position = () => Math.min(E.piste?.duree || 0, E.pos + (E.joue ? performance.now() - E.t : 0));
@@ -197,9 +197,9 @@ let derniere = '', vides = 0;
 let coups = 0, partis = 0, chaine = Promise.resolve(), attendu = null; const passes = [];
 export const dAvant = () => passes.at(-1);
 function devancer(sens) {
-  coups++; const de = E.piste, p = sens > 0 ? E.file.shift() : passes.pop(); if (!de || !p) { attendu = null; return; }
+  coups++; E.sens = sens; const de = E.piste, p = sens > 0 ? E.file.shift() : passes.pop(); if (!de || !p) { attendu = null; return; }
   if (sens > 0) { passes.push(de); if (passes.length > 30) passes.shift(); } else E.file.unshift(de);
-  attendu ||= { vieux: new Set() }; attendu.vieux.add(de.uri); attendu.uri = p.uri; attendu.t = Date.now(); E.piste = p; caler(0, true); avertir();
+  attendu ||= { vieux: new Set() }; attendu.doigt = true; attendu.vieux.add(de.uri); attendu.vieux.delete(p.uri); attendu.uri = p.uri; attendu.t = Date.now(); E.piste = p; caler(0, true); avertir();
 }
 function sauterVers(sens) {
   devancer(sens); partis++; clearTimeout(minuteur);
@@ -207,6 +207,22 @@ function sauterVers(sens) {
   return r.finally(() => { if (--partis) return; if (attendu) attendu.t = Date.now(); releve(700); });
 }
 export function releve(dans = 0) { clearTimeout(minuteur); minuteur = setTimeout(relever, dans); }
+// Boutons du volant : ils commandent Spotify sans passer par Sillon. L'appli Spotify du téléphone annonce alors elle-même le titre (« Device Broadcast Status »,
+// à activer dans ses réglages), et l'affichage suit aussitôt. Une annonce ne sert qu'à l'affichage ; Spotify est relu juste après.
+let annonces = 0, tj;
+export async function annonce(uri) {
+  if (partis || E.soloActif || !connecte()) return; const id = /^spotify:track:(\w+)$/.exec(uri)?.[1]; if (!id) return releve(300);
+  if (E.piste?.uri === uri || attendu?.doigt && attendu.vieux.has(uri) && Date.now() - attendu.t < 2500) return; // déjà affiché, ou un titre traversé par des appuis à l'écran
+  const a = ++annonces, k = E.file.findIndex(p => p.uri === uri), arriere = k !== 0 && passes.at(-1)?.uri === uri; let p;
+  if (arriere) { p = passes.pop(); if (E.piste) E.file.unshift(E.piste); } else if (k >= 0) { p = E.file[k]; E.file.splice(0, k + 1); }
+  else { const c0 = coups; try { p = piste(await api('GET', '/tracks/' + id)); } catch { return releve(200); } if (a !== annonces || c0 !== coups || !p?.uri) return; p.uri = uri; }
+  coups++; const de = E.piste; E.sens = arriere ? -1 : 1; if (de && !arriere) { passes.push(de); if (passes.length > 30) passes.shift(); }
+  const vieux = attendu?.vieux || new Set(); if (de) vieux.add(de.uri); vieux.delete(uri); attendu = { vieux, uri, t: Date.now() }; E.piste = p; caler(0, true); avertir(); releve(1200);
+}
+// Une pause annoncée attend un instant : Spotify en annonce une très brève entre deux titres.
+export function annonceEtat(uri, joue, pos) {
+  if (partis || E.soloActif || !E.piste || uri && uri !== E.piste.uri) return; clearTimeout(tj); const f = () => { coups++; caler(pos, joue); avertir(); releve(1500); }; if (joue) f(); else tj = setTimeout(f, 350);
+}
 async function relever() {
   if (E.soloActif || !connecte()) return;
   let suite = 20e3; const c0 = coups;
@@ -221,7 +237,7 @@ async function relever() {
     attendu = null;
     if (d?.item) {
       vides = 0;
-      if (prefere && E.piste && E.piste.uri !== d.item.uri && E.piste.nom !== d.item.name) { if (passes.at(-1)?.uri === d.item.uri) passes.pop(); else { passes.push(E.piste); if (passes.length > 30) passes.shift(); } }
+      if (prefere && E.piste && E.piste.uri !== d.item.uri && E.piste.nom !== d.item.name) { E.sens = passes.at(-1)?.uri === d.item.uri ? -1 : 1; if (E.sens < 0) passes.pop(); else { passes.push(E.piste); if (passes.length > 30) passes.shift(); } }
       E.piste = piste(d.item); caler(d.progress_ms || 0, d.is_playing); lireVolume(d.device); E.alea = !!d.shuffle_state; E.rep = d.repeat_state || 'off'; E.ctx = d.context?.uri || '';
       E.app = d.device && { id: d.device.id, nom: d.device.name, type: d.device.type, local: d.device.name === NOM };
       // La file est aussi relue de temps en temps : un titre a pu être ajouté depuis un autre appareil.
