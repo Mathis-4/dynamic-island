@@ -263,6 +263,7 @@ addEventListener('pagehide', () => { local('fin', { keepalive: true }).catch(() 
 /* ---------- Commandes ---------- */
 export const appareils = async () => ((await api('GET', '/me/player/devices'))?.devices || []).filter(a => !a.is_restricted).map(a => ({ id: a.id, nom: a.name, type: a.type, actif: a.is_active, local: a.name === NOM }));
 // En voiture, le son sort toujours du téléphone, jamais de la dernière enceinte utilisée. « f » le reconnaît dans une liste d'appareils.
+let envois = 0; // un choix plus récent (autre enceinte, pause, nouveau titre) arrête les relances du précédent
 let prefere = null; export const preferer = f => { prefere = f; };
 async function cible() {
   if (prefere) { const a = E.app?.id && prefere([E.app]) || prefere(await appareils()); if (!a) throw new Souci('Spotify n’est pas ouvert sur ce téléphone.', 'absent'); return a.id; }
@@ -273,6 +274,7 @@ async function cible() {
 }
 const web = async (m, c, b) => { const r = await api(m, '/me/player' + c, b); if (!E.soloActif) releve(500); return r; };
 export const lecture = async () => {
+  envois++;
   const j = !E.joue;
   if (E.soloActif) { envoi(j ? 'play' : 'pause'); caler(position(), j); return avertir(); }
   if (j && (prefere || !E.app)) return web('PUT', '/play?device_id=' + encodeURIComponent(await cible()));
@@ -302,6 +304,7 @@ export const mixer = uri => {
 };
 // quoi : { context_uri, offset } ou { uris }
 export const jouer = async (quoi, melange) => {
+  envois++;
   let id;
   try { id = await cible(); } catch (e) {
     if (!E.solo || !E.soloLogue || e.code) throw e;
@@ -323,4 +326,27 @@ export const sauter = async n => {
   if (n && E.ctx && !E.alea && p.source !== 'queue' && p.source !== 'autoplay') { try { return await jouer({ context_uri: E.ctx, offset: { uri: p.uri } }); } catch (e) { if (e.code !== 404 && e.code !== 400 && e.code !== 403) throw e; } }
   for (let i = 0; i <= Math.min(n, 20); i++) { await suivant(); if (i < n) await dodo(180); }
 };
-export const transferer = async id => { regle = 0; await api('PUT', '/me/player', { device_ids: [id], play: E.joue }); releve(900); };
+// Changer d'enceinte. Spotify répond « d'accord » même quand une enceinte Alexa, surtout un groupe, ne prend pas la musique ou la lâche aussitôt (vu par
+// Mathis le 30/12/2026). On relit donc où ça joue. Si rien n'a bougé, on lance le titre directement sur l'enceinte, au même endroit, avec sa liste ou
+// son album : les Echo ignorent un titre envoyé seul. Si elle ne répond toujours pas, on le dit.
+export const transferer = async (id, nom) => {
+  const moi = ++envois, p = E.piste, depuis = Date.now(), pos = position(), joue = E.joue, avant = E.app?.nom, liste = /^spotify:(playlist|album):/.test(E.ctx) && E.ctx !== DJ ? E.ctx : p?.albumUri;
+  let code = 'sans erreur'; const tenter = async f => { try { await f(); } catch (e) { if (typeof e.code !== 'number') throw e; code = e.code; if (!nom || !joue) throw e; } };
+  regle = 0; await tenter(() => api('PUT', '/me/player', { device_ids: [id], play: joue })); releve(900);
+  if (!nom || !joue || !p) return;
+  // Vu chez Mathis : l'enceinte se connecte quelques secondes, puis lâche. Elle n'est crue que si elle tient trois lectures de suite, soit six secondes.
+  const tient = async () => {
+    for (let i = 0, bon = 0; i < 5; i++) {
+      await dodo(i ? 2500 : 1500); if (moi !== envois) return true;
+      const d = await api('GET', '/me/player').catch(() => null), a = d?.device;
+      bon = a && d.is_playing && (a.id === id || a.name === nom || (avant && a.name !== avant && a.name !== NOM)) ? bon + 1 : 0;
+      if (bon === 3) return true;
+      if (!bon && i > 1) return false;
+    }
+  };
+  if (await tient()) return releve(100);
+  dire(`« ${nom} » tarde à répondre, je réessaie…`);
+  await tenter(() => api('PUT', '/me/player/play?device_id=' + encodeURIComponent(id), { ...(liste ? { context_uri: liste, offset: { uri: p.uri } } : { uris: [p.uri] }), position_ms: Math.round(Math.min(pos + Date.now() - depuis, Math.max(0, p.duree - 1000))) }));
+  if (await tient()) return releve(100);
+  releve(100); throw new Souci(`« ${nom} » n’a pas gardé la musique (réponse de Spotify : ${code}). Dis « Alexa, mets Spotify sur ${nom} », puis rechoisis l’enceinte ici.`);
+};

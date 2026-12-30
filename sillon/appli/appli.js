@@ -470,7 +470,7 @@ const act = {
   ajouter: async v => { const [n, i] = trouver(v), p = listes[n][i]; await sp.ajouter(p); dit(p.nom + ' : ajouté à la file'); },
   aime: async u => { const x = !!aimes.get(u); aimes.set(u, !x); maj(); try { await sp.api(x ? 'DELETE' : 'PUT', '/me/library?uris=' + encodeURIComponent(u)); const c = cols.get('aimes'); if (c !== S.col || S.v !== 'biblio') Object.assign(c, { l: null, suite: '', fini: false }); dit(x ? 'Retiré des titres aimés' : 'Ajouté aux titres aimés'); } catch (e) { aimes.set(u, x); maj(); throw e; } },
   pop: async () => { S.nuit = false; if (S.pop) { S.pop = false; return maj(); } S.pop = true; maj(); try { const l = await sp.appareils(); if (S.pop) S.pop = l; } catch (e) { S.pop = false; maj(); throw e; } maj(); },
-  app: async id => { S.pop = false; maj(); await sp.transferer(id); },
+  app: async id => { const a = Array.isArray(S.pop) && S.pop.find(x => x.id === id); S.pop = false; maj(); await sp.transferer(id, a ? a.nom : ''); },
   paroles: () => { avecParoles = !avecParoles; localStorage.setItem('sillon.paroles', avecParoles ? 'oui' : 'non'); maj(); },
   ouvrir: () => { const [, t, id] = (E.piste?.uri || '').split(':'); window.open('https://open.spotify.com/' + (id ? t + '/' + id : ''), '_blank', 'noreferrer'); },
   lierAppareil: async () => { const a = adresseLue($('#adr').value); if (!a) throw new sp.Souci('Recopie l’adresse et le code, par exemple 192.168.1.20 1234.'); dit('Je cherche l’appareil…'); await sp.lierAppareil(a); },
