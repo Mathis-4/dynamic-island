@@ -1978,7 +1978,7 @@ namespace Island {
         if (G(md, "color") is Color) { accent = (Color)G(md, "color"); AnimColor(accentBrush, SolidColorBrush.ColorProperty, Fx.Mix(accent, Colors.White, 0.45), 600); }   // éclaircie : lisible sur le galet teinté
         bool sameSong = (title + "|" + artist) == lastSong;
         lastSong = title + "|" + artist;
-        if (!firstTrack && !sameSong && Bool(G(sync, "playing")) && !expandedOn) ShowPeek(art, "", "#FFFFFF", "#24242A", app, title, artist, 3000, false);
+        if (!firstTrack && !sameSong && Bool(G(sync, "playing")) && !expandedOn && !spotify) ShowPeek(art, "", "#FFFFFF", "#24242A", app, title, artist, 3000, false);
         firstTrack = false;
       }
       if (md == null && trackKey != "none") {   // rien en lecture : de quoi lancer Spotify

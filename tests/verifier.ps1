@@ -252,7 +252,10 @@ $fin = [DateTime]::Now.AddSeconds(15); while ([DateTime]::Now -lt $fin -and -not
 Attendre 1500; Capturer '16-spotify'
 $voulu = [Math]::Max(268, $ecran.Width / 4 - 67.5)
 Verifier 'Spotify devant : pilule entre les flèches et la recherche' ((Champ 'spotify') -and [Math]::Abs((Centre) - $voulu) -lt 2 -and [Math]::Abs((Champ 'topTarget') - 14) -lt 1) "$(Centre) au lieu de $voulu ; $(Champ 'topTarget')"
+$compact = $win.FindName('Shape').Data.Bounds.Width
 Verifier 'Spotify devant : le galet musique rentre' ($win.FindName('Galet2').Visibility -eq 'Collapsed')
+Chanson 'essai6' 'Titre d''après' 'Artiste inventé' 1; Attendre 1200
+Verifier 'Spotify devant : pas d''annonce au changement de titre' ([Math]::Abs($win.FindName('Shape').Data.Bounds.Width - $compact) -lt 3) $win.FindName('Shape').Data.Bounds.Width
 Appeler 'SetExpanded' @($true); Attendre 1500
 Verifier 'Spotify : vue ouverte dans l''écran' ($win.Left + $win.FindName('Shape').Data.Bounds.Left -ge 0) ($win.Left + $win.FindName('Shape').Data.Bounds.Left)
 Appeler 'SetExpanded' @($false); Attendre 1000
