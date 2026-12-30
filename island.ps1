@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '5.4'
+$Version = '5.5'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -256,6 +256,21 @@ namespace Island {
       if (sb.ToString() != "Sillon") return false;
       RECT r; if (!GetWindowRect(h, out r) || r.L > x || r.R < x || r.T > y || r.B < y + 200) return false;
       left = r.L; top = r.T; return true;
+    }
+    // 5.5 : fenêtre principale de Spotify au premier plan et sous la pilule : vrai + ses bords (son lecteur réduit est trop petit pour compter)
+    static IntPtr lastSpotHwnd = IntPtr.Zero; static bool lastSpotIs;
+    public static bool SpotifyUnder(int x, int y, out RECT r) {
+      r = new RECT();
+      IntPtr h = GetForegroundWindow();
+      if (h == IntPtr.Zero || IsIconic(h)) return false;
+      if (h != lastSpotHwnd) {
+        lastSpotHwnd = h; lastSpotIs = false;
+        try {
+          uint pid; GetWindowThreadProcessId(h, out pid);
+          using (System.Diagnostics.Process p = System.Diagnostics.Process.GetProcessById((int)pid)) lastSpotIs = p.ProcessName.Equals("Spotify", StringComparison.OrdinalIgnoreCase);
+        } catch { }
+      }
+      return lastSpotIs && GetWindowRect(h, out r) && r.L <= x && r.R >= x && r.T <= y && r.B >= y + 200;
     }
     public static bool IsForeground(IntPtr h) { return GetForegroundWindow() == h; }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
@@ -1150,8 +1165,11 @@ namespace Island {
     }
     // 5.2 (demande de Mathis) : Sillon devant : la pilule se range en haut à gauche, dans sa barre de titre, pour laisser son menu libre
     bool sillon; double sillonLeft; DateTime slideUntil = DateTime.MinValue;
+    // 5.5 (demande de Mathis) : Spotify devant : elle va dans le vide entre ses flèches et sa recherche, sans le galet musique (Spotify montre déjà le titre)
+    bool spotify; double spotifyX;
     double LeftTarget() {
       Rect wa = WorkArea();
+      if (spotify) return Math.Max(wa.Left + (big ? 388 : 268), spotifyX) - win.Width / 2;   // assez loin du bord pour s'ouvrir en entier
       return sillon ? sillonLeft + (big ? 388 : 268) - win.Width / 2 : wa.Left + (wa.Width - win.Width) / 2;
     }
     void Place() {
@@ -1164,25 +1182,29 @@ namespace Island {
     // juste sous les onglets ; elle remonte dès qu'on quitte Chrome.
     void CheckBrowser() {
       if (hwnd == IntPtr.Zero) return;
-      bool want = false, si = false; double top = WorkArea().Top, siLeft = 0;
+      bool want = false, si = false, sp = false; double top = WorkArea().Top, siLeft = 0, spX = 0;
       if (Bool(G(cfg, "chromeShift")) && !hiddenFs) {
         double sx = 1, sy = 1;
         PresentationSource ps = PresentationSource.FromVisual(win);
         if (ps != null && ps.CompositionTarget != null) { Matrix mx = ps.CompositionTarget.TransformToDevice; sx = mx.M11; sy = mx.M22; }
         Rect wa = WorkArea();
         int px = (int)Math.Round((wa.Left + wa.Width / 2) * sx), py = (int)Math.Round((wa.Top + 17) * sy);
-        int t, l; bool zoomed;
+        int t, l; bool zoomed; Win.RECT r;
         if (Win.SillonUnder(px, py, out l, out t)) {
           want = si = true; siLeft = Math.Max(wa.Left, l / sx); top = Math.Max(wa.Top, t / sy) + 2;
+        } else if (Win.SpotifyUnder(px, py, out r)) {
+          // en-tête de Spotify (64 de haut) : flèches jusqu'à 130 du bord gauche, puis Accueil et recherche centrés, à 265 du milieu
+          double g = Math.Max(wa.Left, r.L / sx), d = Math.Min(wa.Right, r.R / sx);
+          want = sp = true; spX = (g + 130 + (g + d) / 2 - 265) / 2; top = Math.Max(wa.Top, r.T / sy) + 14;
         } else if (Win.BrowserUnder(hwnd, px, py, out t, out zoomed)) {
           double off = Num(G(cfg, "chromeOffset")); if (off <= 0) off = 46;
           double winTop = zoomed ? wa.Top : Math.Max(wa.Top, t / sy);
           want = true; top = winTop + off + (zoomed ? 0 : 8);
         }
       }
-      if (si != sillon || (si && Math.Abs(siLeft - sillonLeft) > 0.5)) {
+      if (si != sillon || sp != spotify || (si && Math.Abs(siLeft - sillonLeft) > 0.5) || (sp && Math.Abs(spX - spotifyX) > 0.5)) {
         if (expandedOn || typing || talking || Win.IsForeground(hwnd)) return;   // jamais de côté pendant qu'on s'en sert
-        sillon = si; sillonLeft = siLeft; slideUntil = DateTime.Now.AddMilliseconds(400);
+        sillon = si; sillonLeft = siLeft; spotify = sp; spotifyX = spX; slideUntil = DateTime.Now.AddMilliseconds(400);
         DoubleAnimation g = new DoubleAnimation(LeftTarget(), TimeSpan.FromMilliseconds(260));
         g.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
         win.BeginAnimation(Window.LeftProperty, g);
@@ -1632,19 +1654,19 @@ namespace Island {
         w = Math.Ceiling(peekSize.Width); h = Math.Ceiling(peekSize.Height); r = 30; resp = 0.42; damp = 0.74; metal = peekMetal;
       } else {
         name = "Compact";
-        Vis("CRingBox", ev); Vis("CEvent", ev);
+        Vis("CRingBox", ev); Vis("CEvent", ev && !spotify);   // 5.5 : devant Spotify, la place manque : l'anneau seul
         if (ev) {
           E<Path>("CRing").Data = Fx.Arc(17, 2.5, Math.Max(0.001, evMin / 15.0));
           string t = evTitle.Length > 22 ? evTitle.Substring(0, 21).TrimEnd() + "…" : evTitle;
           E<TextBlock>("CEvent").Text = t + (evMin > 0.5 ? " · " + (int)Math.Ceiling(evMin) + " min" : " · maintenant");
         }
-        string ck = ev + "|" + clock + "|" + E<TextBlock>("CEvent").Text;
+        string ck = ev + "|" + spotify + "|" + clock + "|" + E<TextBlock>("CEvent").Text;
         if (ck != compactKey || tickN % 10 == 5) {   // re-mesure régulière : au démarrage, la mise en page n'est pas encore prête
            compactKey = ck; compactW = Math.Max(120, Math.Ceiling(Natural(compact, double.NaN).Width)); }
         w = compactW; h = 34; r = 17; resp = 0.4; damp = 0.76;
       }
       // 5.0 : pendant la musique, un second galet se détache (pochette, titre, égaliseur) ; il reste là quand le volume change
-      if (playing && (name == "Compact" || name == "Toast")) {
+      if (playing && !spotify && (name == "Compact" || name == "Toast")) {
         double tw = E<FrameworkElement>("CTitleBox").Width;
         if (parOn) { tw = Math.Max(120, Math.Min(240, (sillon ? 520 : WinW - 24) - 82 - w)); E<FrameworkElement>("CParBox").Width = tw; }   // paroles : largeur fixe, sans déborder de la fenêtre
         g2 = 76 + tw;
@@ -1956,7 +1978,7 @@ namespace Island {
         if (G(md, "color") is Color) { accent = (Color)G(md, "color"); AnimColor(accentBrush, SolidColorBrush.ColorProperty, Fx.Mix(accent, Colors.White, 0.45), 600); }   // éclaircie : lisible sur le galet teinté
         bool sameSong = (title + "|" + artist) == lastSong;
         lastSong = title + "|" + artist;
-        if (!firstTrack && !sameSong && Bool(G(sync, "playing")) && !expandedOn) ShowPeek(art, "", "#FFFFFF", "#24242A", app, title, artist, 3000, false);
+        if (!firstTrack && !sameSong && Bool(G(sync, "playing")) && !expandedOn && !spotify) ShowPeek(art, "", "#FFFFFF", "#24242A", app, title, artist, 3000, false);
         firstTrack = false;
       }
       if (md == null && trackKey != "none") {   // rien en lecture : de quoi lancer Spotify
