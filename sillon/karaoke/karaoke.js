@@ -18,7 +18,7 @@ let ctx, flux, minuteur, dessin, veille, m = [], ph, fini = false, dernier = 0, 
 
 if (T) {
   ph = phrases(T.l); $('#titre').textContent = String(T.t); $('#art').textContent = String(T.a); $('#mot').textContent = 'Quand ton navigateur demande le micro, accepte. Puis chante, le téléphone près de la bouche.'; $('#go').hidden = $('#non').hidden = false;
-  $('#go').onclick = commencer; $('#non').onclick = () => partir('x'); $('#stop').onclick = () => terminer(); if ($('#cal')) { $('#tot').onclick = () => regle(-.25); $('#tard').onclick = () => regle(.25); decrire(); } // une page gardée en mémoire par le téléphone peut ne pas les avoir encore $('#retour').onclick = () => partir($('#retour').dataset.x);
+  $('#go').onclick = commencer; $('#non').onclick = () => partir('x'); $('#stop').onclick = () => terminer(); $('#scene').addEventListener('pointerdown', eveiller); if ($('#cal')) { $('#tot').onclick = () => regle(-.25); $('#tard').onclick = () => regle(.25); decrire(); } // une page gardée en mémoire par le téléphone peut ne pas les avoir encore $('#retour').onclick = () => partir($('#retour').dataset.x);
 }
 const probleme = t => { $('#mot').textContent = t; $('#go').disabled = false; $('#go').textContent = 'Réessayer'; montrer('avant'); };
 async function commencer() {
@@ -35,7 +35,12 @@ async function commencer() {
   $('#tete').textContent = T.t + ', ' + T.a; montrer('scene'); eveiller(); dessin = setInterval(peindre, 100); peindre();
 }
 // L'écran ne doit pas s'éteindre pendant qu'on chante.
-async function eveiller() { try { veille = await navigator.wakeLock.request('screen'); } catch { /* vieux téléphone */ } }
+// Le système peut refuser (économie d'énergie) ou reprendre cette permission : elle est redemandée tant qu'on chante, et un refus est dit.
+let essaiVeille = 0, dort = false;
+async function eveiller() {
+  if (fini || document.hidden || veille && !veille.released) return; essaiVeille = Date.now();
+  try { const v = await navigator.wakeLock.request('screen'); if (fini) v.release(); else veille = v; dort = false; } catch { dort = true; }
+}
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !fini && !$('#scene').hidden) { eveiller(); ctx.resume(); } });
 
 const ecrire = (s, t) => { const e = $(s); if (e.textContent !== t) e.textContent = t; };
@@ -46,6 +51,7 @@ function peindre() {
   const p = ph[i], q = ph[i + 1], creux = !p || s > p.f + .6 && q && q.t - s > 3; ecrire('#ici', creux ? q ? 'Dans ' + Math.ceil(q.t - s) + ' s' : '' : p.x); $('#ici').className = creux ? 'attend' : p.x.length > 60 ? 'long' : ''; ecrire('#apres', q ? q.x : '');
   if (s > prochain && m.length > 20) { S = seuil(m, ph.map(x => ({ ...x, t: x.t + dec, f: x.f + dec }))); prochain = s + 1; }
   const n = m.length ? Math.max(...m.slice(-3).map(x => x.db)) - S : -20, on = m.length > 60 && n > 0; if (on) dernier = s; $('#lum').style.transform = `scaleY(${Math.max(.08, Math.min(1, .3 + n / 25)).toFixed(3)})`;
+  if (Date.now() - essaiVeille > 5000) eveiller(); if ($('#eveil')) $('#eveil').hidden = !dort;
   // Micro coupé par le téléphone : aucune mesure ne bouge.
   if (m.length && m[m.length - 1].db < -90) sourd++; else sourd = 0;
   ecrire('#ouie', sourd > 30 ? 'Le micro ne reçoit aucun son.' : creux ? 'Prépare-toi' : s - dernier < 1.2 ? 'On t’entend' : m.length > 60 ? 'Plus fort, ou plus près du téléphone' : '');
