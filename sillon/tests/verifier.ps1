@@ -51,7 +51,10 @@ try {
   $p = Lancer; Attendre { (Local '').etat -eq 'marche' } 'Sillon redémarre quand même'; Ok $seul.HasExited 'l''ancien lecteur est arrêté'
 
   $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+  # Edge met parfois plus de 6 s à se fermer après la page : sans signe de vie, Sillon s'arrête, comme prévu, et la suite échoue.
+  $garde = Start-Job { param($u) while ($true) { try { [void](Invoke-RestMethod "$u/local" -Headers @{ 'X-Sillon' = '1' } -UseBasicParsing -TimeoutSec 5) } catch { }; Start-Sleep 1 } } -ArgumentList $u
   if (Test-Path $edge) { $im = Join-Path $Sortie 'sillon-connexion.png'; Start-Process $edge '--headless=new', '--disable-gpu', '--no-first-run', "--user-data-dir=$env:TEMP\sillon-edge", '--window-size=1440,900', '--virtual-time-budget=4000', "--screenshot=$im", "$u/" -Wait; Ok (Test-Path $im) 'la page s''ouvre dans Edge' }
+  Stop-Job $garde; Remove-Job $garde -Force
   [void](Local '/attends'); [void](Local '/fin'); Start-Sleep 9; Ok (-not $p.HasExited) 'il patiente pendant la page de Spotify'
   [void](Local ''); [void](Local '/fin'); Start-Sleep 3; [void](Local ''); Start-Sleep 7; Ok (-not $p.HasExited) 'un rechargement ne l''arrête pas'
   [void](Local '/fin'); Ok $p.WaitForExit(20000) 'fenêtre fermée, programme arrêté'
