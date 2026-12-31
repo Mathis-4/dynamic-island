@@ -17,19 +17,26 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: sillon-windows, path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
   page:
-    name: Page et faux Spotify
+    # En deux tâches : à la suite, les deux essais dépassaient la limite de temps (31/12/2026).
+    name: Page et faux Spotify (${{ matrix.essai }})
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { essai: ordinateur, commande: node juge.mjs && node page.mjs }
+          - { essai: appareils, commande: node android.mjs }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - working-directory: sillon/tests
         env: { SORTIE: '${{ runner.temp }}/captures', PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-        run: npm ci && npm test
+        run: npm ci && ${{ matrix.commande }}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: sillon-page, path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
+        with: { name: 'sillon-page-${{ matrix.essai }}', path: '${{ runner.temp }}/captures', if-no-files-found: ignore, retention-days: 14 }
   android:
     name: Appli Android (${{ matrix.nom }})
     runs-on: ubuntu-latest
