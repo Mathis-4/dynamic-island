@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * « Les demandes » : la petite page que les invités ouvrent sur leur téléphone, servie par la tablette sur le Wi-Fi de la maison.
- * Trois choses possibles et rien d'autre : chercher un titre, le proposer, suivre ses demandes. Ni la connexion à Spotify, ni les commandes de
+ * Cinq choses possibles et rien d'autre : chercher un titre, le proposer, suivre ses demandes, chanter le titre en cours, rendre sa note. Ni la connexion à Spotify, ni les commandes de
  * lecture, ni les réglages ne passent par ici ; c'est la page de la tablette qui interroge Spotify et qui décide.
  */
 final class Demandes {
@@ -111,7 +111,7 @@ final class Demandes {
     if (p[0].equals("GET") && FICHIERS.containsKey(quoi)) { envoyer(s, "200 OK", type(FICHIERS.get(quoi)), lire(suite.fichier(FICHIERS.get(quoi)))); return; }
     if (p[0].equals("GET") && quoi.equals("tele")) { envoyer(s, "200 OK", "application/json", etat.getBytes("UTF-8")); return; }
     // Le reste vient de notre page : un autre site ne peut pas ajouter cet en-tête.
-    if (!p[0].equals("POST") || !"1".equals(h.get("x-sillon")) || !quoi.matches("cherche|demande|suivi")) { envoyer(s, "404 Not Found", "text/plain", new byte[0]); return; }
+    if (!p[0].equals("POST") || !"1".equals(h.get("x-sillon")) || !quoi.matches("cherche|demande|suivi|chante|note")) { envoyer(s, "404 Not Found", "text/plain", new byte[0]); return; }
     int n; try { n = Integer.parseInt(h.containsKey("content-length") ? h.get("content-length") : "0"); } catch (NumberFormatException x) { n = -1; }
     if (n < 0 || n > 2048) { envoyer(s, "413 Payload Too Large", "text/plain", new byte[0]); return; }
     byte[] corps = new byte[n]; for (int i = 0; i < n;) { int k = e.read(corps, i, n - i); if (k < 0 || System.nanoTime() > fin) return; i += k; }

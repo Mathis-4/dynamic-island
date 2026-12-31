@@ -2,11 +2,14 @@
 // Les invités ne parlent qu'à Demandes.java, qui ne transmet que trois questions. Ici on interroge Spotify à leur place, sans rien leur donner du compte.
 import * as sp from './spotify.js';
 import { dessinQr } from './qr.js';
+import { parolesDe } from './paroles.js';
 const E = sp.E, CLE = 'sillon.demandes', DUREE = 14 * 36e5, PLACE = 3;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 // l : { n, p (titre), nom (prénom), ip, etat: attente | envoi | file | joue | fini | non, t }
-export const D = { ouvert: false, auto: false, code: '', adresse: '', l: [], n: 0, debut: 0 };
+export const D = { ouvert: false, auto: false, code: '', adresse: '', l: [], n: 0, debut: 0, kara: true, notes: [] };
 let redessiner = () => {}, annoncer = () => {};
+// Karaoké. notes : { nom, note, titre } ; chants : ceux qui chantent en ce moment, par numéro.
+const PAGE = 'https://mathis-4.github.io/dynamic-island/sillon/karaoke/', chants = new Map(); let enLigne = false, essaye = 0, nc = 0, neuve = null;
 const garder = () => localStorage.setItem(CLE, JSON.stringify({ ...D, adresse: '' }));
 export const nb = () => D.ouvert ? D.l.filter(x => x.etat === 'attente').length : 0;
 const vivante = x => ['attente', 'envoi', 'file'].includes(x.etat);
@@ -16,7 +19,7 @@ const adresse = () => D.adresse ? `${D.adresse}/${D.code}` : '';
 
 /** Ce que la télé doit savoir : le code à montrer, qui a proposé quoi, et le décalage des paroles réglé ici. */
 export function dire() {
-  if (D.adresse) window.Appareil.etatDemandes(JSON.stringify({ ouvert: D.ouvert, cale: sp.cale.tout(), nb: nb(), par: Object.fromEntries(D.l.filter(x => x.etat === 'file' || x.etat === 'joue').map(x => [x.p.uri, x.nom])) }), nb());
+  if (D.adresse) window.Appareil.etatDemandes(JSON.stringify({ ouvert: D.ouvert, cale: sp.cale.tout(), nb: nb(), chant: D.ouvert && D.kara ? { qui: chanteurs(), neuve, top: classement().slice(0, 5) } : undefined, par: Object.fromEntries(D.l.filter(x => x.etat === 'file' || x.etat === 'joue').map(x => [x.p.uri, x.nom])) }), nb());
 }
 function noter() { garder(); dire(); redessiner(); }
 // La porte s'ouvre dès que Sillon est affiché, pour la télé ; les invités, eux, n'y trouvent rien tant que les demandes sont fermées.
@@ -27,10 +30,10 @@ function porte() {
 window.reprise = () => { porte(); };
 function ouvrir() {
   if (!porte()) { D.ouvert = false; throw new sp.Souci('La tablette n’est pas sur le Wi-Fi : les invités ne pourraient pas la joindre.'); }
-  if (!D.ouvert) { D.debut = Date.now(); D.l = []; } D.ouvert = true; window.Appareil.veiller(true); noter();
+  if (!D.ouvert) { D.debut = Date.now(); D.l = []; D.notes = []; neuve = null; chants.clear(); } D.ouvert = true; window.Appareil.veiller(true); noter();
 }
 // Le code change : celui que les invités ont gardé ne mène plus nulle part.
-function fermer() { window.Appareil.veiller(false); window.Appareil.fermerPorte(); Object.assign(D, { ouvert: false, adresse: '', code: '', l: [] }); porte(); garder(); redessiner(); }
+function fermer() { window.Appareil.veiller(false); window.Appareil.fermerPorte(); Object.assign(D, { ouvert: false, adresse: '', code: '', l: [], notes: [] }); neuve = null; chants.clear(); porte(); garder(); redessiner(); }
 
 async function accepter(x) {
   if (x.etat !== 'attente') return; x.etat = 'envoi'; redessiner();
@@ -40,6 +43,7 @@ async function accepter(x) {
 export const actions = {
   dOuvrir: () => { ouvrir(); }, dFermer: () => { fermer(); annoncer('Les demandes sont fermées'); },
   dAuto: () => { D.auto = !D.auto; noter(); if (D.auto) return tous(); },
+  dKara: () => { D.kara = !D.kara; if (!D.kara) chants.clear(); else essaye = 0; pretAChanter(); noter(); },
   dOui: async n => { const x = D.l.find(x => x.n === +n); if (x) { await accepter(x); annoncer(`${x.p.nom} : ajouté à la file`); } },
   dNon: n => { const x = D.l.find(x => x.n === +n); if (x && x.etat === 'attente') { x.etat = 'non'; noter(); } },
 };
@@ -57,8 +61,9 @@ async function cherche(ip, q) {
   const d = await sp.api('GET', '/search?' + new URLSearchParams({ q, type: 'track', limit: 10 })), l = (d.tracks?.items || []).filter(x => x && x.is_playable !== false).map(x => { const p = sp.piste(x); trouves.set(p.uri, p); return { uri: p.uri, nom: p.nom, artistes: p.artistes, img: p.vig, explicite: !!x.explicit }; });
   if (cherches.size > 200) cherches.clear(); if (trouves.size > 2000) { trouves.clear(); cherches.clear(); } cherches.set(cle, { t, l }); return { l };
 }
+const propre = nom => nom.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 20);
 function demande(ip, uri, nom) {
-  const p = trouves.get(uri); nom = nom.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 20); if (!nom) return { souci: 'Écris ton prénom d’abord.' }; if (!p) return { souci: 'Cherche ce titre de nouveau.' };
+  const p = trouves.get(uri); nom = propre(nom); if (!nom) return { souci: 'Écris ton prénom d’abord.' }; if (!p) return { souci: 'Cherche ce titre de nouveau.' };
   if (E.joue && E.piste?.uri === uri) return { souci: 'Ce titre passe en ce moment.' };
   if (D.l.some(x => vivante(x) && x.p.uri === uri)) return { souci: 'Ce titre a déjà été proposé.' };
   if (D.l.filter(x => vivante(x) && x.ip === ip).length >= PLACE) return { souci: `Tu as déjà ${PLACE} titres en attente. Tu pourras en proposer un autre quand l’un d’eux sera passé.` };
@@ -66,15 +71,40 @@ function demande(ip, uri, nom) {
   const x = { n: ++D.n, p, nom, ip, etat: 'attente', t: Date.now() }; D.l.push(x); if (D.l.length > 300) D.l.splice(0, D.l.findIndex(y => !vivante(y)) + 1);
   noter(); if (D.auto) accepter(x).catch(e => annoncer(e.message)); else annoncer(`${nom} propose ${p.nom}`); return suivi(ip);
 }
-const suivi = ip => ({ place: Math.max(0, PLACE - D.l.filter(x => vivante(x) && x.ip === ip).length), miens: D.l.filter(x => x.ip === ip).slice(-12).reverse().map(x => ({ nom: x.p.nom, artistes: x.p.artistes, etat: x.etat })) });
+/* ---------- Karaoké ---------- */
+// Le téléphone de l'invité écoute et juge, sur une page en ligne (le micro exige une adresse sécurisée). Aucun son ne vient ici : seulement une note.
+const chanteurs = () => [...new Set([...chants.values()].map(x => x.nom))];
+/** La meilleure note de chacun, de la plus haute à la plus basse. */
+function classement() { const m = new Map(); for (const x of D.notes) { const k = x.nom.toLowerCase(); if (!m.has(k) || m.get(k).note < x.note) m.set(k, x); } return [...m.values()].sort((a, b) => b.note - a.note).map(x => ({ nom: x.nom, note: x.note })); }
+async function joindre() { essaye = Date.now(); try { enLigne = (await fetch(PAGE, { cache: 'no-store', signal: AbortSignal.timeout(10000) })).ok; } catch { enLigne = false; } if (enLigne) redessiner(); }
+/** Les paroles du titre en cours, s'il reste de quoi chanter. */
+function pretAChanter() {
+  if (!D.ouvert || !D.kara) return null; if (!enLigne) { if (Date.now() - essaye > 6e4) joindre(); return null; }
+  const p = E.piste; if (!p || !E.joue) return null; const l = parolesDe(p, redessiner), s = sp.instant(); return l && l.filter(x => x.x && x.t > s + 8).length >= 8 ? l : null;
+}
+function chante(ip, nom) {
+  nom = propre(nom); if (!nom) return { souci: 'Écris ton prénom d’abord.' }; const l = pretAChanter(), p = E.piste; if (!l) return { souci: 'Ce titre ne peut plus être chanté. Attends le suivant.' };
+  if (chants.size >= 20) return { souci: 'Beaucoup de monde chante déjà. Attends le prochain titre.' };
+  for (const [k, x] of chants) if (x.ip === ip && x.nom === nom) chants.delete(k); const n = String(++nc % 1e3) + String(Math.floor(Math.random() * 1e5)).padStart(5, '0'); chants.set(n, { nom, ip, uri: p.uri, titre: p.nom, t: Date.now() }); noter();
+  return { page: PAGE, s: n, n: nom, t: p.nom, a: p.artistes, d: p.duree / 1000, i: sp.instant(), l: l.map(x => [x.t, x.x]) };
+}
+function rendu(ip, q) {
+  const [n, ...v] = q.split('.'), x = chants.get(n); if (!x || x.ip !== ip) return {}; chants.delete(n);
+  if (v.length !== 4 || !v.every(y => /^\d{1,3}$/.test(y) && +y <= 100) || Date.now() - x.t < 20e3) { noter(); return {}; }
+  const note = +v[0]; D.notes.push({ nom: x.nom, note, titre: x.titre }); if (D.notes.length > 300) D.notes.shift(); neuve = { n: Date.now(), nom: x.nom, note, titre: x.titre }; noter(); annoncer(`${x.nom} : ${note} sur 100`);
+  const c = classement(), moi = c.findIndex(y => y.nom.toLowerCase() === x.nom.toLowerCase()); return { note, rang: c.filter(y => y.note > c[moi].note).length + 1, sur: c.length, top: c.slice(0, 5).map((y, i) => ({ ...y, moi: i === moi })) };
+}
+// Qui a fermé la page sans revenir ne chante plus une minute après la fin du titre.
+function oublier() { let o = false; for (const [k, x] of chants) if (E.piste?.uri === x.uri) x.vu = Date.now(); else if (Date.now() - (x.vu || x.t) > 6e4) { chants.delete(k); o = true; } return o; }
+const suivi = ip => ({ chant: pretAChanter() ? { nom: E.piste.nom, artistes: E.piste.artistes } : null,  place: Math.max(0, PLACE - D.l.filter(x => vivante(x) && x.ip === ip).length), miens: D.l.filter(x => x.ip === ip).slice(-12).reverse().map(x => ({ nom: x.p.nom, artistes: x.p.artistes, etat: x.etat })) });
 window.demandeInvite = async (id, quoi, ip, q, prenom) => {
-  let r; try { r = !D.ouvert ? { ferme: true } : quoi === 'cherche' ? await cherche(ip, q) : quoi === 'demande' ? demande(ip, q, prenom) : suivi(ip); } catch (e) { r = { souci: 'Spotify ne répond pas pour l’instant. Réessaie dans un moment.' }; }
+  let r; try { r = !D.ouvert ? { ferme: true } : quoi === 'cherche' ? await cherche(ip, q) : quoi === 'demande' ? demande(ip, q, prenom) : quoi === 'chante' ? chante(ip, prenom) : quoi === 'note' ? rendu(ip, q) : suivi(ip); } catch (e) { r = { souci: 'Spotify ne répond pas pour l’instant. Réessaie dans un moment.' }; }
   window.Appareil.repondreInvite(id, JSON.stringify(r));
 };
 
 /* ---------- Suivi de la lecture, et écran ---------- */
 export function suivre() {
-  if (!D.ouvert) return; const u = E.piste?.uri; let neuf = false;
+  if (!D.ouvert) return; const u = E.piste?.uri; let neuf = oublier(); pretAChanter();
   for (const x of D.l) { if (x.etat === 'joue' && x.p.uri !== u) { x.etat = 'fini'; neuf = true; } else if (x.etat === 'file' && Date.now() - x.t > 4 * 36e5) { x.etat = 'fini'; neuf = true; } }
   const x = D.l.find(x => x.etat === 'file' && x.p.uri === u); if (x) { x.etat = 'joue'; neuf = true; } if (neuf) noter();
 }
@@ -83,14 +113,16 @@ const ligne = (x, fin) => `<div class="dem">${vig(x.p)}<div><b>${esc(x.p.nom)}</
 export function ecran() {
   if (!D.ouvert) return `<div class="dvide"><h2>Les demandes</h2><p>Tes invités proposent des titres depuis leur téléphone, sans compte ni appli. Tu acceptes ou tu refuses ici.</p><p class="doux">Il leur faut ton Wi-Fi, le même que la tablette. Un code à scanner s’affiche ici et sur la télé. Trois titres en attente au plus par personne.</p><button class="b pr" data-a="dOuvrir">Ouvrir les demandes</button></div>`;
   const a = D.l.filter(x => x.etat === 'attente' || x.etat === 'envoi'), f = D.l.filter(x => x.etat === 'file' || x.etat === 'joue');
-  return `<div class="dtete">${dessinQr('http://' + adresse())}<div><p>Tes invités scannent ce code.</p><p class="doux">${esc(adresse())}</p><div class="bs"><button class="b" data-a="dAuto" role="switch" aria-checked="${D.auto}"><i class="cran"></i>Tout accepter</button><button class="b" data-a="dFermer">Fermer</button></div></div></div>`
+  const c = classement(), k = chanteurs(), kd = !D.kara ? '' : k.length ? k.join(', ') + (k.length > 1 ? ' chantent' : ' chante') : !enLigne ? 'La page du micro n’est pas encore en ligne' : pretAChanter() ? 'Ce titre peut être chanté' : 'Pas ce titre : pas de paroles, ou presque fini';
+  return `<div class="dtete">${dessinQr('http://' + adresse())}<div><p>Tes invités scannent ce code.</p><p class="doux">${esc(adresse())}</p><div class="bs"><button class="b" data-a="dAuto" role="switch" aria-checked="${D.auto}"><i class="cran"></i>Tout accepter</button><button class="b" data-a="dFermer">Fermer</button></div></div></div><div class="dkara"><button class="b" data-a="dKara" role="switch" aria-checked="${D.kara}"><i class="cran"></i>Karaoké</button><small>${esc(kd)}</small></div>`
     + a.map(x => ligne(x, `<span class="ch"><button class="b" data-a="dNon" data-v="${x.n}" ${x.etat === 'envoi' ? 'disabled' : ''}>Refuser</button><button class="b pr" data-a="dOui" data-v="${x.n}" ${x.etat === 'envoi' ? 'disabled' : ''}>Accepter</button></span>`)).join('')
     + (a.length ? '' : `<p class="attente">${D.auto ? 'Les titres proposés vont directement dans la file.' : 'Aucune demande à accepter.'}</p>`)
-    + (f.length ? `<p class="suite">Dans la file</p>${f.map(x => ligne(x, `<small class="doux">${x.etat === 'joue' ? 'En ce moment' : ''}</small>`)).join('')}` : '');
+    + (f.length ? `<p class="suite">Dans la file</p>${f.map(x => ligne(x, `<small class="doux">${x.etat === 'joue' ? 'En ce moment' : ''}</small>`)).join('')}` : '')
+    + (c.length ? `<p class="suite">Classement du karaoké</p>${c.map((x, i) => `<div class="dem"><div><b>${i + 1}. ${esc(x.nom)}</b></div><b class="kn">${x.note}</b></div>`).join('')}` : '');
 }
 export function demarrer(maj, dit) {
   redessiner = maj; annoncer = dit; let g = null; try { g = JSON.parse(localStorage.getItem(CLE)); } catch { /* rien de gardé */ }
   // Sillon rouvert pendant la soirée : mêmes demandes, même code à scanner. Le lendemain, tout est oublié.
-  if (g?.ouvert && Date.now() - g.debut < DUREE) { Object.assign(D, g); for (const x of D.l) if (x.etat === 'envoi') x.etat = 'attente'; const relancer = n => { try { ouvrir(); } catch { if (n) setTimeout(relancer, 5000, n - 1); } }; D.ouvert = true; relancer(12); } else if (g) D.auto = !!g.auto, D.code = g.code || ''; if (!D.ouvert) porte();
+  if (g?.ouvert && Date.now() - g.debut < DUREE) { Object.assign(D, g); for (const x of D.l) if (x.etat === 'envoi') x.etat = 'attente'; const relancer = n => { try { ouvrir(); } catch { if (n) setTimeout(relancer, 5000, n - 1); } }; D.ouvert = true; relancer(12); } else if (g) D.auto = !!g.auto, D.kara = g.kara !== false, D.code = g.code || ''; if (!D.ouvert) porte();
   setInterval(() => { if (D.ouvert && Date.now() - D.debut > DUREE) fermer(); }, 6e4);
 }

@@ -18,10 +18,28 @@
   }
   var ETATS = { attente: 'En attente', envoi: 'En attente', file: 'Accepté', joue: 'En ce moment', fini: 'Passé', non: 'Pas cette fois' };
   function miens(r) {
-    if (!r.miens) return; var b = $('#miens div'); b.textContent = ''; $('#miens').hidden = !r.miens.length;
+    if (r.chant !== undefined) chanter(r.chant); if (!r.miens) return; var b = $('#miens div'); b.textContent = ''; $('#miens').hidden = !r.miens.length;
     r.miens.forEach(function (x) { b.appendChild(ligne(x, el('em', ETATS[x.etat] || '', x.etat === 'file' || x.etat === 'joue' ? 'oui' : ''))); });
   }
   function prenom() { var v = $('#qui').value.trim(); if (!v) { dit('Écris ton prénom d’abord.'); $('#qui').focus(); } else try { localStorage.setItem('prenom', v); } catch (e) { /* navigation privée */ } return v; }
+  // Karaoké : le micro n'est donné qu'à une page sécurisée. Le téléphone y part avec le titre et ses paroles, puis revient ici avec sa note.
+  var kar = $('#kar'), kb = kar.querySelector('button'), dep = false;
+  function chanter(c) { kar.hidden = !c; if (!c) return; kar.querySelector('b').textContent = c.nom; kar.querySelector('small').textContent = c.artistes; if (!dep) { kb.disabled = false; kb.textContent = 'Chanter'; } }
+  kb.addEventListener('click', function () {
+    var n = prenom(), t0 = Date.now(); if (!n) { window.scrollTo(0, $('#qui').offsetTop); return; } dep = kb.disabled = true; kb.textContent = 'Un instant…';
+    demander('chante', { prenom: n }).then(function (r) {
+      if (r.souci) throw Error('souci:' + r.souci); var t = Date.now(), d = { n: r.n, t: r.t, a: r.a, d: r.d, s: r.s, l: r.l, z: Math.round((t0 + t) / 2 - r.i * 1000), r: location.origin + location.pathname };
+      location.replace(r.page + '#' + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''));
+    }).catch(function (e) { dep = kb.disabled = false; kb.textContent = 'Chanter'; if (/^souci:/.test(e.message)) dit(e.message.slice(6)); else panne(e); });
+  });
+  function rendre() {
+    var h = /^#note=(\d{1,9}(?:\.\d{1,3}){4}|\d{1,9}\.x)$/.exec(location.hash); if (!h) return; try { history.replaceState(null, '', location.pathname); } catch (e) { /* tant pis */ }
+    var v = h[1].split('.'), s = $('#score'), ol = s.querySelector('ol'); if (v[1] !== 'x') { s.hidden = false; s.querySelector('p').textContent = 'Ta note'; s.querySelector('strong').textContent = v[1]; s.querySelector('small').textContent = 'Phrases chantées ' + v[2] + ', départs ' + v[3] + ', notes tenues ' + v[4]; }
+    demander('note', { q: h[1] }).then(function (r) {
+      if (!r.top) return; s.querySelector('p').textContent = r.rang === 1 ? 'Ta note : première place' : 'Ta note : place ' + r.rang + ' sur ' + r.sur;
+      r.top.forEach(function (x) { var l = el('li', '', x.moi ? 'moi' : ''); l.appendChild(el('span', x.nom)); l.appendChild(el('span', String(x.note))); ol.appendChild(l); });
+    }).catch(function () { if (v[1] !== 'x') dit('Ta note n’a pas pu rejoindre le classement : la tablette ne répond pas.'); });
+  }
   $('#f').addEventListener('submit', function (e) {
     e.preventDefault(); if (!prenom()) return; var q = $('#q').value.trim(); if (q.length < 2) { $('#q').focus(); return; } if (occupe) return; occupe = true; $('#q').blur(); dit('Recherche…');
     demander('cherche', { q: q }).then(function (r) {
@@ -33,6 +51,6 @@
       });
     }).catch(panne).then(function () { occupe = false; });
   });
-  function suivre() { clearTimeout(td); td = setTimeout(suivre, 12000); if (!document.hidden) demander('suivi').then(miens).catch(function (e) { if (e.message === 'ferme') panne(e); }); }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) suivre(); }); suivre();
+  function suivre() { clearTimeout(td); td = setTimeout(suivre, 6000); if (!document.hidden) demander('suivi').then(miens).catch(function (e) { if (e.message === 'ferme') panne(e); }); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) suivre(); }); rendre(); suivre();
 })();

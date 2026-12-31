@@ -26,7 +26,7 @@ import org.json.JSONObject;
 public class Principale extends Activity {
   // La même adresse que sur le PC : c'est celle que Spotify connaît. Rien n'écoute dessus ici, les pages sortent de l'appli.
   static final String ORIGINE = "http://127.0.0.1:47821";
-  static final String CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://lrclib.net; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  static final String CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com; connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://lrclib.net https://mathis-4.github.io; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   private WebView vue;
   private boolean tele;
   private boolean telephone;
