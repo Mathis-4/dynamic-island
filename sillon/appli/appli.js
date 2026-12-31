@@ -285,7 +285,7 @@ const uriTitre = () => E.piste?.uri || 'sillon';
 // Nouveau titre : une vague passe, et ce qui était prévu « après ce titre » se fait.
 function changement() {
   const u = uriTitre(), g = $('#gt');
-  if (g && g.dataset.vu !== '1') { ajuste(); g.dataset.vu = '1'; if (dernier !== u && dernier) g.classList.add('neuf'); }
+  if (g && g.dataset.vu !== '1') { ajuste(); g.dataset.vu = '1'; if (dernier !== u && dernier) g.classList.add('arrive'); }
   if (dernier === u) return;
   elan = dernier && !calme.matches ? 1 : 0;
   if (maia() && E.piste?.uri.startsWith('spotify:track:')) { passes.unshift(E.piste); passes.length = Math.min(passes.length, 20); }
@@ -298,7 +298,7 @@ function apres(avant, u) {
 }
 // Le titre prend la plus grande taille qui tient dans son espace.
 function ajuste() {
-  const g = $('#gt'); if (!g) return; const b = g.parentNode, W = b.clientWidth; if (!W) return; g.classList.remove('neuf');
+  const g = $('#gt'); if (!g) return; const b = g.parentNode, W = b.clientWidth; if (!W) return; g.classList.remove('arrive');
   const reste = Math.max(60, parseFloat(getComputedStyle(b).minHeight) - [...b.querySelectorAll('.qui')].reduce((x, e) => x + e.offsetHeight, 0) - b.querySelector('.gestes').offsetHeight - 32);
   for (let t = innerWidth <= 560 ? 44 : TAB ? 60 : Math.min(104, innerHeight * .115); t >= 26; t -= 2) { g.style.setProperty('--gt', t + 'px'); if (g.scrollWidth <= W + 1 && g.scrollHeight <= Math.max(reste, t * 1.15)) break; }
 }

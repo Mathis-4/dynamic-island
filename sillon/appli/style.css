@@ -47,7 +47,7 @@ h1,h2{font-family:"Mona Sans","Albert Sans",sans-serif;font-weight:500;letter-sp
 .cov{border-radius:8px;height:100%;aspect-ratio:1;object-fit:contain}.haut .cov{width:var(--hc);height:var(--hc)}
 .id{display:flex;flex-direction:column;justify-content:flex-end;min-height:var(--hc)}
 .id h1{font-size:var(--gt,72px);font-weight:600;text-wrap:balance;overflow-wrap:break-word;overflow:hidden;padding-bottom:.12em;margin-bottom:-.09em}
-.id h1.neuf{animation:tire .7s cubic-bezier(.22,1,.36,1)}@keyframes tire{from{opacity:0;translate:-24px 0}}
+.id h1.arrive{animation:tire .7s cubic-bezier(.22,1,.36,1)}@keyframes tire{from{opacity:0;translate:-24px 0}}
 .id .qui{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none;font-size:19px;margin-top:10px}.id .alb{font-size:15px;margin-top:4px;opacity:.75}.id .qui button:hover{text-decoration:underline;text-underline-offset:3px}
 .gestes{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
 .ec .li{top:calc(var(--hc) + 44px)}.ec .li p{bottom:clamp(274px,calc(var(--cr,.4)*100dvh + 26px),calc(100% - 90px));transition:bottom .35s cubic-bezier(.22,1,.36,1)}.ec .pos{top:calc(var(--hc) + 44px);height:calc(100% - var(--hc) - 44px)}
