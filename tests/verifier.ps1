@@ -203,6 +203,28 @@ $ecran = [Windows.SystemParameters]::WorkArea
 function Centre { return $win.Left + $win.Width / 2 }
 Attendre 4000
 Verifier 'sans Sillon : pilule au milieu' ([Math]::Abs((Centre) - $ecran.Width / 2) -lt 2) (Centre)
+# 5.5 : Spotify devant (fausse fenêtre, faux programme « Spotify ») : la pilule va entre les flèches et la recherche, sans le galet musique.
+# Avant l'essai de Sillon : celui-ci lance le vrai lecteur des infos de Windows, qui efface la musique inventée.
+$sync.playing = $true; Chanson 'essai5' 'Encore un titre' 'Artiste inventé' 5; Attendre 6000
+Verifier 'avant Spotify : galet musique visible' ($win.FindName('Galet2').Visibility -eq 'Visible')
+$faussaire = Join-Path $Here 'Spotify.exe'
+Add-Type -OutputAssembly $faussaire -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition 'class P { [System.STAThread] static void Main() { var f = new System.Windows.Forms.Form(); f.Text = "Faux titre"; f.BackColor = System.Drawing.Color.Black; f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None; f.StartPosition = System.Windows.Forms.FormStartPosition.Manual; f.Bounds = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea; f.Shown += delegate { f.Activate(); }; System.Windows.Forms.Application.Run(f); } }'
+$spot = Start-Process $faussaire -PassThru
+$fin = [DateTime]::Now.AddSeconds(15); while ([DateTime]::Now -lt $fin -and -not (Champ 'spotify')) { Attendre 300 }
+Attendre 1500; Capturer '16-spotify'
+$voulu = [Math]::Max(268, $ecran.Width / 4 - 67.5)
+Verifier 'Spotify devant : pilule entre les flèches et la recherche' ((Champ 'spotify') -and [Math]::Abs((Centre) - $voulu) -lt 2 -and [Math]::Abs((Champ 'topTarget') - 14) -lt 1) "$(Centre) au lieu de $voulu ; $(Champ 'topTarget')"
+$compact = $win.FindName('Shape').Data.Bounds.Width
+Verifier 'Spotify devant : le galet musique rentre' ($win.FindName('Galet2').Visibility -eq 'Collapsed')
+Chanson 'essai6' 'Titre d''après' 'Artiste inventé' 1; Attendre 1200
+Verifier 'Spotify devant : pas d''annonce au changement de titre' ([Math]::Abs($win.FindName('Shape').Data.Bounds.Width - $compact) -lt 3) $win.FindName('Shape').Data.Bounds.Width
+Appeler 'SetExpanded' @($true); Attendre 1500
+Verifier 'Spotify : vue ouverte dans l''écran' ($win.Left + $win.FindName('Shape').Data.Bounds.Left -ge 0) ($win.Left + $win.FindName('Shape').Data.Bounds.Left)
+Appeler 'SetExpanded' @($false); Attendre 1000
+Stop-Process -Id $spot.Id -Force; Attendre 3000
+Verifier 'Spotify quitté : pilule au milieu, galet musique revenu' ([Math]::Abs((Centre) - $ecran.Width / 2) -lt 2 -and $win.FindName('Galet2').Visibility -eq 'Visible') (Centre)
+$sync.playing = $false; Attendre 900
+
 $sync.media = $null; $sync.timeline = $null
 $lecture = [scriptblock]::Create((Code '$mediaScript').Substring('$mediaScript = {'.Length).TrimEnd('}').Replace('$updNext = [DateTime]::Now.AddSeconds(15)', '$updNext = [DateTime]::Now.AddDays(1)'))
 $null = Start-Worker $lecture @($sync)
@@ -242,25 +264,6 @@ Attendre 1500
 Verifier 'Sillon fermé pendant l''usage : la vue ouverte ne bouge pas' ([Math]::Abs((Centre) - 268) -lt 12) (Centre)
 Appeler 'SetExpanded' @($false); Attendre 2500
 Verifier 'Sillon quitté : pilule revenue au milieu' ([Math]::Abs((Centre) - $ecran.Width / 2) -lt 2) (Centre)
-
-# 5.5 : Spotify devant (fausse fenêtre, faux programme « Spotify ») : la pilule va entre les flèches et la recherche, sans le galet musique
-$sync.playing = $true; Chanson 'essai5' 'Encore un titre' 'Artiste inventé' 5; Attendre 1500
-$faussaire = Join-Path $Here 'Spotify.exe'
-Add-Type -OutputAssembly $faussaire -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition 'class P { [System.STAThread] static void Main() { var f = new System.Windows.Forms.Form(); f.Text = "Faux titre"; f.BackColor = System.Drawing.Color.Black; f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None; f.StartPosition = System.Windows.Forms.FormStartPosition.Manual; f.Bounds = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea; f.Shown += delegate { f.Activate(); }; System.Windows.Forms.Application.Run(f); } }'
-$spot = Start-Process $faussaire -PassThru
-$fin = [DateTime]::Now.AddSeconds(15); while ([DateTime]::Now -lt $fin -and -not (Champ 'spotify')) { Attendre 300 }
-Attendre 1500; Capturer '16-spotify'
-$voulu = [Math]::Max(268, $ecran.Width / 4 - 67.5)
-Verifier 'Spotify devant : pilule entre les flèches et la recherche' ((Champ 'spotify') -and [Math]::Abs((Centre) - $voulu) -lt 2 -and [Math]::Abs((Champ 'topTarget') - 14) -lt 1) "$(Centre) au lieu de $voulu ; $(Champ 'topTarget')"
-$compact = $win.FindName('Shape').Data.Bounds.Width
-Verifier 'Spotify devant : le galet musique rentre' ($win.FindName('Galet2').Visibility -eq 'Collapsed')
-Chanson 'essai6' 'Titre d''après' 'Artiste inventé' 1; Attendre 1200
-Verifier 'Spotify devant : pas d''annonce au changement de titre' ([Math]::Abs($win.FindName('Shape').Data.Bounds.Width - $compact) -lt 3) $win.FindName('Shape').Data.Bounds.Width
-Appeler 'SetExpanded' @($true); Attendre 1500
-Verifier 'Spotify : vue ouverte dans l''écran' ($win.Left + $win.FindName('Shape').Data.Bounds.Left -ge 0) ($win.Left + $win.FindName('Shape').Data.Bounds.Left)
-Appeler 'SetExpanded' @($false); Attendre 1000
-Stop-Process -Id $spot.Id -Force; Attendre 3000
-Verifier 'Spotify quitté : pilule au milieu, galet musique revenu' ([Math]::Abs((Centre) - $ecran.Width / 2) -lt 2 -and $win.FindName('Galet2').Visibility -eq 'Visible') (Centre)
 
 # ---------- 6. journal ----------
 $journal = Get-Content $LogPath -Encoding UTF8
