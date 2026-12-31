@@ -18,9 +18,17 @@ function ajuste() { const t = $('#titre'), petit = document.body.classList.conta
 // Le titre suivant. Juste après un changement, la file reçue commence parfois encore par le titre en cours.
 function ensuite() { const p = E.piste, q = p && (E.file || []).find(x => x.uri && x.uri !== p.uri), e = $('#suite'), cle = q ? q.uri : ''; $('#suite small').textContent = q && offerts[q.uri] ? 'Ensuite, proposé par ' + offerts[q.uri] : 'Ensuite'; if (e.dataset.u === cle) return; e.dataset.u = cle; e.hidden = !q; if (!q) return; const [, b, s] = e.firstChild.children; b.textContent = q.nom; s.textContent = q.artistes; const i = e.lastChild, v = q.vig || q.img; i.hidden = !v; if (v) i.src = v; }
 // « Les demandes » : la tablette dit à la télé quel code montrer, et qui a proposé quoi.
-let offerts = {}; const credit = () => { const p = E.piste; if (p) $('#qui').textContent = p.artistes + (offerts[p.uri] ? ', proposé par ' + offerts[p.uri] : ''); };
+let offerts = {}; const credit = () => { const p = E.piste; if (p) $('#qui').textContent = p.artistes + (offerts[p.uri] ? ', proposé par ' + offerts[p.uri] : '') + (voix.length ? ', chanté par ' + voix.join(', ') : ''); };
+// Karaoké : qui chante, et la note dès qu'elle tombe. Une note déjà là à l'ouverture de Sillon n'est pas rejouée.
+let voix = [], notee = null, tk;
+function karaoke(k, on) {
+  voix = on && k && Array.isArray(k.qui) ? k.qui : []; const x = on && k && k.neuve, n = x ? x.n : 0, avant = notee; if (on) notee = n; if (!n || avant === null || n === avant) return;
+  const b = $('#kar'), ol = b.lastChild; b.firstChild.children[0].textContent = x.nom; b.firstChild.children[1].textContent = x.note; ol.textContent = '';
+  for (const y of (k.top || []).slice(0, 3)) { const l = document.createElement('li'); if (y.nom === x.nom) l.className = 'on'; for (const t of [y.nom, y.note]) { const s = document.createElement('span'); s.textContent = t; l.append(s); } ol.append(l); }
+  b.hidden = false; clearTimeout(tk); tk = setTimeout(() => { b.hidden = true; }, 12000);
+}
 window.demandesTele = (adresse, json) => {
-  let d = {}; try { d = JSON.parse(json); } catch (e) { /* réponse abîmée */ } if (d.cale) sp.cale.garder(d.cale); const b = $('#invit'), on = !!(d.ouvert && adresse); offerts = on && d.par || {}; credit(); ensuite();
+  let d = {}; try { d = JSON.parse(json); } catch (e) { /* réponse abîmée */ } if (d.cale) sp.cale.garder(d.cale); const b = $('#invit'), on = !!(d.ouvert && adresse); offerts = on && d.par || {}; karaoke(d.chant, on); credit(); ensuite(); b.firstChild.innerHTML = (d.chant ? 'Propose un titre<br>ou chante' : 'Propose un titre') + ' :<br>scanne ce code,<br>sur le même Wi-Fi';
   if (on && b.dataset.a !== adresse) { b.dataset.a = adresse; b.lastChild.innerHTML = dessinQr(adresse); } b.hidden = !on; if (document.body.classList.contains('invite') !== on) { document.body.classList.toggle('invite', on); ajuste(); }
 };
 function montrer() {
