@@ -3,6 +3,7 @@ import { lumiere, okl } from './maree.js';
 import { parolesDe, rangDe } from './paroles.js';
 import { TR, preparer, recomposer, chercherSouvenirs } from './trouvailles.js';
 import * as nuit from './minuterie.js';
+import * as an from './compte.js';
 import { teinteDeImage, fondDe } from './couleurs.js';
 import { attendreLien, adresseLue } from './lien.js';
 const E = sp.E, $ = (s, r = document) => r.querySelector(s);
@@ -246,7 +247,7 @@ function revenir() { const a = passees.pop(); if (!a) return; Object.assign(S, {
 function vue(f) { const a = photo(); f?.(); retenir(a); S.pop = S.nuit = false; S.menu = null; batir(); }
 let bati = '', neuve = ''; // neuve : version plus récente trouvée par l'appli Android
 function batir() {
-  $('header').innerHTML = `<div class="marque"><svg viewBox="0 0 26 24" aria-hidden="true"><path fill="currentColor" opacity=".55" d="M0 13c5-3 8 2 12.500.3 1.700-.7 2.600-1 3.500-1V24H0Z"/><path fill="currentColor" d="M16 1h2.500v23H16z"/></svg>Sillon <small class="doux">avec Spotify</small><span data-r="retour" style="display:contents"></span></div><nav aria-label="Écrans">${[['ecoute', 'Écoute'], ...(TAB ? [['cherche', 'Recherche']] : []), ['maia', 'DJ Maia'], ['idees', 'Trouvailles'], ['biblio', 'Bibliothèque'], ...(DM ? [['scores', 'Scores']] : [])].filter(([k]) => !TAB || k !== 'maia').map(([k, t]) => `<button data-a="v" data-v="${k}" aria-current="${S.v === k}">${t}</button>`).join('')}</nav><div class="outils">${TAB ? '' : bt('v', 'cherche', 'Rechercher (Ctrl K)', 'rond', `data-v="cherche" aria-pressed="${S.v === 'cherche' || S.v === 'artiste'}"`)}${S.v === 'ecoute' ? '' : vol()}${TAB ? '<time class="montre" data-r="montre"></time>' : ''}<span data-r="app" style="display:contents"></span><span data-r="lune" style="display:contents"></span>${TAB ? '' : bt('mini', 'mini', 'Lecteur réduit')}${bt('v', 'regl', 'Réglages', 'rond', `data-v="regl" aria-pressed="${S.v === 'regl'}"`)}</div>`;
+  $('header').innerHTML = `<div class="marque"><svg viewBox="0 0 26 24" aria-hidden="true"><path fill="currentColor" opacity=".55" d="M0 13c5-3 8 2 12.500.3 1.700-.7 2.600-1 3.500-1V24H0Z"/><path fill="currentColor" d="M16 1h2.500v23H16z"/></svg>Sillon <small class="doux">avec Spotify</small><span data-r="retour" style="display:contents"></span></div><nav aria-label="Écrans">${[['ecoute', 'Écoute'], ...(TAB ? [['cherche', 'Recherche']] : []), ['maia', 'DJ Maia'], ['idees', 'Trouvailles'], ['biblio', 'Bibliothèque'], ...(DM ? [['scores', 'Scores']] : [])].filter(([k]) => !TAB || k !== 'maia').map(([k, t]) => `<button data-a="v" data-v="${k}" aria-current="${S.v === k}">${t}</button>`).join('')}</nav><div class="outils">${TAB ? '' : bt('v', 'cherche', 'Rechercher (Ctrl K)', 'rond', `data-v="cherche" aria-pressed="${S.v === 'cherche' || S.v === 'artiste'}"`)}${S.v === 'ecoute' ? '' : vol()}${S.v === 'ecoute' ? `<span class="rebours">${an.petit()}</span>` : ''}${TAB ? '<time class="montre" data-r="montre"></time>' : ''}<span data-r="app" style="display:contents"></span><span data-r="lune" style="display:contents"></span>${TAB ? '' : bt('mini', 'mini', 'Lecteur réduit')}${bt('v', 'regl', 'Réglages', 'rond', `data-v="regl" aria-pressed="${S.v === 'regl'}"`)}</div>`;
   const v = $('#vue'), pied = $('.pied'); v.className = 'v-' + S.v; v.innerHTML = squelettes[S.v]();
   if (bati !== S.v) { v.style.animation = 'none'; v.offsetWidth; v.style.animation = ''; bati = S.v; }
   pied.hidden = S.v === 'ecoute' || S.v === 'maia'; pied.innerHTML = pied.hidden ? '' : `${tour()}<button class="ou" data-a="v" data-v="ecoute" title="Ouvrir Écoute" data-r="bou"></button><div class="cmd" data-r="bbt"></div>`;
@@ -364,9 +365,9 @@ function image(t) {
   if (doux) tps += dt * (E.joue ? 1 + elan : .3);
   if (E.joue && doux || elan) reveil = Math.max(reveil, 30); if (reveil < 0 && (!TAB || t - peint < 2000)) return; reveil = Math.max(-1, reveil - 1); peint = t; // Android jette parfois l'image d'une page immobile : la tablette la redessine toutes les 2 s
   // Écoute : largeur = avancement, hauteur = volume. Maia : la lumière prend tout. Ailleurs : elle devient la barre du bas.
-  const D = E.piste?.duree, p = D ? sp.position() / D : 0, pied = $('.pied'), cible = S.v === 'maia' ? [1.01, maia() ? .56 : .34] : S.v === 'ecoute' ? D ? [p, TAB ? BARRE / innerHeight : E.vol / 100 * HAUT] : [1.01, TAB ? BARRE / innerHeight : .2] : [p, pied.offsetHeight / innerHeight];
+  const D = E.piste?.duree, p = D ? sp.position() / D : 0, pied = $('.pied'), cible = S.v === 'maia' ? [1.01, maia() ? .56 : .34] : S.v === 'ecoute' ? D ? [p, TAB ? BARRE / innerHeight : E.vol / 100 * HAUT] : [1.01, TAB ? BARRE / innerHeight : .2] : [p, pied.offsetHeight / innerHeight]; if (an.maree() >= 0) { cible[0] = 1.01; cible[1] = .13 + an.maree() * .97; }
   if (!lieu || !lieu.every(Number.isFinite)) lieu = cible; else { const g = glisse ? 1 : k; lieu = vers(lieu, cible, k); if (Math.abs(cible[0] - lieu[0]) < .004 || g === 1) lieu[0] = cible[0]; if (Math.abs(cible[0] - lieu[0]) > .001 || Math.abs(cible[1] - lieu[1]) > .002) reveil = Math.max(reveil, 45); }
-  const om = !TAB && S.v === 'ecoute' && $('.par')?.clientHeight ? 1 : 0; ombre += (om - ombre) * (doux ? 1 - Math.exp(-dt * 3) : 1); if (Math.abs(om - ombre) > .01) reveil = Math.max(reveil, 45);
+  const om = !TAB && an.maree() < 0 && S.v === 'ecoute' && $('.par')?.clientHeight ? 1 : 0; ombre += (om - ombre) * (doux ? 1 - Math.exp(-dt * 3) : 1); if (Math.abs(om - ombre) > .01) reveil = Math.max(reveil, 45);
   const kaki = H > 75 && H < 140 ? .6 : 1, c = C * kaki, tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.54, Math.max(.05, C2 * 1.8), H2), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)];
   co = co ? vers(co, tons, doux ? 1 - Math.exp(-dt * 3.2) : 1) : tons; if (Math.abs(co[0] - tons[0]) + Math.abs(co[2] - tons[2]) > .004) reveil = Math.max(reveil, 45);
   M.peindre({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, Math.min(1, Math.sqrt(1.4e6 / (innerWidth * innerHeight))));
@@ -516,6 +517,7 @@ function ecouter(d) {
     if (S.menu) { // flèches pour choisir, Échap pour fermer ; les autres raccourcis attendent
       if (e.key === 'Escape') { e.preventDefault(); act.clore(); } else if (e.key === 'Enter' && e.target.id === 'npl') faire('creer'); else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const l = [...document.querySelectorAll('.menu button')], i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]?.focus(); } return;
     }
+    if (e.key === 'Escape' && an.fermer()) return;
     if (e.key === 'Escape' && (S.pop || S.tiroir || S.nuit)) { S.pop = S.tiroir = S.nuit = false; return maj(); }
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && !e.key.startsWith('Arrow') || e.target.matches('input:not([type=range])')) return;
     if (e.key === ' ' && !e.target.closest('button,a')) { e.preventDefault(); faire('lec'); } else if (e.key.toLowerCase() === 'm') faire('mini'); else if (e.key.toLowerCase() === 'c') aide(); else if (e.key.toLowerCase() === 's') faire('muet'); else if (e.key.toLowerCase() === 'a') { if (E.piste) faire('aime', E.piste.uri); }
@@ -533,7 +535,7 @@ if (TAB) {
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, finAppui);
   addEventListener('click', e => { if (longue) { longue = false; e.stopPropagation(); e.preventDefault(); } }, true);
   // Bouton retour : ferme ce qui est ouvert, puis revient à Écoute, puis laisse l'appli en fond.
-  window.retourAppareil = () => { if (S.menu) act.clore(); else if (S.pop || S.nuit || S.tiroir) { S.pop = S.nuit = S.tiroir = false; maj(); } else if (S.v !== 'ecoute' && sp.connecte()) act.v('ecoute'); else return false; return true; };
+  window.retourAppareil = () => { if (an.fermer()) return true; if (S.menu) act.clore(); else if (S.pop || S.nuit || S.tiroir) { S.pop = S.nuit = S.tiroir = false; maj(); } else if (S.v !== 'ecoute' && sp.connecte()) act.v('ecoute'); else return false; return true; };
 }
 // Écran calme : sans un geste pendant 25 s, sur Écoute ou Maia, il reste la pochette, le titre et la lumière. Le premier geste ramène tout.
 let geste = Date.now(), sx = 0, sy = 0, avale = false;
@@ -550,6 +552,7 @@ if (DM) { Object.assign(act, DM.actions); DM.demarrer(maj, dit); }
 sp.surChangement(DM ? () => { DM.suivre(); maj(); } : maj, dit, souci);
 let erreur, lie; try { lie = await sp.retourConnexion(); } catch (e) { erreur = e; }
 if (!sp.connecte()) S.v = 'regl';
+an.demarrer(10, 20, x => { const e = $('.rebours'); if (e && e.textContent !== x) e.textContent = x; if (an.maree() >= 0) reveil = Math.max(reveil, 60); }, () => { reveil = 60; });
 batir(); poser(262, .03); if (erreur) souci(erreur); if (lie) dit(lie);
 // Écran Écoute : le reste du disque et les souvenirs, une seule fois chacun, et seulement si on regarde.
 setInterval(() => {

@@ -5,6 +5,7 @@ import { parolesDe, rangDe } from './paroles.js';
 import { teinteDeImage, fondDe } from './couleurs.js';
 import { attendreLien } from './lien.js';
 import { dessinQr } from './qr.js';
+import * as an from './compte.js';
 const E = sp.E, $ = s => document.querySelector(s), mn = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 if (!AbortSignal.timeout) AbortSignal.timeout = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 
@@ -68,8 +69,8 @@ function image(t) {
   // Le son sort d'une autre appli ou d'une enceinte : son niveau n'est pas lisible d'ici. La surface ondule d'elle-même, sans prétendre suivre le rythme.
   // Un liseré en bas, qui avance avec le titre : la place est aux paroles (choix de Mathis le 27/12/2026).
   niv += ((joue ? .22 + .12 * Math.sin(tps * 1.7) + .08 * Math.sin(tps * 2.9) : 0) + elan * .5 - niv) * Math.min(1, dt * 6);
-  const cible = D ? [sp.position() / D, .135] : [1.01, .24]; lieu = lieu ? vers(lieu, cible, k) : cible;
-  ombre += ((de ? 1 : 0) - ombre) * (1 - Math.exp(-dt * 3));
+  const cible = D ? [sp.position() / D, .135] : [1.01, .24]; if (an.maree() >= 0) { cible[0] = 1.01; cible[1] = .135 + an.maree() * .965; } lieu = lieu ? vers(lieu, cible, k) : cible;
+  ombre += ((de && an.maree() < 0 ? 1 : 0) - ombre) * (1 - Math.exp(-dt * 3));
   const c = C * (H > 75 && H < 140 ? .6 : 1), tons = [...okl(.6, Math.max(.05, c * 1.7), H), ...okl(.54, Math.max(.05, C2 * 1.8), H2), ...okl(.88, Math.max(.03, c), H + 18), ...okl(.2, fondDe(H, C) * .6, H)]; co = co ? vers(co, tons, 1 - Math.exp(-dt * 3.2)) : tons;
   M.peindre({ p: lieu[0], v: lieu[1], n: niv, t: tps, s: ombre, A: co.slice(0, 3), B: co.slice(3, 6), C: co.slice(6, 9), D: co.slice(9, 12) }, ech);
 }
@@ -90,10 +91,10 @@ const chercher = () => { cherche = Date.now(); if (window.Appareil && window.App
 window.majDispo = v => { if (v === neuve) return; neuve = v; $('#neuf span').textContent = v; $('#rappel').textContent = 'Version ' + v + ' disponible : touche Retour'; annoncer(); };
 window.revenu = () => { if (Date.now() - cherche < 20000 || Date.now() - pose < 120000) return; neuve = ''; chercher(); };
 // Retour : rouvre l'annonce depuis le rappel, puis la ferme jusqu'au prochain retour dans Sillon.
-window.retourTele = () => { if (!$('#neuf').hidden) { cacher(false); return true; } if (!$('#rappel').hidden) { annoncer(); return true; } return false; };
+window.retourTele = () => { if ($('#neuf').hidden && an.fermer()) return true; if (!$('#neuf').hidden) { cacher(false); return true; } if (!$('#rappel').hidden) { annoncer(); return true; } return false; };
 window.majEtat = (e, t) => { pose = e === 'non' ? 0 : Date.now(); if (e === 'non') $('#rappel').hidden = !neuve; dit(t, e === 'non' ? 12000 : 30000); };
 
 sp.surChangement(montrer, dit, montrer);
-poser(262, .03, 317, .03); montrer(); sp.releve(300); requestAnimationFrame(image); chercher(); setInterval(chercher, 36e5); ecouter(); setInterval(ecouter, 2000);
+poser(262, .03, 317, .03); montrer(); sp.releve(300); requestAnimationFrame(image); an.demarrer(60, 60, x => { const [d, h] = x.split(' dans '), r = $('#rebours'); r.hidden = !x || !$('#lien').hidden; r.firstChild.textContent = x && d + ' dans'; r.lastChild.textContent = h || ''; }); chercher(); setInterval(chercher, 36e5); ecouter(); setInterval(ecouter, 2000);
 if (document.fonts) document.fonts.load('600 90px "Mona Sans"').then(ajuste, () => {});
 setInterval(() => { if (!E.piste || $('#jeu').hidden) return; const pos = sp.position(), a = mn(pos); if ($('#temps b').textContent !== a) { $('#temps b').textContent = a; $('#temps span').textContent = 'sur ' + mn(E.piste.duree); } paroles(); }, 200);
