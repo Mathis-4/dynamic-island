@@ -8,7 +8,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 // l : { n, p (titre), nom (prénom), ip, etat: attente | envoi | file | joue | fini | non, t }
 export const D = { ouvert: false, auto: false, code: '', adresse: '', l: [], n: 0, debut: 0, kara: true, notes: [] };
 let redessiner = () => {}, annoncer = () => {};
-// Karaoké. notes : { nom, note, titre } ; chants : ceux qui chantent en ce moment, par numéro.
+// Karaoké. notes : { nom, note (null si trop court pour une note), titre, uri, d (secondes chantées), t } ; chants : ceux qui chantent en ce moment, par numéro.
 const PAGE = 'https://mathis-4.github.io/dynamic-island/sillon/karaoke/', chants = new Map(); let enLigne = false, essaye = 0, nc = 0, neuve = null;
 const garder = () => localStorage.setItem(CLE, JSON.stringify({ ...D, adresse: '' }));
 export const nb = () => D.ouvert ? D.l.filter(x => x.etat === 'attente').length : 0;
@@ -30,10 +30,10 @@ function porte() {
 window.reprise = () => { porte(); };
 function ouvrir() {
   if (!porte()) { D.ouvert = false; throw new sp.Souci('La tablette n’est pas sur le Wi-Fi : les invités ne pourraient pas la joindre.'); }
-  if (!D.ouvert) { D.debut = Date.now(); D.l = []; D.notes = []; neuve = null; chants.clear(); } D.ouvert = true; window.Appareil.veiller(true); noter();
+  if (!D.ouvert) { D.debut = Date.now(); D.l = []; neuve = null; chants.clear(); } D.ouvert = true; window.Appareil.veiller(true); noter();
 }
 // Le code change : celui que les invités ont gardé ne mène plus nulle part.
-function fermer() { window.Appareil.veiller(false); window.Appareil.fermerPorte(); Object.assign(D, { ouvert: false, adresse: '', code: '', l: [], notes: [] }); neuve = null; chants.clear(); porte(); garder(); redessiner(); }
+function fermer() { window.Appareil.veiller(false); window.Appareil.fermerPorte(); Object.assign(D, { ouvert: false, adresse: '', code: '', l: [] }); neuve = null; chants.clear(); porte(); garder(); redessiner(); }
 
 async function accepter(x) {
   if (x.etat !== 'attente') return; x.etat = 'envoi'; redessiner();
@@ -44,6 +44,7 @@ export const actions = {
   dOuvrir: () => { ouvrir(); }, dFermer: () => { fermer(); annoncer('Les demandes sont fermées'); },
   dAuto: () => { D.auto = !D.auto; noter(); if (D.auto) return tous(); },
   dKara: () => { D.kara = !D.kara; if (!D.kara) chants.clear(); else essaye = 0; pretAChanter(); noter(); },
+  dZero: () => { if (!sur) { sur = setTimeout(() => { sur = 0; redessiner(); }, 4000); return redessiner(); } clearTimeout(sur); sur = 0; D.notes = []; neuve = null; noter(); annoncer('Les scores sont effacés'); },
   dOui: async n => { const x = D.l.find(x => x.n === +n); if (x) { await accepter(x); annoncer(`${x.p.nom} : ajouté à la file`); } },
   dNon: n => { const x = D.l.find(x => x.n === +n); if (x && x.etat === 'attente') { x.etat = 'non'; noter(); } },
 };
@@ -75,7 +76,20 @@ function demande(ip, uri, nom) {
 // Le téléphone de l'invité écoute et juge, sur une page en ligne (le micro exige une adresse sécurisée). Aucun son ne vient ici : seulement une note.
 const chanteurs = () => [...new Set([...chants.values()].map(x => x.nom))];
 /** La meilleure note de chacun, de la plus haute à la plus basse. */
-function classement() { const m = new Map(); for (const x of D.notes) { const k = x.nom.toLowerCase(); if (!m.has(k) || m.get(k).note < x.note) m.set(k, x); } return [...m.values()].sort((a, b) => b.note - a.note).map(x => ({ nom: x.nom, note: x.note })); }
+function classement() { const m = new Map(); for (const x of D.notes) { if (x.note === null) continue; const k = x.nom.toLowerCase(); if (!m.has(k) || m.get(k).note < x.note) m.set(k, x); } return [...m.values()].sort((a, b) => b.note - a.note).map(x => ({ nom: x.nom, note: x.note })); }
+/** Une ligne par prénom, majuscules ou non. Une chanson reprise après un arrêt compte une fois ; son temps s'ajoute. */
+function tableau() {
+  const m = new Map(); for (const x of D.notes) { const k = x.nom.toLowerCase(), y = m.get(k) || { nom: x.nom, notes: [], titres: new Set(), d: 0, mieux: null }; m.set(k, y); y.d += x.d || 0; y.titres.add(x.uri || x.titre); if (x.note !== null) { y.notes.push(x.note); if (!y.mieux || x.note > y.mieux.note) y.mieux = x; } }
+  return [...m.values()].map(y => ({ ...y, moyenne: y.notes.length ? Math.round(y.notes.reduce((a, b) => a + b, 0) / y.notes.length) : null })).sort((a, b) => (b.mieux?.note ?? -1) - (a.mieux?.note ?? -1) || b.d - a.d);
+}
+const temps = s => s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') : Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0');
+let sur = 0; // « Remettre à zéro » se touche deux fois
+export function scores() {
+  const l = tableau(), k = chanteurs(); if (!l.length) return `<h1>Scores du karaoké</h1><p class="doux">${k.length ? esc(k.join(', ')) + (k.length > 1 ? ' chantent en ce moment.' : ' chante en ce moment.') : 'Personne n’a encore chanté.'} Chaque prénom apparaîtra ici avec ses notes et son temps au micro.</p>`;
+  const total = l.reduce((a, y) => a + y.d, 0);
+  return `<div class="sct"><div><h1>Scores du karaoké</h1><p class="doux">${l.length + (l.length > 1 ? ' chanteurs' : ' chanteur')} · ${temps(total)} de chant${k.length ? ' · au micro : ' + esc(k.join(', ')) : ''}</p></div><button class="b" data-a="dZero">${sur ? 'Toucher encore pour tout effacer' : 'Remettre à zéro'}</button></div>
+<table><thead><tr><th scope="col"></th><th scope="col">Prénom</th><th scope="col">Meilleure note</th><th scope="col">Moyenne</th><th scope="col">Chansons</th><th scope="col">Temps au micro</th></tr></thead><tbody>${l.map((y, i) => `<tr><td>${y.mieux ? i + 1 : ''}</td><th scope="row">${esc(y.nom)}${y.mieux ? `<small>${esc(y.mieux.titre)}</small>` : ''}</th><td class="kn">${y.mieux ? y.mieux.note : '–'}</td><td>${y.moyenne ?? '–'}</td><td>${y.titres.size}</td><td>${temps(y.d)}</td></tr>`).join('')}</tbody></table>`;
+}
 async function joindre() { essaye = Date.now(); try { enLigne = (await fetch(PAGE, { cache: 'no-store', signal: AbortSignal.timeout(10000) })).ok; } catch { enLigne = false; } if (enLigne) redessiner(); }
 /** Les paroles du titre en cours, s'il reste de quoi chanter. */
 function pretAChanter() {
@@ -95,8 +109,10 @@ function chante(ip, nom) {
 }
 function rendu(ip, q) {
   const [n, ...v] = q.split('.'), x = chants.get(n); if (!x || x.ip !== ip) return {}; chants.delete(n);
-  if (v.length !== 4 || !v.every(y => /^\d{1,3}$/.test(y) && +y <= 100) || Date.now() - x.t < 20e3) { noter(); return {}; }
-  const note = +v[0]; D.notes.push({ nom: x.nom, note, titre: x.titre }); if (D.notes.length > 300) D.notes.shift(); neuve = { n: Date.now(), nom: x.nom, note, titre: x.titre }; noter(); annoncer(`${x.nom} : ${note} sur 100`);
+  // Le temps chanté, annoncé par le téléphone, ne peut pas dépasser le temps passé depuis « Chanter ».
+  const vide = v[0] === 'x', d = Math.min(/^\d{1,4}$/.test(v[vide ? 1 : 4]) ? +v[vide ? 1 : 4] : 0, Math.round((Date.now() - x.t) / 1000)), inscrire = note => { D.notes.push({ nom: x.nom, note, titre: x.titre, uri: x.uri, d, t: Date.now() }); if (D.notes.length > 500) D.notes.shift(); };
+  if (vide || v.length < 4 || v.length > 5 || !v.slice(0, 4).every(y => /^\d{1,3}$/.test(y) && +y <= 100) || Date.now() - x.t < 20e3) { if (vide && d >= 5) inscrire(null); noter(); return {}; }
+  const note = +v[0]; inscrire(note); neuve = { n: Date.now(), nom: x.nom, note, titre: x.titre }; noter(); annoncer(`${x.nom} : ${note} sur 100`);
   const c = classement(), moi = c.findIndex(y => y.nom.toLowerCase() === x.nom.toLowerCase()); return { note, rang: c.filter(y => y.note > c[moi].note).length + 1, sur: c.length, top: c.slice(0, 5).map((y, i) => ({ ...y, moi: i === moi })) };
 }
 // Qui a fermé la page sans revenir ne chante plus une minute après la fin du titre.
@@ -119,15 +135,17 @@ export function ecran() {
   if (!D.ouvert) return `<div class="dvide"><h2>Les demandes</h2><p>Tes invités proposent des titres depuis leur téléphone, sans compte ni appli. Tu acceptes ou tu refuses ici.</p><p class="doux">Il leur faut ton Wi-Fi, le même que la tablette. Un code à scanner s’affiche ici et sur la télé. Trois titres en attente au plus par personne.</p><button class="b pr" data-a="dOuvrir">Ouvrir les demandes</button></div>`;
   const a = D.l.filter(x => x.etat === 'attente' || x.etat === 'envoi'), f = D.l.filter(x => x.etat === 'file' || x.etat === 'joue');
   const c = classement(), k = chanteurs(), kd = !D.kara ? '' : k.length ? k.join(', ') + (k.length > 1 ? ' chantent' : ' chante') : !enLigne ? 'La page du micro n’est pas encore en ligne' : pretAChanter() ? 'Ce titre peut être chanté' : 'Pas ce titre : pas de paroles, ou presque fini';
-  return `<div class="dtete">${dessinQr('http://' + adresse())}<div><p>Tes invités scannent ce code.</p><p class="doux">${esc(adresse())}</p><div class="bs"><button class="b" data-a="dAuto" role="switch" aria-checked="${D.auto}"><i class="cran"></i>Tout accepter</button><button class="b" data-a="dFermer">Fermer</button></div></div></div><div class="dkara"><button class="b" data-a="dKara" role="switch" aria-checked="${D.kara}"><i class="cran"></i>Karaoké</button><small>${esc(kd)}</small></div>`
+  return `<div class="dtete">${dessinQr('http://' + adresse())}<div><p>Tes invités scannent ce code.</p><p class="doux">${esc(adresse())}</p><div class="bs"><button class="b" data-a="dAuto" role="switch" aria-checked="${D.auto}"><i class="cran"></i>Tout accepter</button><button class="b" data-a="dFermer">Fermer</button></div></div></div><div class="dkara"><button class="b" data-a="dKara" role="switch" aria-checked="${D.kara}"><i class="cran"></i>Karaoké</button><small>${esc(kd)}</small>${D.notes.length ? '<button class="b vs" data-a="v" data-v="scores">Scores</button>' : ''}</div>`
     + a.map(x => ligne(x, `<span class="ch"><button class="b" data-a="dNon" data-v="${x.n}" ${x.etat === 'envoi' ? 'disabled' : ''}>Refuser</button><button class="b pr" data-a="dOui" data-v="${x.n}" ${x.etat === 'envoi' ? 'disabled' : ''}>Accepter</button></span>`)).join('')
     + (a.length ? '' : `<p class="attente">${D.auto ? 'Les titres proposés vont directement dans la file.' : 'Aucune demande à accepter.'}</p>`)
     + (f.length ? `<p class="suite">Dans la file</p>${f.map(x => ligne(x, `<small class="doux">${x.etat === 'joue' ? 'En ce moment' : ''}</small>`)).join('')}` : '')
     + (c.length ? `<p class="suite">Classement du karaoké</p>${c.map((x, i) => `<div class="dem"><div><b>${i + 1}. ${esc(x.nom)}</b></div><b class="kn">${x.note}</b></div>`).join('')}` : '');
 }
+// Les scores survivent à la fermeture des demandes, et s'effacent tout seuls 14 h après la dernière chanson.
+function perimer() { if (D.notes.length && Date.now() - (D.notes.at(-1).t || D.debut) > DUREE) { D.notes = []; garder(); redessiner(); } }
 export function demarrer(maj, dit) {
   redessiner = maj; annoncer = dit; let g = null; try { g = JSON.parse(localStorage.getItem(CLE)); } catch { /* rien de gardé */ }
   // Sillon rouvert pendant la soirée : mêmes demandes, même code à scanner. Le lendemain, tout est oublié.
-  if (g?.ouvert && Date.now() - g.debut < DUREE) { Object.assign(D, g); for (const x of D.l) if (x.etat === 'envoi') x.etat = 'attente'; const relancer = n => { try { ouvrir(); } catch { if (n) setTimeout(relancer, 5000, n - 1); } }; D.ouvert = true; relancer(12); } else if (g) D.auto = !!g.auto, D.kara = g.kara !== false, D.code = g.code || ''; if (!D.ouvert) porte(); if (D.kara) joindre();
-  setInterval(() => { if (D.ouvert && Date.now() - D.debut > DUREE) fermer(); }, 6e4);
+  if (g?.ouvert && Date.now() - g.debut < DUREE) { Object.assign(D, g); for (const x of D.l) if (x.etat === 'envoi') x.etat = 'attente'; const relancer = n => { try { ouvrir(); } catch { if (n) setTimeout(relancer, 5000, n - 1); } }; D.ouvert = true; relancer(12); } else if (g) D.auto = !!g.auto, D.kara = g.kara !== false, D.code = g.code || '', D.notes = g.notes || []; perimer(); if (!D.ouvert) porte(); if (D.kara) joindre();
+  setInterval(() => { if (D.ouvert && Date.now() - D.debut > DUREE) fermer(); perimer(); }, 6e4);
 }

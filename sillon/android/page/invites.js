@@ -41,12 +41,12 @@
     var n = prenom(); if (!n) { window.scrollTo(0, $('#qui').offsetTop); return; } dep = kb.disabled = true; kb.textContent = 'Un instant…';
     // L'aller (réveil du Wi-Fi, passage par la tablette) est bien plus long que le retour : couper le trajet en deux mettait les paroles en avance.
     demander('chante', { prenom: n }).then(function (r) {
-      if (r.souci) throw Error('souci:' + r.souci); var t = Date.now(), d = { n: r.n, t: r.t, a: r.a, d: r.d, s: r.s, l: r.l, z: Math.round(t - r.i * 1000), r: location.origin + location.pathname };
+      if (r.souci) throw Error('souci:' + r.souci); var t = Date.now(), d = { v: 2, n: r.n, t: r.t, a: r.a, d: r.d, s: r.s, l: r.l, z: Math.round(t - r.i * 1000), r: location.origin + location.pathname };
       location.replace(r.page + '#' + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''));
     }).catch(function (e) { dep = kb.disabled = false; kb.textContent = 'Chanter ce titre'; if (/^souci:/.test(e.message)) dit(e.message.slice(6)); else panne(e); });
   });
   function rendre() {
-    var h = /^#note=(\d{1,9}(?:\.\d{1,3}){4}|\d{1,9}\.x)$/.exec(location.hash); if (!h) return; possible = choisi = true; aller('chanter'); try { history.replaceState(null, '', location.pathname); } catch (e) { /* tant pis */ }
+    var h = /^#note=(\d{1,9}(?:\.\d{1,3}){4}(?:\.\d{1,4})?|\d{1,9}\.x(?:\.\d{1,4})?)$/.exec(location.hash); if (!h) return; possible = choisi = true; aller('chanter'); try { history.replaceState(null, '', location.pathname); } catch (e) { /* tant pis */ }
     var v = h[1].split('.'), s = $('#score'), ol = s.querySelector('ol'); if (v[1] !== 'x') { s.hidden = false; s.querySelector('p').textContent = 'Ta note'; s.querySelector('strong').textContent = v[1]; s.querySelector('small').textContent = 'Phrases chantées ' + v[2] + ', départs ' + v[3] + ', notes tenues ' + v[4]; }
     demander('note', { q: h[1] }).then(function (r) {
       if (!r.top) return; s.querySelector('p').textContent = r.rang === 1 ? 'Ta note : première place' : 'Ta note : place ' + r.rang + ' sur ' + r.sur;

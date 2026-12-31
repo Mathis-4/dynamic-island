@@ -59,6 +59,7 @@ function peindre() {
 const phrase = n => n >= 90 ? 'La pièce entière t’a entendu, et au bon moment.' : n >= 75 ? 'Très solide, presque rien n’a manqué.' : n >= 55 ? 'Bien tenu, avec quelques phrases en route.' : n >= 35 ? 'Il en manque un peu, mais l’envie est là.' : 'Le micro t’a à peine entendu. Rapproche-toi la prochaine fois.';
 function terminer() {
   if (fini) return; fini = true; clearInterval(minuteur); clearInterval(dessin); flux.getTracks().forEach(t => t.stop()); ctx.close(); veille?.release?.(); $('#lum').style.transform = 'scaleY(.3)';
-  const r = noter(m, T.l.map(([t, x]) => [t + dec, x])); m = []; montrer('fin'); $('#qui').textContent = String(T.n); $('#note').textContent = r ? r.note : ''; $('#dit').textContent = r ? phrase(r.note) : 'C’est trop court pour une note : il faut chanter au moins huit phrases.';
-  const x = r ? [r.note, r.voix, r.depart, r.tenue].join('.') : 'x', b = $('#retour'); b.dataset.x = x; b.textContent = r ? 'Voir le classement' : 'Revenir'; b.hidden = false; if (r) setTimeout(() => partir(x), 3500);
+  // Une tablette d'avant la 1.11 refuserait une note suivie du temps chanté.
+  const r = noter(m, T.l.map(([t, x]) => [t + dec, x])), duree = T.v >= 2 && m.length ? '.' + Math.round(Math.min(T.d, m[m.length - 1].s - m[0].s)) : ''; m = []; montrer('fin'); $('#qui').textContent = String(T.n); $('#note').textContent = r ? r.note : ''; $('#dit').textContent = r ? phrase(r.note) : 'C’est trop court pour une note : il faut chanter au moins huit phrases.';
+  const x = (r ? [r.note, r.voix, r.depart, r.tenue].join('.') : 'x') + duree, b = $('#retour'); b.dataset.x = x; b.textContent = r ? 'Voir le classement' : 'Revenir'; b.hidden = false; if (r) setTimeout(() => partir(x), 3500);
 }
