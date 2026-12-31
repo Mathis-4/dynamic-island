@@ -9,16 +9,26 @@
 </head>
 <body>
 <main>
-<h1>Propose un titre</h1>
-<section id="kar" hidden><p>En ce moment</p><b></b><small></small><button type="button">Chanter</button></section>
-<section id="score" role="status" hidden><p></p><strong></strong><small></small><ol></ol></section>
-<form id="f" novalidate>
+<h1>Bienvenue</h1>
+<section id="choix" hidden>
+<button type="button" data-v="proposer"><b>Proposer un titre</b><small>Tu cherches une chanson, elle rejoint la file.</small></button>
+<button type="button" data-v="chanter"><b>Chanter</b><small>Tu chantes le titre en cours, ton téléphone te donne une note.</small></button>
+</section>
+<nav hidden><button type="button" data-v="proposer">Proposer un titre</button><button type="button" data-v="chanter">Chanter</button></nav>
+<form id="f" novalidate hidden>
 <label for="qui">Ton prénom</label><input id="qui" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="next">
-<label for="q">Le titre que tu veux entendre</label><div class="c"><input id="q" type="search" maxlength="80" autocomplete="off" placeholder="Titre ou artiste" enterkeyhint="search"><button>Chercher</button></div>
+<div class="prop"><label for="q">Le titre que tu veux entendre</label><div class="c"><input id="q" type="search" maxlength="80" autocomplete="off" placeholder="Titre ou artiste" enterkeyhint="search"><button>Chercher</button></div></div>
 </form>
 <p id="dit" role="status" hidden></p>
+<div class="chan">
+<section id="kar" hidden><p>En ce moment</p><b></b><small></small><button type="button">Chanter ce titre</button></section>
+<p id="pas" hidden></p>
+<section id="score" role="status" hidden><p></p><strong></strong><small></small><ol></ol></section>
+</div>
+<div class="prop">
 <section id="res" aria-label="Résultats"></section>
 <section id="miens" hidden><h2>Tes titres</h2><div></div></section>
+</div>
 <footer>Avec Spotify. Ton prénom et tes titres restent sur la tablette de la soirée et sont effacés ensuite.</footer>
 </main>
 <script src="invites.js"></script>

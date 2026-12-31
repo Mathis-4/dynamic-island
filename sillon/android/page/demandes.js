@@ -82,6 +82,11 @@ function pretAChanter() {
   if (!D.ouvert || !D.kara) return null; if (!enLigne) { if (Date.now() - essaye > 6e4) joindre(); return null; }
   const p = E.piste; if (!p || !E.joue) return null; const l = parolesDe(p, redessiner), s = sp.instant(); return l && l.filter(x => x.x && x.t > s + 8).length >= 8 ? l : null;
 }
+/** Ce que l'invité voit dans « Chanter » : le titre, ou pourquoi il faut attendre. null : karaoké coupé ou page du micro absente, la page ne parle alors que de proposer. */
+function chantable() {
+  const l = pretAChanter(), p = E.piste, nom = p && `« ${p.nom} »`; if (!D.kara || !enLigne) return null; if (l) return { nom: p.nom, artistes: p.artistes };
+  const v = p && E.joue ? parolesDe(p, redessiner) : 0; return { non: v === 0 ? 'Aucune musique en ce moment. Tu pourras chanter dès qu’un titre passera.' : (v === undefined ? `Recherche des paroles de ${nom}…` : v ? `${nom} est presque fini. Prépare-toi pour le suivant : le bouton apparaîtra ici.` : `${nom} n’a pas de paroles, on ne peut pas le chanter. Le bouton apparaîtra ici dès qu’un titre en aura.`) };
+}
 function chante(ip, nom) {
   nom = propre(nom); if (!nom) return { souci: 'Écris ton prénom d’abord.' }; const l = pretAChanter(), p = E.piste; if (!l) return { souci: 'Ce titre ne peut plus être chanté. Attends le suivant.' };
   if (chants.size >= 20) return { souci: 'Beaucoup de monde chante déjà. Attends le prochain titre.' };
@@ -96,7 +101,7 @@ function rendu(ip, q) {
 }
 // Qui a fermé la page sans revenir ne chante plus une minute après la fin du titre.
 function oublier() { let o = false; for (const [k, x] of chants) if (E.piste?.uri === x.uri) x.vu = Date.now(); else if (Date.now() - (x.vu || x.t) > 6e4) { chants.delete(k); o = true; } return o; }
-const suivi = ip => ({ chant: pretAChanter() ? { nom: E.piste.nom, artistes: E.piste.artistes } : null,  place: Math.max(0, PLACE - D.l.filter(x => vivante(x) && x.ip === ip).length), miens: D.l.filter(x => x.ip === ip).slice(-12).reverse().map(x => ({ nom: x.p.nom, artistes: x.p.artistes, etat: x.etat })) });
+const suivi = ip => ({ chant: chantable(),  place: Math.max(0, PLACE - D.l.filter(x => vivante(x) && x.ip === ip).length), miens: D.l.filter(x => x.ip === ip).slice(-12).reverse().map(x => ({ nom: x.p.nom, artistes: x.p.artistes, etat: x.etat })) });
 window.demandeInvite = async (id, quoi, ip, q, prenom) => {
   let r; try { r = !D.ouvert ? { ferme: true } : quoi === 'cherche' ? await cherche(ip, q) : quoi === 'demande' ? demande(ip, q, prenom) : quoi === 'chante' ? chante(ip, prenom) : quoi === 'note' ? rendu(ip, q) : suivi(ip); } catch (e) { r = { souci: 'Spotify ne répond pas pour l’instant. Réessaie dans un moment.' }; }
   window.Appareil.repondreInvite(id, JSON.stringify(r));
@@ -123,6 +128,6 @@ export function ecran() {
 export function demarrer(maj, dit) {
   redessiner = maj; annoncer = dit; let g = null; try { g = JSON.parse(localStorage.getItem(CLE)); } catch { /* rien de gardé */ }
   // Sillon rouvert pendant la soirée : mêmes demandes, même code à scanner. Le lendemain, tout est oublié.
-  if (g?.ouvert && Date.now() - g.debut < DUREE) { Object.assign(D, g); for (const x of D.l) if (x.etat === 'envoi') x.etat = 'attente'; const relancer = n => { try { ouvrir(); } catch { if (n) setTimeout(relancer, 5000, n - 1); } }; D.ouvert = true; relancer(12); } else if (g) D.auto = !!g.auto, D.kara = g.kara !== false, D.code = g.code || ''; if (!D.ouvert) porte();
+  if (g?.ouvert && Date.now() - g.debut < DUREE) { Object.assign(D, g); for (const x of D.l) if (x.etat === 'envoi') x.etat = 'attente'; const relancer = n => { try { ouvrir(); } catch { if (n) setTimeout(relancer, 5000, n - 1); } }; D.ouvert = true; relancer(12); } else if (g) D.auto = !!g.auto, D.kara = g.kara !== false, D.code = g.code || ''; if (!D.ouvert) porte(); if (D.kara) joindre();
   setInterval(() => { if (D.ouvert && Date.now() - D.debut > DUREE) fermer(); }, 6e4);
 }
