@@ -20,9 +20,10 @@ function jouer(o) {
   }
   return noter(m, lignes);
 }
-const cas = { bien: {}, 'bien, enceinte en retard': { ecart: .9 }, 'voix faible': { niv: 8 }, moyen: { part: .7, flou: .5 }, 'au hasard': { flou: 2.5 }, parle: { parle: 1 }, 'crie sans arrêt': { crie: 1 }, muet: { part: 0 }, 'une phrase sur quatre': { part: .25 } }, r = {};
+const cas = { bien: {}, 'bien, enceinte en retard': { ecart: .9 }, 'paroles en avance': { ecart: .4 }, 'paroles en retard': { ecart: -.4 }, 'voix faible': { niv: 8 }, moyen: { part: .7, flou: .5 }, 'au hasard': { flou: 2.5 }, parle: { parle: 1 }, 'crie sans arrêt': { crie: 1 }, muet: { part: 0 }, 'une phrase sur quatre': { part: .25 } }, r = {};
 for (const k in cas) { r[k] = jouer(cas[k]); console.log(k.padEnd(26), JSON.stringify(r[k])); }
 assert(r.bien.note >= 88); assert(r['bien, enceinte en retard'].note >= 82 && Math.abs(r['bien, enceinte en retard'].ret - .9) < .25); assert(r['voix faible'].note >= 70);
+for (const k of ['paroles en avance', 'paroles en retard']) assert(Math.abs(r[k].note - r.bien.note) <= 5, k); // l'affichage un peu décalé ne coûte pas de points
 assert(r.moyen.note < r.bien.note - 12 && r.moyen.note > 40); assert(r['au hasard'].note < r.bien.note - 20); assert(r.parle.tenue < r.bien.tenue - 30); assert(r['crie sans arrêt'].note < 68); assert(r.muet.note <= 12); assert(r['une phrase sur quatre'].note < 45);
 assert.equal(jouer({ fin: 25 }), null);
 // La hauteur : juste à un quart de ton près, sur toute l'étendue d'une voix

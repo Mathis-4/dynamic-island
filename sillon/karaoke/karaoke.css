@@ -13,6 +13,6 @@ footer{margin-top:auto;padding-top:40px;font-size:15px;color:#a9aec2}
 #par{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;padding:20px 0}
 #ici,#apres{font:600 44px/1.06 "Mona Sans",system-ui,sans-serif;font-stretch:88%;letter-spacing:-.03em;overflow-wrap:break-word;text-wrap:balance}#ici.long{font-size:34px}#ici.attend{color:#cfd3e4;font-variant-numeric:tabular-nums}
 #apres{margin-top:22px;font-size:26px;color:#cfd3e4}
-#ouie{min-height:1.4em;margin-bottom:18px}#stop{align-self:stretch}
+#ouie{min-height:1.4em;margin-bottom:18px}#stop{align-self:stretch}#cale{align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;color:#f6f6f8;text-align:center}#cale button{min-height:48px;padding:0 18px;font-size:16px;font-weight:500;flex:none}#cal{font-size:16px}
 #fin{justify-content:center}#fin #note{font:600 150px/.95 "Mona Sans",system-ui,sans-serif;font-stretch:85%;letter-spacing:-.05em;font-variant-numeric:tabular-nums}#qui{font-size:22px}#dit{margin:14px 0 30px}
 @media (prefers-reduced-motion:reduce){#lum{transition:none}}

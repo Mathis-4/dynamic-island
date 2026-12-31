@@ -38,9 +38,10 @@
     var non = $('#pas'); non.hidden = !(c && c.non); if (c && c.non) non.textContent = c.non; c = c && !c.non ? c : null;
     kar.hidden = !c; if (!c) return; kar.querySelector('b').textContent = c.nom; kar.querySelector('small').textContent = c.artistes; if (!dep) { kb.disabled = false; kb.textContent = 'Chanter ce titre'; } }
   kb.addEventListener('click', function () {
-    var n = prenom(), t0 = Date.now(); if (!n) { window.scrollTo(0, $('#qui').offsetTop); return; } dep = kb.disabled = true; kb.textContent = 'Un instant…';
+    var n = prenom(); if (!n) { window.scrollTo(0, $('#qui').offsetTop); return; } dep = kb.disabled = true; kb.textContent = 'Un instant…';
+    // L'aller (réveil du Wi-Fi, passage par la tablette) est bien plus long que le retour : couper le trajet en deux mettait les paroles en avance.
     demander('chante', { prenom: n }).then(function (r) {
-      if (r.souci) throw Error('souci:' + r.souci); var t = Date.now(), d = { n: r.n, t: r.t, a: r.a, d: r.d, s: r.s, l: r.l, z: Math.round((t0 + t) / 2 - r.i * 1000), r: location.origin + location.pathname };
+      if (r.souci) throw Error('souci:' + r.souci); var t = Date.now(), d = { n: r.n, t: r.t, a: r.a, d: r.d, s: r.s, l: r.l, z: Math.round(t - r.i * 1000), r: location.origin + location.pathname };
       location.replace(r.page + '#' + btoa(unescape(encodeURIComponent(JSON.stringify(d)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''));
     }).catch(function (e) { dep = kb.disabled = false; kb.textContent = 'Chanter ce titre'; if (/^souci:/.test(e.message)) dit(e.message.slice(6)); else panne(e); });
   });
