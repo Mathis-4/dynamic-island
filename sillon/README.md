@@ -43,6 +43,8 @@ Karaoké (1.10) : quand les demandes sont ouvertes, la page des invités propose
 
 Décalage des paroles (1.7) : sur la tablette, Écoute, « Paroles », « Plus tôt » ou « Plus tard ». Le réglage est gardé pour chaque appareil d'écoute et repris par la télé.
 
+Nouvel An (1.12) : le 31 décembre dès midi, un petit compte à rebours s'affiche sur la télé, la tablette et le PC (écran Écoute). Il prend tout l'écran pour la dernière minute à la télé, pour les dix dernières secondes ailleurs, puis « Bonne année ». La musique continue. Toucher l'écran, ou Retour sur la télé, le ferme.
+
 Mises à jour (1.6.1) : l'appli regarde à l'ouverture, à chaque retour dedans, puis toutes les heures la branche `appli-android` (`version.txt` et `sillon-<version>.apk`). Bouton « Mettre à jour » sur la tablette, touche OK sur l'annonce à la télé (laissée sans réponse, elle devient un rappel en bas : touche Retour pour la rouvrir) ; Android demande toujours l'accord. Le compte reste relié.
 
 ### En voiture, sur le téléphone (1.9)

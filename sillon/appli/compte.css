@@ -1,0 +1,5 @@
+/* Compte à rebours du Nouvel An, commun à la télé, à la tablette et au PC : pas d'oklch() ici, le moteur du Fire Stick peut être ancien. */
+#an{position:fixed;left:0;top:0;width:100%;height:100%;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;font-family:"Mona Sans","Albert Sans",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 2px 40px rgba(10,11,16,.45)}
+#an[hidden]{display:none}#an p{margin:0;font-weight:600;font-size:7vh;line-height:1.1;letter-spacing:-.02em}#an b{font-weight:600;font-stretch:85%;font-size:58vh;line-height:.95;letter-spacing:-.04em}#an.fete p{font-size:13vh}#an.fete b{font-size:52vh}
+/* Pendant le grand compte, tout le reste s'efface ; la musique et les commandes continuent. */
+.grand-an main,.grand-an header,.grand-an footer,.grand-an #couche,.grand-an #kar,.grand-an #rebours,.grand-an #rappel,.grand-an #aide{visibility:hidden}
