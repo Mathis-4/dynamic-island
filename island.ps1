@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '5.6'
+$Version = '5.7'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -801,61 +801,37 @@ namespace Island {
     }
   }
 
-  // Éclipse, le logo de Nox : un disque sombre devant un disque champagne. Croissant = calme, anneau = Nox a besoin de toi,
-  // rotation lente = il travaille. Le foncé suit l'heure, mêmes couleurs que appli/eclipse.js du dépôt Jarvis.
-  public class Eclipse {
-    readonly FrameworkElement host; readonly double disc; string shown = ""; bool spinning;
-    readonly GradientStop haut = new GradientStop(Colors.Black, 0), bas = new GradientStop(Colors.Black, 1);
-    readonly GradientStop clair1 = new GradientStop(Clair1, 0), clair2 = new GradientStop(Clair2, 1);
-    readonly SolidColorBrush fonce = new SolidColorBrush(Colors.Black);
-    readonly ScaleTransform sc = new ScaleTransform(0.96, 0.96); readonly TranslateTransform tr = new TranslateTransform(); readonly RotateTransform rot = new RotateTransform();
-    static readonly Color Clair1 = Color.FromRgb(0xF6, 0xEB, 0xD8), Clair2 = Color.FromRgb(0xA0, 0x8A, 0x68);
-    static LinearGradientBrush Vertical(GradientStop a, GradientStop b) {
-      LinearGradientBrush g = new LinearGradientBrush(); g.StartPoint = new Point(0.5, 0); g.EndPoint = new Point(0.5, 1);
-      g.GradientStops.Add(a); g.GradientStops.Add(b); return g;
+  // « Deux touches », le logo de Nox depuis le 02/01/2027 : rond ivoire, touche nuit, touche cuivre (--logo-* de la charte du
+  // dépôt Jarvis). Anneau cuivre = Nox a besoin de toi, rotation lente = il travaille, rond rouge doux = injoignable.
+  public class LogoNox {
+    readonly FrameworkElement host; string shown = ""; bool spinning;
+    readonly Ellipse fond = new Ellipse(); readonly RotateTransform rot = new RotateTransform();
+    static readonly Color Ivoire = Color.FromRgb(0xF3, 0xED, 0xE1), Nuit = Color.FromRgb(0x1B, 0x21, 0x36), Cuivre = Color.FromRgb(0xD0, 0x80, 0x5A), Panne = Color.FromRgb(0xFF, 0xB3, 0xA3);
+    // dessin sur une grille de 256, comme docs/marque/nox-touches.svg
+    static System.Windows.Shapes.Rectangle Touche(double size, double x, double y, Color c) {
+      double k = size / 256;
+      System.Windows.Shapes.Rectangle r = new System.Windows.Shapes.Rectangle();
+      r.Width = 68 * k; r.Height = 128 * k; r.RadiusX = 34 * k; r.RadiusY = 34 * k; r.Fill = new SolidColorBrush(c);
+      r.HorizontalAlignment = HorizontalAlignment.Left; r.VerticalAlignment = VerticalAlignment.Top; r.Margin = new Thickness(x * k, y * k, 0, 0);
+      return r;
     }
-    static Ellipse Disque(double d, Brush f) { Ellipse e = new Ellipse(); e.Width = d; e.Height = d; e.Fill = f; return e; }
-    public Eclipse(Panel h, double size) {
-      host = h; disc = size * 0.66;
+    public LogoNox(Panel h, double size) {
+      host = h;
       h.Width = size; h.Height = size; h.IsHitTestVisible = false;
-      h.Clip = new EllipseGeometry(new Point(size / 2, size / 2), size / 2, size / 2);
-      Grid g = new Grid(); g.Width = disc; g.Height = disc; g.HorizontalAlignment = HorizontalAlignment.Center; g.VerticalAlignment = VerticalAlignment.Center;
+      fond.Width = size; fond.Height = size; fond.Fill = new SolidColorBrush(Ivoire);
+      fond.Stroke = new SolidColorBrush(Cuivre); fond.StrokeThickness = 0;
+      Grid g = new Grid(); g.Width = size; g.Height = size;
       g.RenderTransformOrigin = new Point(0.5, 0.5); g.RenderTransform = rot;
-      Ellipse d = Disque(disc, fonce);
-      TransformGroup tg = new TransformGroup(); tg.Children.Add(sc); tg.Children.Add(tr);
-      d.RenderTransformOrigin = new Point(0.5, 0.5); d.RenderTransform = tg;
-      g.Children.Add(Disque(disc, Vertical(clair1, clair2))); g.Children.Add(d);
-      h.Children.Add(Disque(size, Vertical(haut, bas))); h.Children.Add(g);
-      Heure(DateTime.Now);
-    }
-    static readonly int[] Bornes = { 0, 300, 420, 600, 960, 1140, 1320, 1440 };
-    static readonly int[] Moments = { 0, 0, 1, 2, 2, 3, 4, 0 };   // nuit, nuit, matin, jour, jour, soir, tard, nuit
-    static readonly int[][] Teintes = { new[] { 0x2B2E3B, 0x0B0C11, 0x050609 }, new[] { 0x80607A, 0x30212F, 0x1C121B }, new[] { 0x5F789F, 0x24324A, 0x141D2D },
-                                        new[] { 0x9A7140, 0x3D2914, 0x241708 }, new[] { 0x54446F, 0x1D1730, 0x110D1E } };
-    static Color Hex(int v) { return Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v); }
-    public void Heure(DateTime now) {
-      int m = now.Hour * 60 + now.Minute, i = 1;
-      while (i < Bornes.Length - 1 && m > Bornes[i]) i++;
-      double p = (m - Bornes[i - 1]) / (double)(Bornes[i] - Bornes[i - 1]);
-      int[] a = Teintes[Moments[i - 1]], b = Teintes[Moments[i]];
-      haut.Color = Fx.Mix(Hex(a[0]), Hex(b[0]), p); bas.Color = Fx.Mix(Hex(a[1]), Hex(b[1]), p); fonce.Color = Fx.Mix(Hex(a[2]), Hex(b[2]), p);
-    }
-    static void Va(Animatable t, DependencyProperty p, double to) {
-      DoubleAnimation a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(700)); a.EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut };
-      t.BeginAnimation(p, a);
+      g.Children.Add(Touche(size, 54, 82, Nuit)); g.Children.Add(Touche(size, 134, 46, Cuivre));
+      h.Children.Add(fond); h.Children.Add(g);
     }
     // etat : « calme », « appel » (Nox a besoin de toi), « off » (introuvable) ou « panne » (injoignable)
-    public void Etat(string etat, bool ouvert, bool travaille) {
-      string k = etat + ouvert + travaille;
+    public void Etat(string etat, bool travaille) {
+      string k = etat + travaille;
       if (k == shown) return;
       shown = k;
-      bool anneau = etat == "appel";
-      double s = anneau ? 0.74 : (ouvert ? 0.94 : 0.96);
-      Va(sc, ScaleTransform.ScaleXProperty, s); Va(sc, ScaleTransform.ScaleYProperty, s);
-      Va(tr, TranslateTransform.XProperty, anneau ? 0 : disc * (ouvert ? -0.22 : -0.15));
-      Va(tr, TranslateTransform.YProperty, anneau ? 0 : disc * (ouvert ? -0.17 : -0.13));
-      clair1.Color = etat == "panne" ? Hex(0xFFB3A3) : Clair1;
-      clair2.Color = etat == "panne" ? Hex(0xB06A5C) : (anneau ? Clair1 : Clair2);
+      fond.Fill = new SolidColorBrush(etat == "panne" ? Panne : Ivoire);
+      fond.StrokeThickness = etat == "appel" ? fond.Width * 0.08 : 0;
       host.Opacity = etat == "off" ? 0.55 : 1;
       if (travaille == spinning) return;
       spinning = travaille;
@@ -865,7 +841,7 @@ namespace Island {
         rot.BeginAnimation(RotateTransform.AngleProperty, a);
       } else {
         DoubleAnimation a = new DoubleAnimation(360, TimeSpan.FromMilliseconds(500)); a.EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut };
-        a.FillBehavior = FillBehavior.Stop;   // 360 = 0 : le croissant finit droit
+        a.FillBehavior = FillBehavior.Stop;   // 360 = 0 : le logo finit droit
         rot.BeginAnimation(RotateTransform.AngleProperty, a);
       }
     }
@@ -873,7 +849,7 @@ namespace Island {
 
   public class App {
     Window win; Hashtable sync; Hashtable cfg;
-    Canvas root, clipHost; Path shape, edgePath; Path[] shadows; Border galet2; Eclipse[] eclipses;
+    Canvas root, clipHost; Path shape, edgePath; Path[] shadows; Border galet2; LogoNox[] logosNox;
     FrameworkElement compact, toast, peek, expanded;
     FrameworkElement[] layers;
     string[] layerNames = { "Compact", "Toast", "Peek", "Expanded" };
@@ -923,7 +899,7 @@ namespace Island {
       root = E<Canvas>("Root"); clipHost = E<Canvas>("ClipHost");
       shape = E<Path>("Shape"); edgePath = E<Path>("Edge"); galet2 = E<Border>("Galet2");
       shadows = new Path[] { E<Path>("Ombre1"), E<Path>("Ombre2"), E<Path>("Ombre3") };
-      eclipses = new Eclipse[] { new Eclipse(E<Grid>("CEcl"), 26), new Eclipse(E<Grid>("WEcl"), 40), new Eclipse(E<Grid>("NEcl"), 40), new Eclipse(E<Grid>("PEcl"), 40) };
+      logosNox = new LogoNox[] { new LogoNox(E<Grid>("CEcl"), 26), new LogoNox(E<Grid>("WEcl"), 40), new LogoNox(E<Grid>("NEcl"), 40), new LogoNox(E<Grid>("PEcl"), 40) };
       compact = E<FrameworkElement>("Compact"); toast = E<FrameworkElement>("Toast");
       peek = E<FrameworkElement>("Peek"); expanded = E<FrameworkElement>("Expanded");
       layers = new FrameworkElement[] { compact, toast, peek, expanded };
@@ -1624,7 +1600,6 @@ namespace Island {
           cc.Inlines.Add(rd);
         }
         E<TextBlock>("WClock").Text = clock; E<TextBlock>("WDate").Text = d;
-        foreach (Eclipse ec in eclipses) ec.Heure(now);
       }
 
       double w, h, r, resp, damp, g2 = 0; string metal = "graphite", name;
@@ -1680,10 +1655,10 @@ namespace Island {
       }
       SetMetal(metal);
       SetEq(playing);
-      // Éclipse : anneau quand Nox a quelque chose pour toi, rotation lente quand il travaille
+      // Logo : anneau cuivre quand Nox a quelque chose pour toi, rotation lente quand il travaille
       bool attentive = noxUnread || aplMsg.Length > 0 || (G(G(sync, "nox") as Hashtable, "confirm") != null);
       string etat = noxState == "down" ? "panne" : (noxState == "off" ? "off" : (attentive ? "appel" : "calme"));
-      foreach (Eclipse ec in eclipses) ec.Etat(etat, expandedOn, noxState == "busy" || voiceState == "reflechit");
+      foreach (LogoNox ln in logosNox) ln.Etat(etat, noxState == "busy" || voiceState == "reflechit");
 
       string key = name + "|" + w + "|" + h + "|" + g2;
       ShowLayer(name, w);
@@ -1867,7 +1842,7 @@ namespace Island {
       SetArt("PArtBox", art);
       E<TextBlock>("PIco").Text = art == null ? icon : "";
       E<TextBlock>("PIco").Foreground = Br(iconColor);
-      bool nox = iconBg == "nox";   // 5.0 : quand c'est Nox qui parle, Éclipse à la place d'une icône
+      bool nox = iconBg == "nox";   // 5.0 : quand c'est Nox qui parle, son logo à la place d'une icône
       Vis("PEcl", nox); Vis("PIco", !nox);
       if (art == null) E<Border>("PArtBox").Background = nox ? Brushes.Transparent : Br(iconBg ?? "#36363D");
       peekMetal = app == "Agenda" ? "bureau" : (art != null && title == E<TextBlock>("ETitle").Text ? "pochette" : "graphite");
