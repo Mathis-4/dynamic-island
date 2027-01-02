@@ -3,7 +3,7 @@
 #  L'affichage est du code compilé (C#) ; PowerShell lance, lit la musique et parle à Nox.
 #  Clic droit sur la pilule : version, journal, redémarrer, quitter
 # ============================================================
-$Version = '5.5'
+$Version = '5.6'
 
 # ---------- Réglages ----------
 $NoxUrl           = ""         # vide = trouvé tout seul par Tailscale (https://jarvis.<tailnet>.ts.net)
@@ -2251,10 +2251,10 @@ namespace Island {
       TextBox input = E<TextBox>("NInput");
       string t = input.Text.Trim();
       if (t.Length == 0) return;
-      if (replyOn && smsNom.Length > 0) {   // réponse SMS : Nox prépare, rien ne part avant « Confirmer »
+      if (replyOn && smsNom.Length > 0) {   // réponse SMS : Nox prépare, puis elle part seule (5.6)
         if (!NoxCmd("smsrep:" + smsNom + "\u001f" + smsExtrait + "\u001f" + t)) return;
         input.Text = "";
-        E<TextBlock>("NLast").Text = "SMS pour " + smsNom + " : " + t + " · confirme pour l'envoyer";
+        E<TextBlock>("NLast").Text = "SMS pour " + smsNom + " : " + t;
         Vis("NLastBox", true);
         smsNom = ""; replyOn = false; UpdateSmsReply();
         StopTyping();
@@ -2691,7 +2691,7 @@ namespace Island {
     }
 
     // ---------------- répondre à un SMS (notification « Mobile connecté ») ----------------
-    // La réponse passe par Nox : numéro du message reçu, puis Confirmer / Annuler comme tout SMS (rien ne part avant).
+    // La réponse passe par Nox : numéro du message reçu, puis départ seul 5 s plus tard, « Annuler » l'arrête ; destinataire incertain : Nox attend « Confirmer » (5.6).
     string smsNom = "", smsExtrait = ""; DateTime smsAt = DateTime.MinValue; bool replyOn;
     static bool PhoneApp(string app) {
       string a = (app ?? "").ToLowerInvariant();
@@ -3325,11 +3325,11 @@ $noxScript = {
           $nextHouse = [DateTime]::Now.AddSeconds(1.5)
           NLog ("maison : " + $parts[1] + ' ' + $parts[2])
         }
-        elseif ($c -like 'send:*') { $pending += Post-Json '/api/conversation' @{ texte = $c.Substring(5) }; NLog 'message envoyé à Nox' }
+        elseif ($c -like 'send:*') { $pending += Post-Json '/api/conversation' @{ texte = $c.Substring(5); source = 'pilule' }; NLog 'message envoyé à Nox' }
         elseif ($c -eq 'rappel') { $pending += Post-Json '/api/telephone/rappel' @{}; NLog 'rappel demandé (Nox appelle le portable)' }   # 4.68
         elseif ($c -like 'smsrep:*') {
           $parts = $c.Substring(7).Split([char]0x1f, 3)
-          if ($parts.Count -eq 3) { $pending += Post-Json '/api/sms/repondre' @{ nom = $parts[0]; extrait = $parts[1]; texte = $parts[2] }; NLog 'réponse SMS préparée (à confirmer)' }
+          if ($parts.Count -eq 3) { $pending += Post-Json '/api/sms/repondre' @{ nom = $parts[0]; extrait = $parts[1]; texte = $parts[2] }; NLog 'réponse SMS préparée' }
         }
         elseif ($c -like 'confirm:*') {
           $parts = $c.Split(':', 3)
